@@ -12,7 +12,7 @@ The current 1.4.1072 download is for **Windows ARM64**. The [earlier Windows x64
 
 _Demo workspaces captured in the app. Example names and content keep private client work out of the screenshots._
 
-## Keep your chat pod in order ??
+## Keep your chat pod in order 🐬
 
 | Feature                                                                                                                                                                                                                                                                               | See it in Orca Agency                                                                                                                                                   |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,7 +24,7 @@ _Demo workspaces captured in the app. Example names and content keep private cli
 | **Native Windows ARM64**<br><br>A native build for Windows on ARM, including the terminal runtime. The local speech component is omitted. Native architecture is supported; terminal slowdowns remain under investigation.                                                            | <img src="media/native-arm64.svg" alt="Native ARM64 Windows app and terminal runtime" width="480"><br><sub>Architecture diagram.</sub>                                  |
 | **Navigate with your mouse**<br><br>Mouse side buttons follow the same **Back and Forward history** as the toolbar arrows. Return to the previous view, then move forward again.                                                                                                      | <img src="media/mouse-workspace-history.png" alt="Mouse side buttons labeled Back and Forward for workspace history" width="480">                                       |
 
-## Smoother sailing for busy terminals ??
+## Smoother sailing for busy terminals 🌊
 
 Daily use feels noticeably more responsive, though occasional terminal stalls still happen and no comparative speed benchmarks exist.
 
