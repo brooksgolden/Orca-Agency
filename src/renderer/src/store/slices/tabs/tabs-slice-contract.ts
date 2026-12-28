@@ -1,3 +1,4 @@
+import type { TerminalTabCloseReason } from '../../terminals/retirement/terminal-tab-retirement'
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
 import type {
@@ -5,10 +6,12 @@ import type {
   TabContentType,
   TabGroup,
   TabGroupLayoutNode
-} from '../../../../../shared/tab-types'
-import type { WorkspaceSessionState } from '../../../../../shared/workspace-session-state-types'
-import type { WorkspaceSessionHydrationOptions } from '@/lib/workspace-session-hydration-keys'
-import type { TerminalTabCloseReason } from '../terminal-tab-retirement'
+} from '../../../../../shared/workspace-layout/tab-groups/tab-types'
+import type { WorkspaceSessionState } from '../../../../../shared/workspace-session/workspace-session-state-types'
+import type { WorkspaceSessionHydrationOptions } from '@/lib/workspace/persistence/workspace-session-hydration-keys'
+import type { TabLabelUpdate } from './tab-group-state'
+
+export type TabPinOptions = { recordInteraction?: boolean; layoutOwnerHandled?: boolean }
 
 export type TabSplitDirection = 'left' | 'right' | 'up' | 'down'
 
@@ -29,11 +32,28 @@ export type TabsSlice = {
   unifiedTabsByWorktree: Record<string, Tab[]>
   groupsByWorktree: Record<string, TabGroup[]>
   activeGroupIdByWorktree: Record<string, string>
+  /** Window-only: group id to worktree id for groups a chat split opened as a chooser. Never saved or sent. */
+  splitLandingGroupIds: Record<string, string>
   layoutByWorktree: Record<string, TabGroupLayoutNode>
   moveTerminalTabToWorkspace: (
     tabId: string,
     destinationId: string,
-    options?: { groupId?: string; index?: number }
+    options?: {
+      groupId?: string
+      index?: number
+      onAccepted?: (movedTabIds: string[]) => void
+      onRefused?: (restoredTabIds: string[]) => void
+      onSettled?: () => void
+    }
+  ) => boolean
+  moveTerminalTabsToWorkspace: (
+    tabIds: readonly string[],
+    destinationId: string,
+    options?: {
+      onAccepted?: (movedTabIds: string[]) => void
+      onRefused?: (restoredTabIds: string[]) => void
+      onSettled?: () => void
+    }
   ) => boolean
   createUnifiedTab: (
     worktreeId: string,
@@ -63,6 +83,8 @@ export type TabsSlice = {
         /** false selects an activated tab without stamping its focus time (the group history still updates). */
         recordFocus: boolean
         recordInteraction: boolean
+        /** With activate false: still the tab its pane shows, without becoming the active pane. */
+        showInGroup: boolean
       }
     >
   ) => Tab
@@ -100,9 +122,10 @@ export type TabsSlice = {
   ) => Tab | null
   activateTab: (
     tabId: string,
-    /** recordFocus false skips the focus-time stamp (not a user visit); the group history still updates. */
+    /** Explicit true stamps a workspace visit, false updates selection only. Omit to deduplicate repeated tab focus. */
     opts?: { preservePreview?: boolean; worktreeId?: string; recordFocus?: boolean }
   ) => void
+  closeUnifiedTabs: (tabIds: readonly string[]) => void
   closeUnifiedTab: (
     tabId: string,
     opts?: {
@@ -110,6 +133,14 @@ export type TabsSlice = {
       preserveWorktreeSelection?: boolean
       recordInteraction?: boolean
       terminalRetirementHandled?: boolean
+      /** Remove a duplicate view while another tab on the same host retains the conversation. */
+      preserveAgentSession?: boolean
+      /** closeFile/close-all already own content cleanup and reopen capture. */
+      editorRetirementHandled?: boolean
+      /** Whether main keeps an editor tab for reopen; absent, as the window's own list would. */
+      recordClose?: 'user' | 'cleanup'
+      /** User confirmed Don't Save; force-retire any host-held unsaved draft for mirrored editor tabs. */
+      discardUnsavedDraft?: boolean
       /** Provider cleanup must not dismiss a pane that still contains files. */
       terminalCloseReason?: TerminalTabCloseReason
     }
@@ -125,6 +156,7 @@ export type TabsSlice = {
     }
   ) => void
   setTabLabel: (tabId: string, label: string) => void
+  setTabLabels: (updates: readonly TabLabelUpdate[]) => void
   setTabViewMode: (tabId: string, mode: 'terminal' | 'chat') => void
   /** Flip a tab between terminal and native-chat renderings; the live TerminalPane stays mounted. */
   toggleTabViewMode: (tabId: string) => void
@@ -138,8 +170,9 @@ export type TabsSlice = {
     color: string | null,
     opts?: { recordInteraction?: boolean }
   ) => void
-  pinTab: (tabId: string, opts?: { recordInteraction?: boolean }) => void
-  unpinTab: (tabId: string, opts?: { recordInteraction?: boolean }) => void
+  /** `layoutOwnerHandled`: main already answered for this pin, or cannot take it; change this window only. */
+  pinTab: (tabId: string, opts?: TabPinOptions) => void
+  unpinTab: (tabId: string, opts?: TabPinOptions) => void
   closeOtherTabs: (tabId: string) => string[]
   closeTabsToRight: (tabId: string) => string[]
   closeTabsToLeft: (tabId: string) => string[]
@@ -149,7 +182,9 @@ export type TabsSlice = {
       tabId: string
       targetGroupId?: string
       precedingTabIds: readonly string[]
-    }
+    },
+    /** A fresh id instead of the root id, which a tab window may hold while this window has no group. */
+    options?: { freshId?: boolean }
   ) => string
   focusGroup: (worktreeId: string, groupId: string) => void
   closeEmptyGroup: (worktreeId: string, groupId: string) => boolean
@@ -159,7 +194,7 @@ export type TabsSlice = {
     worktreeId: string,
     sourceGroupId: string,
     direction: TabSplitDirection,
-    opts?: { activate?: boolean }
+    opts?: { activate?: boolean; landing?: boolean }
   ) => string | null
   moveUnifiedTabToGroup: (
     tabId: string,
@@ -193,8 +228,6 @@ export type TabsSlice = {
     renderableTabCount: number
     activeRenderableTabId: string | null
   }
-  /** Reconciles many workspaces through one store write instead of one per workspace. */
-  reconcileWorktreeTabModels: (worktreeIds: readonly string[]) => void
   hydrateTabsSession: (
     session: WorkspaceSessionState,
     options?: WorkspaceSessionHydrationOptions

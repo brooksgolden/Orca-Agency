@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createTerminal, loadScheduler } from './pane-terminal-output-scheduler-test-harness'
 
-vi.mock('@/lib/e2e-config', () => ({ e2eConfig: { exposeStore: true } }))
-vi.mock('@/lib/crash-breadcrumb-recorder', () => ({ recordRendererCrashBreadcrumb: vi.fn() }))
+vi.mock('@/app-shell/startup/e2e-config', () => ({ e2eConfig: { exposeStore: true } }))
+vi.mock('@/diagnostics/crash-reporting/crash-breadcrumb-recorder', () => ({
+  recordRendererCrashBreadcrumb: vi.fn()
+}))
 
 describe('terminal output priority fairness', () => {
   beforeEach(() => {

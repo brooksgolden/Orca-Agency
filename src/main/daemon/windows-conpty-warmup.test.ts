@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { release } from 'node:os'
 import type * as pty from 'node-pty'
-import { warmWindowsConptyOnce } from './windows-conpty-warmup'
+import { warmWindowsConptyOnce } from './pty-subprocess/windows-conpty-warmup'
 import { assignHostProcessToKillOnCloseJob } from '../windows/windows-pty-job'
 import { selectWindowsConptyBackend } from '../providers/windows-conpty-backend'
 

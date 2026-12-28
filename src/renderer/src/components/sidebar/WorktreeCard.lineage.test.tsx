@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Repo } from '../../../../shared/repo-types'
-import type { WorktreeCardProperty } from '../../../../shared/ui-chrome-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
+import type { WorktreeCardProperty } from '../../../../shared/ui-chrome/ui-chrome-types'
 import type { Worktree } from '../../../../shared/worktree/types'
 
 const fetchHostedReviewForBranch = vi.fn()
@@ -14,40 +14,45 @@ const updateWorktreeMeta = vi.fn()
 let worktreeCardProperties: WorktreeCardProperty[] = []
 const WORKTREE_CARD_IMPORT_TIMEOUT_MS = 15_000
 
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: unknown) => unknown) =>
-    selector({
-      deleteStateByWorktreeId: {},
-      fetchHostedReviewForBranch,
-      fetchIssue,
-      fetchLinearIssue,
-      gitConflictOperationByWorktree: {},
-      hostedReviewCache: {},
-      issueCache: {},
-      linearIssueCache: {},
-      openModal,
-      projectGroups: [],
-      tabsByWorktree: {},
-      browserTabsByWorktree: {},
-      runtimePaneTitlesByTabId: {},
-      ptyIdsByTabId: {},
-      terminalLayoutsByTabId: {},
-      paneForegroundAgentByPaneKey: {},
-      agentStatusByPaneKey: {},
-      retainedAgentsByPaneKey: {},
-      sleepingAgentSessionsByPaneKey: {},
-      agentStatusEpoch: 0,
-      migrationUnsupportedByPtyId: {},
-      remoteBranchConflictByWorktreeId: {},
-      settings: null,
-      sshConnectionStates: new Map(),
-      sshTargetLabels: new Map(),
-      updateWorktreeMeta,
-      worktreeCardProperties
-    })
-}))
+vi.mock('@/store', () => {
+  const getState = () => ({
+    deleteStateByWorktreeId: {},
+    fetchHostedReviewForBranch,
+    fetchIssue,
+    fetchLinearIssue,
+    gitConflictOperationByWorktree: {},
+    hostedReviewCache: {},
+    issueCache: {},
+    linearIssueCache: {},
+    openModal,
+    projectGroups: [],
+    tabsByWorktree: {},
+    browserTabsByWorktree: {},
+    runtimePaneTitlesByTabId: {},
+    ptyIdsByTabId: {},
+    terminalLayoutsByTabId: {},
+    paneForegroundAgentByPaneKey: {},
+    agentStatusByPaneKey: {},
+    retainedAgentsByPaneKey: {},
+    sleepingAgentSessionsByPaneKey: {},
+    agentStatusEpoch: 0,
+    migrationUnsupportedByPtyId: {},
+    remoteBranchConflictByWorktreeId: {},
+    settings: null,
+    sshConnectionStates: new Map(),
+    sshTargetLabels: new Map(),
+    updateWorktreeMeta,
+    workspacePortScansByKey: {},
+    worktreeCardProperties
+  })
+  // Why: the card reads actions through getState, outside the hook.
+  const useAppStore = (selector: (state: unknown) => unknown) => selector(getState())
+  return { useAppStore: Object.assign(useAppStore, { getState }) }
+})
 
-vi.mock('@/lib/worktree-activation', () => ({ activateAndRevealWorktree: vi.fn() }))
+vi.mock('../../lib/workspace/activation/worktree-activation', () => ({
+  activateAndRevealWorktree: vi.fn()
+}))
 
 vi.mock('@/components/ui/tooltip', () => ({
   Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -55,20 +60,20 @@ vi.mock('@/components/ui/tooltip', () => ({
   TooltipTrigger: ({ children }: { children: ReactNode }) => <>{children}</>
 }))
 
-vi.mock('./use-worktree-sleep-state', () => ({
+vi.mock('./workspace-actions/sleep/use-worktree-sleep-state', () => ({
   useIsSleepingWorktree: () => false
 }))
 
-vi.mock('./CacheTimer', () => ({
+vi.mock('./workspace-card/activity/CacheTimer', () => ({
   default: () => null,
   usePromptCacheCountdownStartedAt: () => null
 }))
 
-vi.mock('./WorktreeCardAgents', () => ({
+vi.mock('./workspace-card/activity/WorktreeCardAgentsEntry', () => ({
   default: () => null
 }))
 
-vi.mock('./WorktreeContextMenu', () => ({
+vi.mock('./workspace-actions/context-menu/WorktreeContextMenu', () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
   WORKTREE_CONTEXT_MENU_SCOPE_ATTR: 'data-orca-context-menu-scope',
   WORKTREE_NATIVE_CONTEXT_MENU_ATTR: 'data-worktree-native-context-menu'
@@ -116,7 +121,7 @@ describe('WorktreeCard lineage indicators', () => {
   it(
     'does not render parent lineage badge copy on workspace cards',
     async () => {
-      const { default: WorktreeCard } = await import('./WorktreeCard')
+      const { default: WorktreeCard } = await import('./workspace-card/surface/WorktreeCard')
 
       const markup = renderToStaticMarkup(
         <WorktreeCard worktree={makeWorktree()} repo={makeRepo()} isActive={false} />
@@ -134,7 +139,7 @@ describe('WorktreeCard lineage indicators', () => {
   it(
     'keeps the child workspace toggle chip',
     async () => {
-      const { default: WorktreeCard } = await import('./WorktreeCard')
+      const { default: WorktreeCard } = await import('./workspace-card/surface/WorktreeCard')
 
       const markup = renderToStaticMarkup(
         <WorktreeCard

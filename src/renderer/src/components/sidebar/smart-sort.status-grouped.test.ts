@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { Repo } from '../../../../shared/repo-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../shared/worktree/types'
-import { cloneDefaultWorkspaceStatuses } from '../../../../shared/workspace-statuses'
-import {
-  buildStatusGroupedSmartComparator,
-  buildWorktreeComparator
-} from '../../../../shared/sidebar-list/smart-sort'
-import type { WorktreeAttention } from '../../../../shared/sidebar-list/smart-attention'
+import { cloneDefaultWorkspaceStatuses } from '../../../../shared/workspace/status/workspace-statuses'
+import { buildStatusGroupedSmartComparator, buildWorktreeComparator } from './smart-sort'
+import type { WorktreeAttention } from '../../../../shared/sidebar-list/sorting/smart-attention'
 
 const NOW = Date.parse('2026-09-20T12:00:00Z')
 const repos = new Map<string, Repo>()

@@ -14,7 +14,7 @@ import {
   isDiscreteWheelEvent
 } from './session-grid-wheel-gesture'
 import { installSessionGridWheelRouting } from './session-grid-wheel-routing'
-import { readPrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
+import { readPrefersReducedMotion } from '@/hooks/theme/usePrefersReducedMotion'
 
 // Wheel travel smaller than this reads as jitter, not intent to move a row/page.
 const ROW_SNAP_THRESHOLD = 30

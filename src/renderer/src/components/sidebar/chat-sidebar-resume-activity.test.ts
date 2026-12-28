@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
 import { chatSidebarPreferencePatch } from './chat-sidebar-identity'
 import { chatSession, chatState, chatTab, chatWorktree } from './chat-sidebar-test-fixtures'

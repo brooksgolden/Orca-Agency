@@ -1,6 +1,6 @@
 import React from 'react'
 import { GitBranch, GripVertical } from 'lucide-react'
-import { AgentStateDot } from '@/components/AgentStateDot'
+import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
 import type { SessionGridItem } from '../../../../shared/session-grid-types'
 import { SessionGridCardIdentityIcon, useSessionGridCardAgent } from './session-grid-card-agent'
 import { sessionGridBranchMeta } from './session-grid-worktree-catalog'

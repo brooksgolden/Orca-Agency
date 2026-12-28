@@ -12,6 +12,7 @@ import { chatCreationFolders, hiddenChatFolderLabels } from './chat-creation-fol
 import { chatSidebarSplitGroups, type FocusedChatWorkspace } from './chat-sidebar-split-groups'
 import type { WorkspaceSplitGroup } from '@/lib/workspace-split-layout'
 import { chatSidebarPaneGroups, type ChatPaneLayout } from './chat-sidebar-pane-groups'
+import { protectedDoneOpenChats } from './chat-sidebar-workspace-visibility'
 
 export type ChatSidebarListItem =
   | {
@@ -48,7 +49,8 @@ export function chatSidebarListItems(
   collapsedGroups?: ReadonlySet<string>,
   focused?: FocusedChatWorkspace,
   /** Tabs on screen now; an idle chat in one of them stays visible. */
-  visibleTabIds?: ReadonlySet<string>
+  visibleTabIds?: ReadonlySet<string>,
+  now = Date.now()
 ): ChatSidebarListItem[] {
   const settings = state.settings?.chatSidebar
   const groupBy = settings?.groupBy ?? 'status'
@@ -56,6 +58,15 @@ export function chatSidebarListItems(
   const collapse = resolveCollapseFolders(settings)
   const collapseEnabled = collapse.doneClosed || collapse.doneOpen || collapse.idle
   const hideEnabled = hide.doneClosed || hide.doneOpen || hide.idle
+  const protectedChats = protectedDoneOpenChats(rows, splits, now)
+  const isHidden = (row: ChatSidebarRow) =>
+    chatInCheckedState(row, hide, visibleTabIds) &&
+    !(
+      hide.doneOpen &&
+      !row.completed &&
+      (row.displayState ?? row.state) === 'done' &&
+      protectedChats.has(row.id)
+    )
   const keepEmptyFolders = !settings?.showOnlyOpenChats || hideEnabled
   const text = query.trim().toLocaleLowerCase()
   const hiddenFolders = hiddenChatFolderLabels(settings?.hiddenFolders, state.projectGroups)
@@ -70,7 +81,7 @@ export function chatSidebarListItems(
   for (const row of rows) {
     if (!row.automated) {
       folderCompletion.set(row.folder, (folderCompletion.get(row.folder) ?? true) && row.completed)
-      const filteredOut = chatInCheckedState(row, hide, visibleTabIds)
+      const filteredOut = isHidden(row)
       folderFilteredOut.set(row.folder, (folderFilteredOut.get(row.folder) ?? true) && filteredOut)
     }
   }
@@ -79,7 +90,7 @@ export function chatSidebarListItems(
     if (
       row.automated ||
       hiddenFolders.includes(row.folder) ||
-      chatInCheckedState(row, hide, visibleTabIds) ||
+      isHidden(row) ||
       (settings?.showOnlyOpenChats && !row.tabId)
     ) {
       continue
@@ -143,7 +154,12 @@ export function chatSidebarListItems(
     )
   )
   for (const row of rows) {
-    if (!row.automated && !separatelyGroupedRows.has(row.id)) {
+    const visibleInFolder =
+      !row.automated &&
+      !hiddenFolders.includes(row.folder) &&
+      !isHidden(row) &&
+      !(settings?.showOnlyOpenChats && !row.tabId)
+    if (visibleInFolder && !separatelyGroupedRows.has(row.id)) {
       const checked = chatInCheckedState(row, collapse, visibleTabIds)
       folderAllChecked.set(row.folder, (folderAllChecked.get(row.folder) ?? true) && checked)
     }

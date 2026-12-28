@@ -1,61 +1,22 @@
-import type * as ReactModule from 'react'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isValidElement } from 'react'
-import type { BrowserTab as BrowserTabState } from '../../../../shared/browser-workspace-types'
-import type * as StoreModule from '@/store'
+/**
+ * @vitest-environment happy-dom
+ */
+import type { ReactNode } from 'react'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BrowserWorkspace as BrowserTabState } from '../../../../shared/browser/workspaces/browser-workspace-types'
+import BrowserTab from './browser-tabs/BrowserTab'
 
 vi.mock('../sidebar/chat-sidebar-detach', () => ({ detachTerminalChat: vi.fn() }))
-vi.mock('./SortableTab', () => ({ CLOSE_ALL_CONTEXT_MENUS_EVENT: 'close-all-context-menus' }))
-vi.mock('./TabWorkspaceLayoutMenuSection', () => ({
+vi.mock('./terminal-tabs/SortableTab', () => ({
+  CLOSE_ALL_CONTEXT_MENUS_EVENT: 'close-all-context-menus'
+}))
+vi.mock('./pane-actions/TabWorkspaceLayoutMenuSection', () => ({
   TabWorkspaceLayoutMenuSection: () => null
 }))
 
-const reactHookRuntime = vi.hoisted(() => ({
-  states: [] as unknown[],
-  index: 0
-}))
-
-// Why: the shallow harness has no React dispatcher, so the store hook reads state directly.
-vi.mock('@/store', async () => {
-  const actual = await vi.importActual<typeof StoreModule>('@/store')
-  const store = actual.useAppStore
-  return {
-    ...actual,
-    useAppStore: Object.assign(
-      <T,>(selector: (state: ReturnType<typeof store.getState>) => T): T =>
-        selector(store.getState()),
-      store
-    )
-  }
-})
-
-vi.mock('react', async () => {
-  const actual = await vi.importActual<typeof ReactModule>('react')
-  return {
-    ...actual,
-    useEffect: () => {},
-    // This shallow harness has no React dispatcher; favicon tests do not need persistent refs or event handlers.
-    useRef: <T,>(initial: T) => ({ current: initial }),
-    useCallback: <T,>(fn: T) => fn,
-    useSyncExternalStore: <T,>(_subscribe: unknown, getSnapshot: () => T) => getSnapshot(),
-    useState<T>(initial: T | (() => T)) {
-      const stateIndex = reactHookRuntime.index++
-      if (!(stateIndex in reactHookRuntime.states)) {
-        reactHookRuntime.states[stateIndex] =
-          typeof initial === 'function' ? (initial as () => T)() : initial
-      }
-      const setState = (next: T | ((previous: T) => T)): void => {
-        reactHookRuntime.states[stateIndex] =
-          typeof next === 'function'
-            ? (next as (previous: T) => T)(reactHookRuntime.states[stateIndex] as T)
-            : next
-      }
-      return [reactHookRuntime.states[stateIndex] as T, setState] as const
-    }
-  }
-})
-
-vi.mock('./use-tab-strip-slot-props', () => ({
+vi.mock('./strip/use-tab-strip-slot-props', () => ({
   useTabStripSlotProps: () => ({ className: '', 'data-tab-strip-slot': '' })
 }))
 
@@ -67,122 +28,33 @@ vi.mock('@dnd-kit/sortable', () => ({
   })
 }))
 
-vi.mock('lucide-react', () => ({
-  CircleX: function CircleX(props: Record<string, unknown>) {
-    return { type: 'CircleX', props }
-  },
-  ArrowDown: function ArrowDown(props: Record<string, unknown>) {
-    return { type: 'ArrowDown', props }
-  },
-  ArrowLeft: function ArrowLeft(props: Record<string, unknown>) {
-    return { type: 'ArrowLeft', props }
-  },
-  ArrowRight: function ArrowRight(props: Record<string, unknown>) {
-    return { type: 'ArrowRight', props }
-  },
-  ArrowUp: function ArrowUp(props: Record<string, unknown>) {
-    return { type: 'ArrowUp', props }
-  },
-  Columns2: function Columns2(props: Record<string, unknown>) {
-    return { type: 'Columns2', props }
-  },
-  Copy: function Copy(props: Record<string, unknown>) {
-    return { type: 'Copy', props }
-  },
-  CopyX: function CopyX(props: Record<string, unknown>) {
-    return { type: 'CopyX', props }
-  },
-  ExternalLink: function ExternalLink(props: Record<string, unknown>) {
-    return { type: 'ExternalLink', props }
-  },
-  Globe: function Globe(props: Record<string, unknown>) {
-    return { type: 'Globe', props }
-  },
-  Pin: function Pin(props: Record<string, unknown>) {
-    return { type: 'Pin', props }
-  },
-  PinOff: function PinOff(props: Record<string, unknown>) {
-    return { type: 'PinOff', props }
-  },
-  PanelLeftClose: function PanelLeftClose(props: Record<string, unknown>) {
-    return { type: 'PanelLeftClose', props }
-  },
-  PanelRightClose: function PanelRightClose(props: Record<string, unknown>) {
-    return { type: 'PanelRightClose', props }
-  },
-  Rows2: function Rows2(props: Record<string, unknown>) {
-    return { type: 'Rows2', props }
-  },
-  Volume2: function Volume2(props: Record<string, unknown>) {
-    return { type: 'Volume2', props }
-  },
-  VolumeX: function VolumeX(props: Record<string, unknown>) {
-    return { type: 'VolumeX', props }
-  },
-  X: function X(props: Record<string, unknown>) {
-    return { type: 'X', props }
-  }
-}))
-
+// Why: the menu is lazy and opened only on right-click; the favicon tests render the closed tab.
 vi.mock('@/components/ui/context-menu', () => ({
-  ContextMenu: function ContextMenu(props: { children?: unknown }) {
-    return { type: 'ContextMenu', props }
-  },
-  ContextMenuContent: function ContextMenuContent(props: { children?: unknown }) {
-    return { type: 'ContextMenuContent', props }
-  },
-  ContextMenuItem: function ContextMenuItem(props: { children?: unknown }) {
-    return { type: 'ContextMenuItem', props }
-  },
-  ContextMenuSeparator: function ContextMenuSeparator() {
-    return { type: 'ContextMenuSeparator', props: {} }
-  },
-  ContextMenuShortcut: function ContextMenuShortcut(props: { children?: unknown }) {
-    return { type: 'ContextMenuShortcut', props }
-  },
-  ContextMenuLabel: function ContextMenuLabel(props: { children?: unknown }) {
-    return { type: 'ContextMenuLabel', props }
-  },
-  ContextMenuSub: function ContextMenuSub(props: { children?: unknown }) {
-    return { type: 'ContextMenuSub', props }
-  },
-  ContextMenuSubContent: function ContextMenuSubContent(props: { children?: unknown }) {
-    return { type: 'ContextMenuSubContent', props }
-  },
-  ContextMenuSubTrigger: function ContextMenuSubTrigger(props: { children?: unknown }) {
-    return { type: 'ContextMenuSubTrigger', props }
-  },
-  ContextMenuTrigger: function ContextMenuTrigger(props: { children?: unknown }) {
-    return { type: 'ContextMenuTrigger', props }
-  }
+  ContextMenu: ({ children }: { children?: ReactNode }) => children,
+  ContextMenuTrigger: ({ children }: { children?: ReactNode }) => children,
+  ContextMenuContent: () => null,
+  ContextMenuItem: () => null,
+  ContextMenuSeparator: () => null,
+  ContextMenuShortcut: () => null,
+  ContextMenuLabel: () => null,
+  ContextMenuSub: () => null,
+  ContextMenuSubContent: () => null,
+  ContextMenuSubTrigger: () => null
 }))
 
-vi.mock('./TabHoverCard', () => ({
-  TabHoverCard: function TabHoverCard(props: { children?: unknown }) {
-    return props.children
-  }
+vi.mock('./strip/TabHoverCard', () => ({
+  TabHoverCard: ({ children }: { children?: ReactNode }) => children
 }))
 
 vi.mock('@/components/ui/tooltip', () => ({
-  Tooltip: function Tooltip(props: { children?: unknown }) {
-    return { type: 'Tooltip', props }
-  },
-  TooltipContent: function TooltipContent(props: { children?: unknown }) {
-    return { type: 'TooltipContent', props }
-  },
-  TooltipTrigger: function TooltipTrigger(props: { children?: unknown }) {
-    return props.children
-  }
+  Tooltip: ({ children }: { children?: ReactNode }) => children,
+  TooltipContent: () => null,
+  TooltipTrigger: ({ children }: { children?: ReactNode }) => children
 }))
 
 vi.mock('../browser-pane/describe-page/live-browser-url-registry', () => ({
   getLiveBrowserUrl: () => null
 }))
-
-type ReactElementLike = {
-  type: unknown
-  props: Record<string, unknown>
-}
 
 function baseBrowserTab(overrides: Partial<BrowserTabState> = {}): BrowserTabState {
   return {
@@ -204,10 +76,8 @@ function baseBrowserTab(overrides: Partial<BrowserTabState> = {}): BrowserTabSta
   }
 }
 
-async function renderBrowserTab(tab: BrowserTabState, unifiedTabId = tab.id): Promise<unknown> {
-  reactHookRuntime.index = 0
-  const module = await import('./BrowserTab')
-  return module.default({
+function tabProps(tab: BrowserTabState, unifiedTabId: string) {
+  return {
     tab,
     isActive: true,
     isPinned: false,
@@ -222,112 +92,76 @@ async function renderBrowserTab(tab: BrowserTabState, unifiedTabId = tab.id): Pr
     onDuplicate: () => {},
     onTogglePin: () => {},
     dragData: {
-      kind: 'tab',
+      kind: 'tab' as const,
       worktreeId: tab.worktreeId,
       groupId: 'group-1',
       unifiedTabId,
       visibleTabId: tab.id,
-      tabType: 'browser',
+      tabType: 'browser' as const,
       label: tab.title
     },
     dropIndicator: undefined
+  }
+}
+
+let container: HTMLDivElement | null = null
+let root: Root | null = null
+
+// Re-rendering the same root keeps the favicon's state across updates, as the live tab strip does.
+function renderTab(tab: BrowserTabState, unifiedTabId = tab.id): HTMLElement {
+  if (!container || !root) {
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+  }
+  act(() => {
+    root?.render(<BrowserTab {...tabProps(tab, unifiedTabId)} />)
   })
+  return container
 }
 
-function expandNode(node: unknown): unknown {
-  if (node == null || typeof node === 'string' || typeof node === 'number') {
-    return node
-  }
-  if (Array.isArray(node)) {
-    return node.map(expandNode)
-  }
-  const el = node as ReactElementLike
-  if (typeof el.type === 'function') {
-    return expandNode(el.type(el.props))
-  }
-  return {
-    ...el,
-    props: {
-      ...el.props,
-      children: expandNode(el.props?.children)
-    }
-  }
+function images(host: HTMLElement): HTMLImageElement[] {
+  return Array.from(host.querySelectorAll<HTMLImageElement>('img'))
 }
 
-function findElementsByType(node: unknown, typeName: string): ReactElementLike[] {
-  const results: ReactElementLike[] = []
-  const visit = (current: unknown): void => {
-    if (current == null || typeof current === 'string' || typeof current === 'number') {
-      return
-    }
-    if (Array.isArray(current)) {
-      for (const child of current) {
-        visit(child)
-      }
-      return
-    }
-    const el = current as ReactElementLike
-    if (el.type === typeName) {
-      results.push(el)
-    }
-    visit(el.props?.children)
-  }
-  visit(node)
-  return results
-}
-
-async function renderExpandedBrowserTab(tab: BrowserTabState): Promise<unknown> {
-  return expandNode(await renderBrowserTab(tab))
+function globes(host: HTMLElement): SVGElement[] {
+  return Array.from(host.querySelectorAll<SVGElement>('svg.lucide-globe'))
 }
 
 describe('BrowserTab favicon', { timeout: 30_000 }, () => {
-  beforeAll(async () => {
-    await import('./BrowserTab')
-  })
   beforeEach(() => {
-    reactHookRuntime.states = []
-    reactHookRuntime.index = 0
     vi.clearAllMocks()
   })
 
-  it('passes the workspace ID to Copy Tab ID instead of the browser content ID', async () => {
-    const { CopyTabIdMenuItem } = await import('./CopyTabIdMenuItem')
-    const tree = await renderBrowserTab(baseBrowserTab(), 'workspace-browser-1')
-    const visit = (node: unknown): ReactElementLike | undefined => {
-      if (Array.isArray(node)) {
-        return node.map(visit).find(Boolean)
-      }
-      if (!isValidElement<{ children?: unknown; unifiedTabId?: string }>(node)) {
-        return undefined
-      }
-      if (node.type === CopyTabIdMenuItem) {
-        return { type: node.type, props: node.props }
-      }
-      return visit(node.props.children)
-    }
-    expect(visit(tree)?.props.unifiedTabId).toBe('workspace-browser-1')
+  afterEach(() => {
+    act(() => {
+      root?.unmount()
+    })
+    root = null
+    container?.remove()
+    container = null
   })
 
-  it('renders the favicon image when faviconUrl is present', async () => {
+  it('renders the favicon image when faviconUrl is present', () => {
     const iconUrl = 'https://example.com/favicon.ico'
-    const element = await renderExpandedBrowserTab(baseBrowserTab({ faviconUrl: iconUrl }))
+    const host = renderTab(baseBrowserTab({ faviconUrl: iconUrl }))
 
-    const images = findElementsByType(element, 'img')
-    expect(images).toHaveLength(1)
-    expect(images[0].props.src).toBe(iconUrl)
-    expect(images[0].props.alt).toBe('')
-    expect(images[0].props['aria-hidden']).toBe(true)
-    expect(images[0].props.draggable).toBe(false)
-    expect(images[0].props.className).toContain('size-3')
-    expect(images[0].props.className).toContain('mr-1')
-    expect(images[0].props.className).toContain('shrink-0')
-    expect(images[0].props.className).toContain('object-contain')
-    expect(images[0].props.className).not.toContain('drop-shadow')
-    expect(findElementsByType(element, 'Globe')).toHaveLength(0)
+    const found = images(host)
+    expect(found).toHaveLength(1)
+    expect(found[0].getAttribute('src')).toBe(iconUrl)
+    expect(found[0].getAttribute('alt')).toBe('')
+    expect(found[0].getAttribute('aria-hidden')).toBe('true')
+    expect(found[0].getAttribute('draggable')).toBe('false')
+    expect(found[0].className).toContain('size-3')
+    expect(found[0].className).toContain('mr-1')
+    expect(found[0].className).toContain('shrink-0')
+    expect(found[0].className).toContain('object-contain')
+    expect(found[0].className).not.toContain('drop-shadow')
+    expect(globes(host)).toHaveLength(0)
   })
 
-  it('keeps the globe fallback for blank tabs without faviconUrl', async () => {
-    const element = await renderExpandedBrowserTab(
+  it('keeps the globe fallback for blank tabs without faviconUrl', () => {
+    const host = renderTab(
       baseBrowserTab({
         url: 'about:blank',
         title: 'about:blank',
@@ -335,70 +169,64 @@ describe('BrowserTab favicon', { timeout: 30_000 }, () => {
       })
     )
 
-    expect(findElementsByType(element, 'img')).toHaveLength(0)
-    const globes = findElementsByType(element, 'Globe')
-    expect(globes).toHaveLength(1)
-    expect(globes[0].props.className).toContain('size-3')
-    expect(globes[0].props.className).toContain('mr-1')
-    expect(globes[0].props.className).toContain('shrink-0')
-    expect(globes[0].props.className).toContain('text-blue-500')
+    expect(images(host)).toHaveLength(0)
+    const found = globes(host)
+    expect(found).toHaveLength(1)
+    expect(found[0].getAttribute('class')).toContain('size-3')
+    expect(found[0].getAttribute('class')).toContain('mr-1')
+    expect(found[0].getAttribute('class')).toContain('shrink-0')
+    expect(found[0].getAttribute('class')).toContain('text-blue-500')
   })
 
-  it('falls back to the globe after the favicon image errors', async () => {
+  it('falls back to the globe after the favicon image errors', () => {
     const tab = baseBrowserTab({ faviconUrl: 'https://example.com/favicon.ico' })
-    const firstRender = await renderExpandedBrowserTab(tab)
-    const image = findElementsByType(firstRender, 'img')[0]
+    const host = renderTab(tab)
 
-    ;(image.props.onError as () => void)()
-    const secondRender = await renderExpandedBrowserTab(tab)
+    act(() => {
+      images(host)[0].dispatchEvent(new Event('error'))
+    })
 
-    expect(findElementsByType(secondRender, 'img')).toHaveLength(0)
-    expect(findElementsByType(secondRender, 'Globe')).toHaveLength(1)
+    expect(images(host)).toHaveLength(0)
+    expect(globes(host)).toHaveLength(1)
   })
 
-  it('resets the image-error fallback when faviconUrl changes', async () => {
+  it('resets the image-error fallback when faviconUrl changes', () => {
     const tab = baseBrowserTab({ faviconUrl: 'https://example.com/favicon.ico' })
-    const firstRender = await renderExpandedBrowserTab(tab)
-    const image = findElementsByType(firstRender, 'img')[0]
+    const host = renderTab(tab)
 
-    ;(image.props.onError as () => void)()
-    const failedRender = await renderExpandedBrowserTab(tab)
-    expect(findElementsByType(failedRender, 'Globe')).toHaveLength(1)
+    act(() => {
+      images(host)[0].dispatchEvent(new Event('error'))
+    })
+    expect(globes(host)).toHaveLength(1)
 
     const nextIconUrl = 'data:image/png;base64,abc123'
-    const resetRender = await renderExpandedBrowserTab(
-      baseBrowserTab({ id: tab.id, faviconUrl: nextIconUrl })
-    )
+    renderTab(baseBrowserTab({ id: tab.id, faviconUrl: nextIconUrl }))
 
-    const images = findElementsByType(resetRender, 'img')
-    expect(images).toHaveLength(1)
-    expect(images[0].props.src).toBe(nextIconUrl)
-    expect(findElementsByType(resetRender, 'Globe')).toHaveLength(0)
+    const found = images(host)
+    expect(found).toHaveLength(1)
+    expect(found[0].getAttribute('src')).toBe(nextIconUrl)
+    expect(globes(host)).toHaveLength(0)
   })
 
-  it('retries a failed favicon after a navigation clears and restores the same url', async () => {
+  it('retries a failed favicon after a navigation clears and restores the same url', () => {
     const iconUrl = 'https://example.com/favicon.ico'
     const tab = baseBrowserTab({ faviconUrl: iconUrl })
-    const firstRender = await renderExpandedBrowserTab(tab)
-    const image = findElementsByType(firstRender, 'img')[0]
+    const host = renderTab(tab)
 
-    ;(image.props.onError as () => void)()
-    const failedRender = await renderExpandedBrowserTab(tab)
-    expect(findElementsByType(failedRender, 'Globe')).toHaveLength(1)
+    act(() => {
+      images(host)[0].dispatchEvent(new Event('error'))
+    })
+    expect(globes(host)).toHaveLength(1)
 
     // A load clears the favicon, then the same site reports it again.
-    const loadingRender = await renderExpandedBrowserTab(
-      baseBrowserTab({ id: tab.id, faviconUrl: null })
-    )
-    expect(findElementsByType(loadingRender, 'Globe')).toHaveLength(1)
+    renderTab(baseBrowserTab({ id: tab.id, faviconUrl: null }))
+    expect(globes(host)).toHaveLength(1)
 
-    const retryRender = await renderExpandedBrowserTab(
-      baseBrowserTab({ id: tab.id, faviconUrl: iconUrl })
-    )
+    renderTab(baseBrowserTab({ id: tab.id, faviconUrl: iconUrl }))
 
-    const images = findElementsByType(retryRender, 'img')
-    expect(images).toHaveLength(1)
-    expect(images[0].props.src).toBe(iconUrl)
-    expect(findElementsByType(retryRender, 'Globe')).toHaveLength(0)
+    const found = images(host)
+    expect(found).toHaveLength(1)
+    expect(found[0].getAttribute('src')).toBe(iconUrl)
+    expect(globes(host)).toHaveLength(0)
   })
 })

@@ -1,12 +1,12 @@
-import type { FolderWorkspace } from './folder-workspace-types'
+import type { FolderWorkspace } from './folder-workspaces/folder-workspace-types'
 import type {
   OrcadMigrationCatalogPayload,
   OrcadMigrationImportReceipt,
   OrcadMigrationManifest,
   OrcadMigrationManifestSource
 } from './orcad-migration-manifest'
-import type { ProjectGroup } from './project-group-types'
-import type { Repo } from './repo-types'
+import type { ProjectGroup } from './project/groups/project-group-types'
+import type { Repo } from './repository/repo-types'
 import {
   assertUniqueIds,
   boundedArray,
@@ -19,7 +19,7 @@ import {
 import {
   assertOrcadMigrationDormantStateReferences,
   parseOrcadMigrationDormantState
-} from './orcad-migration-dormant-state-validation'
+} from './orcad-migration/orcad-migration-dormant-state-validation'
 
 export const ORCAD_MIGRATION_MANIFEST_VERSION = 1 as const
 export type OrcadMigrationManifestVersion = typeof ORCAD_MIGRATION_MANIFEST_VERSION

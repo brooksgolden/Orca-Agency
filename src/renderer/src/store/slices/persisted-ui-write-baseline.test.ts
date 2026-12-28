@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   diffPersistedUIWriteFields,
   type PersistedUIWriteBaseline
-} from './persisted-ui-write-baseline'
+} from './ui/persisted-ui-write-baseline'
 
 function makeBaseline(overrides: Partial<PersistedUIWriteBaseline> = {}): PersistedUIWriteBaseline {
   return {
@@ -12,6 +12,10 @@ function makeBaseline(overrides: Partial<PersistedUIWriteBaseline> = {}): Persis
     rightSidebarTab: 'explorer',
     rightSidebarExplorerView: 'files',
     rightSidebarWidth: 350,
+    activityBarOrder: [],
+    activityBarBotOrder: [],
+    activityBarHidden: [],
+    activityBarPosition: 'side',
     markdownTocPanelWidth: 240,
     combinedDiffFileTreeWidth: 256,
     groupBy: 'repo',
@@ -25,9 +29,11 @@ function makeBaseline(overrides: Partial<PersistedUIWriteBaseline> = {}): Persis
     hideCliCreatedWorkspaces: false,
     hideDetachedHeadWorkspaces: false,
     hideWorkspacesFromOtherDevices: false,
+    hidePoppedOutWorkspaces: false,
     alwaysShowDefaultBranchWorkspace: true,
     explorerDisplayRootByWorktree: {},
     showDotfilesByWorktree: {},
+    notificationsMutedByWorktree: {},
     filterRepoIds: [],
     acknowledgedAgentsByPaneKey: {},
     activityClearedAtByPaneKey: {},

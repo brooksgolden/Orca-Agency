@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { onScreenWorkspaceIds, resolveAutoAckTabTargets } from './agent-auto-ack-targets'
-import { createTestStore, makeTab } from '../store/slices/store-test-helpers'
+import { onScreenWorkspaceIds, resolveAutoAckTabTargets } from '../attention/agent-auto-ack-targets'
+import { createTestStore } from '../store/testing/app-store-test-fixture'
+import { makeTab } from '@/store/terminals/testing/terminal-tab.test-fixture'
 
 describe('selected grid workspace identity', () => {
   it('keeps the clicked workspace when the sidebar owns a duplicate tab ID', () => {

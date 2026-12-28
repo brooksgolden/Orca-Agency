@@ -5,11 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const parseAgentSessionFileCached = vi.hoisted(() => vi.fn())
 
-vi.mock('./session-scanner-parse-cache', () => ({ parseAgentSessionFileCached }))
+vi.mock('./parse-cache/session-scanner-parse-cache', () => ({ parseAgentSessionFileCached }))
 
-const { readAiVaultSessionTitlesFromFiles } = await import('./session-title-file-reader')
-const { parseAiVaultSessionTitlesResult } = await import('./session-title-result-validation')
-const { resolveHostReadableAiVaultTitleRequests } = await import('./session-title-request-paths')
+const { readAiVaultSessionTitlesFromFiles } =
+  await import('./session-titles/session-title-file-reader')
+const { parseAiVaultSessionTitlesResult } =
+  await import('./session-titles/session-title-result-validation')
+const { resolveHostReadableAiVaultTitleRequests } =
+  await import('./session-titles/session-title-request-paths')
 
 let temporaryRoots: string[] = []
 

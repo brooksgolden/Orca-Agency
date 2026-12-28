@@ -1,9 +1,10 @@
-import { escapeCssAttrValue } from './tab-group-panel-split-target'
+import { escapeCssAttrValue } from './drag/tab-group-panel-split-target'
 
 export type TabGroupStripTabHit = {
   unifiedTabId: string
   visibleTabId: string
   rect: DOMRect
+  fixedFirst?: boolean
 }
 
 export type TabGroupStripHit = {
@@ -61,7 +62,7 @@ export function findTabGroupStripUnderPointer(
           unifiedTabId &&
           rect.right > Math.max(stripRect.left, scrollerRect.left) &&
           rect.left < Math.min(stripRect.right, scrollerRect.right)
-          ? [{ visibleTabId, unifiedTabId, rect }]
+          ? [{ visibleTabId, unifiedTabId, rect, fixedFirst: tab.hasAttribute('data-bot-home') }]
           : []
       })
       const tabAtPointer =

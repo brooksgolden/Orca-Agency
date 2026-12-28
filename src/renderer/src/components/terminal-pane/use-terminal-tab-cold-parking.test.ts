@@ -1,16 +1,22 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
-import type { selectColdParkedTerminalTabs } from './terminal-hidden-view-parking'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
+import type { selectColdParkedTerminalTabs } from './parking/retention/terminal-hidden-view-parking'
+import type * as ParkedTabCoverage from './parking/output-watchers/parked-terminal-tab-coverage'
 
 const mocks = vi.hoisted(() => ({
+  /** Listeners the real parking owner install registers on the fake store (see commitStoreWrite). */
+  parkingListeners: new Set<(state: unknown, previous: unknown) => void>(),
   storeState: {
+    groupsByWorktree: {} as Record<string, unknown[]>,
+    lastKnownRelayPtyIdByTabId: {} as Record<string, string>,
     pendingStartupByTabId: {} as Record<string, unknown>,
     ptyIdsByTabId: {} as Record<string, string[]>,
     runtimeStatusByEnvironmentId: new Map(),
     runtimePaneTitlesByTabId: {} as Record<string, Record<number, string>>,
     settings: {} as Record<string, unknown>,
+    tabsByWorktree: {} as Record<string, TerminalTab[]>,
     terminalLayoutsByTabId: {} as Record<string, { ptyIdsByLeafId?: Record<string, string> }>,
     // An empty catalog makes the unexercised capture repo gate preserve scrollback.
     repos: [],
@@ -22,18 +28,25 @@ const mocks = vi.hoisted(() => ({
   exemptTabIds: new Set<string>(),
   exemptSelectCalls: 0,
   coldParkSelectCalls: 0,
-  /** Toggled to churn the park verdict the way the crash cluster does. */
-  watcherCoverage: true
+  /** Toggled to churn the park verdict the way the crash cluster does. null uses the real coverage check. */
+  watcherCoverage: true as boolean | null
 }))
 
+// Keyed hooks subscribe through subscribeKeys. Writes are re-rendered explicitly by each test, so the
+// subscription itself is a no-op; the parking owner is driven by commitStoreWrite below.
 vi.mock('../../store', () => ({
   useAppStore: Object.assign(
     (selector: (state: unknown) => unknown) => selector(mocks.storeState),
-    { getState: () => mocks.storeState }
+    {
+      getState: () => mocks.storeState,
+      getInitialState: () => mocks.storeState,
+      subscribe: () => () => {},
+      subscribeKeys: () => () => {}
+    }
   )
 }))
 
-vi.mock('./terminal-hidden-view-parking', async (importOriginal) => {
+vi.mock('./parking/retention/terminal-hidden-view-parking', async (importOriginal) => {
   const actual = await importOriginal<{
     selectColdParkedTerminalTabs: typeof selectColdParkedTerminalTabs
   }>()
@@ -48,7 +61,7 @@ vi.mock('./terminal-hidden-view-parking', async (importOriginal) => {
   }
 })
 
-vi.mock('./terminal-eviction-exempt-tabs', () => ({
+vi.mock('./parking/retention/terminal-eviction-exempt-tabs', () => ({
   selectEvictionExemptTerminalTabIds: (_worktreeId: string, tabs: readonly { id: string }[]) => {
     mocks.exemptSelectCalls += 1
     return new Set(tabs.filter((tab) => mocks.exemptTabIds.has(tab.id)).map((tab) => tab.id))
@@ -64,37 +77,86 @@ vi.mock('./terminal-eviction-exempt-tabs', () => ({
       .join('|')
 }))
 
-vi.mock('./terminal-parked-tab-watchers', () => ({
-  canWatcherCoverParkedTerminalTab: () => mocks.watcherCoverage,
+// The hook and withhold step import coverage from parked-terminal-tab-coverage, not the watcher module.
+vi.mock('./parking/output-watchers/parked-terminal-tab-coverage', async (importOriginal) => {
+  const actual = await importOriginal<typeof ParkedTabCoverage>()
+  return {
+    ...actual,
+    canWatcherCoverParkedTerminalTab: (
+      worktreeId: string,
+      tab: Parameters<typeof actual.canWatcherCoverParkedTerminalTab>[1]
+    ) => mocks.watcherCoverage ?? actual.canWatcherCoverParkedTerminalTab(worktreeId, tab)
+  }
+})
+
+vi.mock('./parking/output-watchers/terminal-parked-tab-watchers', () => ({
   disposeParkedTerminalWatchersForWorktree: vi.fn(),
   syncParkedTerminalTabWatchers: vi.fn()
 }))
 
-vi.mock('@/lib/crash-breadcrumb-recorder', () => ({
+vi.mock('../../diagnostics/crash-reporting/crash-breadcrumb-recorder', () => ({
   recordRendererCrashBreadcrumb: vi.fn()
 }))
 
 import {
   TERMINAL_TAB_COLD_PARK_DELAY_MS,
   TERMINAL_TAB_HOT_RETAIN_MS
-} from './terminal-hidden-view-parking'
+} from './parking/retention/terminal-hidden-view-parking'
 import {
   TERMINAL_TAB_PARK_FLIP_BURST_LIMIT,
   TERMINAL_TAB_PARK_FLIP_BURST_WINDOW_MS,
   TERMINAL_TAB_PARK_FLIP_WINDOW_MS
-} from './terminal-park-verdict-flip-telemetry'
-import { BACKGROUND_WORKTREE_MEASURE_WINDOW_MS } from '../terminal/background-terminal-worktree-visibility'
+} from './parking/verdict/terminal-park-verdict-flip-telemetry'
+import { BACKGROUND_WORKTREE_MEASURE_WINDOW_MS } from '../terminal/workspace-mounting/background-terminal-worktree-visibility'
 import {
   clearTerminalProviderSnapshotCapabilities,
   synchronizeTerminalProviderSnapshotCapabilities
-} from '../terminal/terminal-provider-snapshot-capability'
-import { queueTerminalPaneSplitRequest } from './terminal-pane-split-request-routing'
-import { useTerminalTabColdParking } from './use-terminal-tab-cold-parking'
+} from '../terminal/provider-snapshots/terminal-provider-snapshot-capability'
+import { queueTerminalPaneSplitRequest } from './layout/split/terminal-pane-split-request-routing'
+import { useTerminalTabColdParking } from './parking/lifecycle/use-terminal-tab-cold-parking'
+import { installTerminalParkingInputs } from '@/store/terminals/parking/terminal-parking-input-transitions'
 
 const WORKTREE_ID = 'wt-1'
+const TAB_1_LEAF_ID = '11111111-1111-4111-8111-111111111111'
+const TAB_2_LEAF_ID = '22222222-2222-4222-8222-222222222222'
 
 function terminalTab(id: string): TerminalTab {
   return { id, ptyId: `${WORKTREE_ID}@@session-${id}` } as TerminalTab
+}
+
+// One valid terminal leaf bound to the tab's live PTY: coverage needs a pane, and a pane needs a leaf.
+function singleLeafLayout(leafId: string, ptyId: string) {
+  return {
+    root: { type: 'leaf' as const, leafId },
+    activeLeafId: leafId,
+    expandedLeafId: null,
+    ptyIdsByLeafId: { [leafId]: ptyId }
+  }
+}
+
+// The production owner is installed on the store and accepts every store write. The fake store
+// exposes that same seam, so a capability change maps PTY -> tab -> workspace through accepted state.
+const parkingStore = {
+  getState: () => mocks.storeState,
+  subscribe: (listener: (state: unknown, previous: unknown) => void) => {
+    mocks.parkingListeners.add(listener)
+    return () => {
+      mocks.parkingListeners.delete(listener)
+    }
+  }
+}
+// SAFETY: the fake store implements only the getState/subscribe seam the owner reads.
+// oxlint-disable-next-line typescript/consistent-type-assertions
+const installParkingOwner = () => installTerminalParkingInputs(parkingStore as never)
+
+function commitStoreWrite(patch: Partial<typeof mocks.storeState>): void {
+  const previous = { ...mocks.storeState }
+  Object.assign(mocks.storeState, patch)
+  // Snapshot first: a listener may unsubscribe while this loop runs.
+  const listeners = Array.from(mocks.parkingListeners)
+  for (const listener of listeners) {
+    listener(mocks.storeState, previous)
+  }
 }
 
 function hookArgs(shouldMeasureHiddenWorktree: boolean) {
@@ -107,24 +169,41 @@ function hookArgs(shouldMeasureHiddenWorktree: boolean) {
     coldParkTerminalPanes: false,
     shouldMeasureHiddenWorktree,
     activityTerminalPortals: [],
-    activationDeferredMountTabIds: null
+    parkedEquivalentMountTabIds: null
   }
 }
 
 describe('useTerminalTabColdParking measure-clock contract', () => {
+  let uninstallParkingOwner: () => void = () => {}
+
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(1_000_000)
     mocks.coldParkSelectCalls = 0
     clearTerminalProviderSnapshotCapabilities()
+    uninstallParkingOwner = installParkingOwner()
+    // Live PTYs in the store are what makes a tab spawn-settled and parkable, as in production.
+    commitStoreWrite({
+      tabsByWorktree: { [WORKTREE_ID]: [terminalTab('tab-1'), terminalTab('tab-2')] },
+      ptyIdsByTabId: {
+        'tab-1': [`${WORKTREE_ID}@@session-tab-1`],
+        'tab-2': [`${WORKTREE_ID}@@session-tab-2`]
+      },
+      terminalLayoutsByTabId: {
+        'tab-1': singleLeafLayout(TAB_1_LEAF_ID, `${WORKTREE_ID}@@session-tab-1`),
+        'tab-2': singleLeafLayout(TAB_2_LEAF_ID, `${WORKTREE_ID}@@session-tab-2`)
+      }
+    })
   })
 
   afterEach(() => {
+    // Clearing the accepted tabs retires their PTY membership before the next test.
+    commitStoreWrite({ tabsByWorktree: {}, terminalLayoutsByTabId: {}, ptyIdsByTabId: {} })
+    uninstallParkingOwner()
     vi.useRealTimers()
     mocks.exemptTabIds = new Set()
     mocks.exemptSelectCalls = 0
     mocks.watcherCoverage = true
-    mocks.storeState.terminalLayoutsByTabId = {}
     mocks.storeState.sleepingAgentSessionsByPaneKey = {}
     mocks.storeState.runtimeStatusByEnvironmentId = new Map()
   })
@@ -165,7 +244,11 @@ describe('useTerminalTabColdParking measure-clock contract', () => {
   })
 
   it('parks a past-deadline tab when its watcher snapshot capability becomes available', async () => {
-    mocks.watcherCoverage = false
+    // Real coverage check: no snapshot capability yet, so the tab is not watcher-covered.
+    mocks.watcherCoverage = null
+    commitStoreWrite({
+      tabsByWorktree: { [WORKTREE_ID]: [terminalTab('tab-1'), terminalTab('tab-2')] }
+    })
     const assignments = new Map([
       ['tab-1', { groupId: 'group-1', isActiveInGroup: false }],
       ['tab-2', { groupId: 'group-1', isActiveInGroup: true }]
@@ -181,7 +264,6 @@ describe('useTerminalTabColdParking measure-clock contract', () => {
     act(() => vi.advanceTimersByTime(TERMINAL_TAB_HOT_RETAIN_MS + 1))
     expect(result.current).toEqual(new Set())
 
-    mocks.watcherCoverage = true
     await act(async () => {
       await synchronizeTerminalProviderSnapshotCapabilities(['wt-1@@session-tab-1'], async (ids) =>
         ids.map((id) => ({ id, authoritative: true }))
@@ -191,8 +273,16 @@ describe('useTerminalTabColdParking measure-clock contract', () => {
   })
 
   it('starts coverage for a deferred folder tab when snapshot capability becomes available', async () => {
-    mocks.watcherCoverage = false
+    mocks.watcherCoverage = null
     const folderId = 'folder:folder-1'
+    const folderPtyId = `${folderId}@@session-tab-1`
+    commitStoreWrite({
+      tabsByWorktree: {
+        [folderId]: [{ ...terminalTab('tab-1'), ptyId: folderPtyId }]
+      },
+      ptyIdsByTabId: { 'tab-1': [folderPtyId] },
+      terminalLayoutsByTabId: { 'tab-1': singleLeafLayout(TAB_1_LEAF_ID, folderPtyId) }
+    })
     const args = {
       ...hookArgs(false),
       worktreeId: folderId,
@@ -200,12 +290,12 @@ describe('useTerminalTabColdParking measure-clock contract', () => {
       assignments: new Map([['tab-1', { groupId: 'group-1', isActiveInGroup: true }]]),
       isWorktreeActive: true,
       activeTerminalTabId: 'tab-1',
-      activationDeferredMountTabIds: new Set(['tab-1'])
+      // The overlay layer derives this from the deferred mount set; the hook takes the derived set.
+      parkedEquivalentMountTabIds: new Set(['tab-1'])
     }
     const { result } = renderHook(() => useTerminalTabColdParking(args))
     expect(result.current).toEqual(new Set())
 
-    mocks.watcherCoverage = true
     await act(async () => {
       await synchronizeTerminalProviderSnapshotCapabilities(
         [`${folderId}@@session-tab-1`],
@@ -460,6 +550,9 @@ describe('useTerminalTabColdParking measure-clock contract', () => {
 
   // Splits update layout PTYs without changing terminalTabs; that must invalidate exemption memoization.
   it('re-resolves exemptions when only the layout PTYs change', () => {
+    commitStoreWrite({
+      tabsByWorktree: { [WORKTREE_ID]: [terminalTab('tab-1'), terminalTab('tab-2')] }
+    })
     const stableArgs = { ...hookArgs(false), coldParkTerminalPanes: true, isForceParked: true }
     const { result, rerender } = renderHook(
       (args: typeof stableArgs) => useTerminalTabColdParking(args),
@@ -473,9 +566,12 @@ describe('useTerminalTabColdParking measure-clock contract', () => {
     })
     expect(result.current).toEqual(new Set(['tab-1', 'tab-2']))
 
-    mocks.storeState.terminalLayoutsByTabId = {
-      'tab-1': { ptyIdsByLeafId: { 'leaf-2': 'pty-local-detached' } }
-    }
+    // A layout write goes through the accepted owner, which marks the workspace dirty for the exemption memo.
+    commitStoreWrite({
+      terminalLayoutsByTabId: {
+        'tab-1': { ptyIdsByLeafId: { 'leaf-2': 'pty-local-detached' } }
+      }
+    })
     act(() => {
       rerender(stableArgs)
     })
@@ -483,6 +579,9 @@ describe('useTerminalTabColdParking measure-clock contract', () => {
   })
 
   it('re-resolves force-park exemptions when snapshot coverage becomes authoritative', async () => {
+    commitStoreWrite({
+      tabsByWorktree: { [WORKTREE_ID]: [terminalTab('tab-1'), terminalTab('tab-2')] }
+    })
     mocks.exemptTabIds = new Set(['tab-1'])
     const args = { ...hookArgs(false), coldParkTerminalPanes: true, isForceParked: true }
     const { result } = renderHook(() => useTerminalTabColdParking(args))

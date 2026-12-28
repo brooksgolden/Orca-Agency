@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
-import { isTabStripPointerGestureActive } from './tab-strip-pointer-gesture'
+import { isTabStripPointerGestureActive } from './strip/tab-strip-pointer-gesture'
 
 export function useTabStripWheelScroll(
   tabStripRef: RefObject<HTMLDivElement | null>,

@@ -1,3 +1,4 @@
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { describe, expect, it } from 'vitest'
 import type { ChatSidebarSettings } from '../../../../shared/chat-sidebar-settings'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
@@ -127,27 +128,29 @@ describe('chat sidebar startup restoration', () => {
       expect(withTabs.find((row) => row.id === idleKey)?.completed).toBe(false)
       expect(state.settings!.chatSidebar.completed).toEqual(initial.completed)
       const paneKey = 'working:77777777-7777-4777-8777-777777777777'
-      state.agentStatusByPaneKey = {
-        [paneKey]: {
-          paneKey,
-          tabId: 'working',
-          worktreeId: chatWorktree.id,
-          state: 'working',
-          agentType: 'codex',
-          prompt: 'Continue the existing turn',
-          stateStartedAt: 5_000,
-          updatedAt: 9_000,
-          stateHistory: [],
-          providerSession: { key: 'session_id', id: 'session-working' }
-        }
-      }
+      state.agentStatusByPaneKey = acceptedAgentStatuses(
+        Object.entries({
+          [paneKey]: {
+            paneKey,
+            tabId: 'working',
+            worktreeId: chatWorktree.id,
+            state: 'working',
+            agentType: 'codex',
+            prompt: 'Continue the existing turn',
+            stateStartedAt: 5_000,
+            updatedAt: 9_000,
+            stateHistory: [],
+            providerSession: { key: 'session_id', id: 'session-working' }
+          }
+        })
+      )
       const restored = record()
       expect(restored[0]).toMatchObject({ id: workingKey, state: 'working', completed: false })
       expect(restored.find((row) => row.id === doneKey)?.completed).toBe(true)
       expect(state.settings!.chatSidebar.completed).toEqual(initial.completed)
       // Reconnect can briefly lose resident rows without meaning the user closed a tab.
       state.tabsByWorktree = {}
-      state.agentStatusByPaneKey = {}
+      state.agentStatusByPaneKey = acceptedAgentStatuses(Object.entries({}))
       const reconnecting = record()
       expect(reconnecting.find((row) => row.id === workingKey)?.completed).toBe(false)
       expect(reconnecting.find((row) => row.id === idleKey)?.completed).toBe(false)

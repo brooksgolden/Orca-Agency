@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom'
 import { Terminal } from '@xterm/xterm'
 import type { SessionGridWheelTarget } from '../../../src/shared/session-grid-types'
 import { useSessionGridScroll } from '../../../src/renderer/src/components/session-grid/use-session-grid-scroll'
-import { attachTerminalMouseWheelMultiplier } from '../../../src/renderer/src/lib/pane-manager/pane-terminal-mouse-wheel'
+import { attachTerminalMouseWheelMultiplier } from '../../../src/renderer/src/lib/pane-manager/terminal-input/pane-terminal-mouse-wheel'
 
 type Card = { kind: string; terminal: Terminal; data: string[] }
 const cards: Card[] = []

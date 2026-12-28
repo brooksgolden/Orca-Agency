@@ -12,11 +12,11 @@ import {
   CommandSeparator
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { cn } from '@/lib/utils'
-import { FilterOptionCount } from '../dashboard-popout/FilterOptionCount'
-import { CompactAgentSummaryCluster } from '../sidebar/worktree-card-compact-agents'
-import { summarizeAgentIdentities } from '../sidebar/worktree-card-agent-summary'
-import { useWorktreeAgentRows } from '../sidebar/useWorktreeAgentRows'
+import { cn } from '@/lib/class-names'
+import { FilterOptionCount } from '../dashboard/board/FilterOptionCount'
+import { CompactAgentSummaryCluster } from '../sidebar/workspace-card/activity/worktree-card-compact-agents'
+import { summarizeAgentIdentities } from '../sidebar/workspace-card/activity/worktree-card-agent-summary'
+import { useWorktreeAgentRows } from '../sidebar/workspace-card/activity/useWorktreeAgentRows'
 import type { SessionGridFilterOption } from './session-grid-items-builder'
 import {
   sessionGridBranchMeta,
@@ -94,7 +94,6 @@ export function SessionGridWorkspacePicker({
   worktreeCatalog: SessionGridWorktreeCatalog
   className?: string
 }): React.JSX.Element {
-  const setSessionsGridFilter = useAppStore((s) => s.setSessionsGridFilter)
   const [open, setOpen] = useState(false)
   const groups = useMemo(
     () => groupScopeOptions(filterOptions, worktreeCatalog),
@@ -110,7 +109,7 @@ export function SessionGridWorkspacePicker({
   )
 
   const select = (id: SessionGridFilter): void => {
-    setSessionsGridFilter(id)
+    useAppStore.getState().setSessionsGridFilter(id)
     setOpen(false)
   }
 

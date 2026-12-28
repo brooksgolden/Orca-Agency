@@ -1,5 +1,5 @@
 import { useAppStore } from '@/store'
-import { requestBackgroundTerminalWorktreeMount } from './background-terminal-worktree-mount'
+import { requestBackgroundTerminalWorktreeMount } from './workspace-mounting/background-terminal-worktree-mount'
 import {
   clearLocalStartupPtyLiveness,
   findSavedPtyTabMounts,

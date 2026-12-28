@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const resolveAiVaultSessionTitlesInBackground = vi.hoisted(() => vi.fn())
-vi.mock('./session-scanner-background', () => ({ resolveAiVaultSessionTitlesInBackground }))
+vi.mock('./scan-service/session-scanner-background', () => ({
+  resolveAiVaultSessionTitlesInBackground
+}))
 
-const { resolveLocalAiVaultSessionTitles } = await import('./session-title-resolver')
+const { resolveLocalAiVaultSessionTitles } = await import('./session-titles/session-title-resolver')
 
 describe('resolveLocalAiVaultSessionTitles', () => {
   beforeEach(() => {

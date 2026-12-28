@@ -4,8 +4,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type * as WorkerChildModule from '../../worker-thread-child-process/worker-thread-child-process'
 import type { WorkerThreadChildProcessHost } from '../../worker-thread-child-process/worker-thread-child-process'
 import { createWorkerThreadChildProcessTestEntry } from '../../worker-thread-child-process/worker-thread-child-process-worker.test-fixtures'
-import { workerExecFile } from './worker-exec-file'
-import { execFileCapture } from './exec-file-capture'
+import { workerExecFile } from './process-capture/worker-exec-file'
+import { execFileCapture } from './process-capture/exec-file-capture'
+import { gitExecFileAsync, gitExecFileAsyncBuffer } from './git-exec-file'
+import { gitStreamStdout } from './git-stream-stdout'
 
 const state = vi.hoisted(() => {
   const state: { host: WorkerThreadChildProcessHost | null } = { host: null }
@@ -122,7 +124,69 @@ describe('worker-owned Git capture', () => {
   })
 })
 
-describe.skipIf(process.platform !== 'darwin')('macOS worker capture stdin', () => {
+describe.skipIf(process.platform !== 'win32')('Windows read-only Git refreshes', () => {
+  const gitOptions = { cwd: process.cwd(), hostGit: true } as const
+  const statusArgs = ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-uno']
+
+  it.each([
+    [
+      'worktree list',
+      () => gitExecFileAsync(['worktree', 'list', '--porcelain', '-z'], gitOptions),
+      'worktree '
+    ],
+    ['text status', () => gitExecFileAsync(statusArgs, gitOptions), '# branch.'],
+    [
+      'binary status',
+      async () => {
+        const result = await gitExecFileAsyncBuffer(statusArgs, gitOptions)
+        return { stdout: result.stdout.toString('utf8') }
+      },
+      '# branch.'
+    ],
+    [
+      'streamed status',
+      async () => {
+        let stdout = ''
+        await gitStreamStdout(statusArgs, {
+          ...gitOptions,
+          onStdout: (chunk) => {
+            stdout += chunk
+          }
+        })
+        return { stdout }
+      },
+      '# branch.'
+    ]
+  ])('keeps %s on the worker while process creation is blocked', async (_name, execute, marker) => {
+    const gate = new SharedArrayBuffer(4)
+    await createHost(gate)
+    const previousWorkerCount = workers.length
+    let completed = false
+    const originalProcessType = Object.getOwnPropertyDescriptor(process, 'type')
+    Object.defineProperty(process, 'type', { configurable: true, value: 'browser' })
+    try {
+      const outcome = execute().finally(() => {
+        completed = true
+      })
+      try {
+        await vi.waitFor(() => expect(workers).toHaveLength(previousWorkerCount + 1))
+        expect(completed).toBe(false)
+      } finally {
+        Atomics.store(new Int32Array(gate), 0, 1)
+        Atomics.notify(new Int32Array(gate), 0)
+      }
+      await expect(outcome).resolves.toMatchObject({ stdout: expect.stringContaining(marker) })
+    } finally {
+      if (originalProcessType) {
+        Object.defineProperty(process, 'type', originalProcessType)
+      } else {
+        Reflect.deleteProperty(process, 'type')
+      }
+    }
+  })
+})
+
+describe('worker capture stdin', () => {
   it.each([undefined, '', 'commit message\nλ\n'.repeat(10_000)])(
     'delivers stdin completely before EOF (%#)',
     async (input) => {
@@ -146,7 +210,7 @@ describe.skipIf(process.platform !== 'darwin')('macOS worker capture stdin', () 
   )
 })
 
-describe.skipIf(process.platform !== 'darwin')('macOS worker capture cancellation', () => {
+describe('worker capture cancellation', () => {
   it('does not report a queued child terminated until the worker processes its kill', async () => {
     const gate = new SharedArrayBuffer(4)
     await createHost(gate)

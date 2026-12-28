@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { getTuiAgentLaunchCommand, TUI_AGENT_CONFIG } from './tui-agent-config'
-import type { TuiAgent } from './tui-agent'
+import { getTuiAgentLaunchCommand, TUI_AGENT_CONFIG } from './agent-launch/catalog/tui-agent-config'
+import type { TuiAgent } from './agent-launch/catalog/tui-agent'
 
 describe('TUI_AGENT_CONFIG', () => {
   it('resolves launchCmd and expectedProcess for every agent', () => {

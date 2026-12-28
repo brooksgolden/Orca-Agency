@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   detectAgentStatusFromTitle,
-  extractLastOscTitle,
-  getAgentLabel,
   normalizeTerminalTitle
-} from './agent-detection'
-import { resolveExplicitTerminalTitleAgentType } from './terminal-title-agent-type'
+} from './agent-status/title/agent-title-status'
+import { extractLastOscTitle } from './agent-status/title/osc-title-extraction'
+import { getAgentLabel } from './agent-status/title/agent-title-identity'
+import { resolveExplicitTerminalTitleAgentType } from './agent-status/title/terminal-title-agent-type'
 import fixture from '../main/runtime/__fixtures__/codex-action-required-titles.json'
 
 describe('native Codex action-required titles', () => {

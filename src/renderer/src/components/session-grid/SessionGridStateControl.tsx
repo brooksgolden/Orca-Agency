@@ -1,7 +1,7 @@
 import React from 'react'
 import { ChevronDown } from 'lucide-react'
-import { useAppStore } from '@/store'
-import { AgentStateDot, type AgentDotState } from '@/components/AgentStateDot'
+import { appStoreActions } from '@/store/actions'
+import { AgentStateDot, type AgentDotState } from '@/components/agent/status/AgentStateDot'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -12,7 +12,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { FilterOptionCount } from '../dashboard-popout/FilterOptionCount'
+import { FilterOptionCount } from '../dashboard/board/FilterOptionCount'
 import { sessionGridStateLabel } from './session-grid-state-label'
 import type { SessionGridBucketCounts } from './session-grid-items-builder'
 import type { SessionGridStateFilter } from '../../../../shared/session-grid-types'
@@ -65,7 +65,7 @@ export function SessionGridAttentionButton({
   stateCounts,
   activeStateFilter
 }: SessionGridStateControlProps): React.JSX.Element {
-  const setSessionsGridStateFilter = useAppStore((s) => s.setSessionsGridStateFilter)
+  const setSessionsGridStateFilter = appStoreActions.setSessionsGridStateFilter
   const active = activeStateFilter === 'attention'
   const label = sessionGridStateLabel('attention')
   return (
@@ -96,7 +96,7 @@ export function SessionGridStateCompactMenu({
   activeStateFilter,
   className
 }: SessionGridStateControlProps): React.JSX.Element {
-  const setSessionsGridStateFilter = useAppStore((s) => s.setSessionsGridStateFilter)
+  const setSessionsGridStateFilter = appStoreActions.setSessionsGridStateFilter
   const activeLabel = sessionGridStateLabel(activeStateFilter)
   return (
     <DropdownMenu>

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import {
   makeRepo as makeGridTestRepo,
   makeWorktree as makeGridTestWorktree
-} from '@/components/worktree-jump-palette-test-fixtures'
+} from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
 
 /**
  * Pins the store reads `useTabAgent` does through the FOCUSED pane key —
@@ -17,13 +18,19 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
-import type { PaneForegroundAgentEntry } from '@/store/slices/pane-foreground-agent'
-import type { AgentStatusEntry, AgentType } from '../../../shared/agent-status-types'
-import { makePaneKey } from '../../../shared/stable-pane-id'
+import type { PaneForegroundAgentEntry } from '@/store/slices/agent-status/pane-authority/pane-foreground-agent'
+import type {
+  AgentStatusEntry,
+  AgentType
+} from '../../../shared/agent-status/contracts/agent-status-types'
+import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import type { SleepingAgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-resume'
-import type { TerminalLayoutSnapshot, TerminalTab } from '../../../shared/terminal-tab-types'
-import type { TerminalAgent } from '../../../shared/terminal-agent'
-import { useTabAgent } from './use-tab-agent'
+import type {
+  TerminalLayoutSnapshot,
+  TerminalTab
+} from '../../../shared/workspace-layout/terminal-tab-types'
+import type { TerminalAgent } from '../../../shared/agent-status/identity/terminal-agent'
+import { useTabAgent } from './agent-session/tab-identity/use-tab-agent'
 
 const initialAppState = useAppStore.getInitialState()
 const FOCUSED_LEAF_ID = '11111111-1111-4111-8111-111111111111'
@@ -138,8 +145,8 @@ describe('useTabAgent focused-pane store signals', () => {
     useAppStore.setState({
       ptyIdsByTabId: { [TAB_ID]: ['pty-focused', 'pty-sibling'] },
       terminalLayoutsByTabId: { [TAB_ID]: layoutFocusedOn(FOCUSED_LEAF_ID) },
-      agentStatusByPaneKey: {},
-      retainedAgentsByPaneKey: {},
+      agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({})),
+      agentConversationsByPaneKey: {},
       paneForegroundAgentByPaneKey: {},
       clearTabLaunchAgent: vi.fn()
     })
@@ -205,7 +212,9 @@ describe('useTabAgent focused-pane store signals', () => {
   it('lets focused shell-foreground retire idle identity locally but not on a remote worktree', async () => {
     seedWorkspace()
     await setState({
-      agentStatusByPaneKey: { [FOCUSED_PANE]: doneStatus(FOCUSED_PANE, 'codex') },
+      agentStatusByPaneKey: acceptedAgentStatuses(
+        Object.entries({ [FOCUSED_PANE]: doneStatus(FOCUSED_PANE, 'codex') })
+      ),
       paneForegroundAgentByPaneKey: { [FOCUSED_PANE]: foreground(null, true) }
     })
     await renderProbe()

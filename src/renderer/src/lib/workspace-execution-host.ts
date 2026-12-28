@@ -1,15 +1,15 @@
 import {
   DASHBOARD_MAX_LABEL_LENGTH,
   type DashboardCardHostKind
-} from '../../../shared/dashboard-snapshot'
+} from '../../../shared/agent-status/presentation/dashboard-snapshot'
 import {
   parseExecutionHostId,
   toRuntimeExecutionHostId,
   toSshExecutionHostId,
   type ExecutionHostId
-} from '../../../shared/execution-host'
-import type { GlobalSettings } from '../../../shared/global-settings-types'
-import { getHostDisplayLabelOverrides } from '../../../shared/host-setting-overrides'
+} from '../../../shared/execution-host/execution-host'
+import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
+import { getHostDisplayLabelOverrides } from '../../../shared/execution-host/host-setting-overrides'
 
 /**
  * The two host kinds a workspace can be named by before any pty is consulted.

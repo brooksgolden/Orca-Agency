@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { subscribeToTerminalInputData } from '../terminal-user-input-signal'
+import { subscribeToTerminalInputData } from '../input/terminal-user-input-signal'
 import { installPtyInputStreamSubscription } from './pty-input-stream-subscription'
 import type { ConnectPanePtySession } from './connect-pane-pty-session'
 
 const recordBreadcrumb = vi.hoisted(() => vi.fn())
-vi.mock('../terminal-user-input-signal', () => ({
+vi.mock('../input/terminal-user-input-signal', () => ({
   subscribeToTerminalInputData: vi.fn(() => ({ dispose: vi.fn() }))
 }))
-vi.mock('@/lib/crash-breadcrumb-recorder', () => ({
+vi.mock('../../../diagnostics/crash-reporting/crash-breadcrumb-recorder', () => ({
   recordRendererCrashBreadcrumb: recordBreadcrumb
 }))
-vi.mock('@/lib/pane-manager/pane-terminal-output-queue-registry', () => ({
+vi.mock('../../../lib/pane-manager/terminal-output/pane-terminal-output-queue-registry', () => ({
   getTerminalOutputQueuePressure: () => ({ queuedTerminalCount: 0, queuedChars: 0 })
 }))
 

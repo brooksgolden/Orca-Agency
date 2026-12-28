@@ -3,12 +3,13 @@ import type { ChatSidebarRow } from './chat-sidebar-types'
 import {
   isAiVaultSessionResumableContent,
   type AiVaultSession
-} from '../../../../shared/ai-vault-types'
-import { normalizeRuntimePathForComparison } from '../../../../shared/cross-platform-path'
+} from '../../../../shared/ai-vault/contracts/ai-vault-types'
+import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
 import {
   chatLiveSessionSnapshot,
   chatSessionSnapshot,
   freshestChatSnapshot,
+  retainChatSnapshotActivity,
   sameChatSessionSnapshot
 } from './chat-sidebar-session-snapshot'
 import { refreshedChatCompletion } from './chat-sidebar-completion'
@@ -95,8 +96,14 @@ export function chatSidebarPreferencePatch(
       )
     }
   }
+  const launcherKeysByPane = new Map<string, string[]>()
   for (const [key, stored] of Object.entries(sessions)) {
     const proof = stored.resumeLauncher
+    if (proof?.paneKey) {
+      const keys = launcherKeysByPane.get(proof.paneKey) ?? []
+      keys.push(key)
+      launcherKeysByPane.set(proof.paneKey, keys)
+    }
     const snapshot = stored.snapshot
     const scanned =
       snapshot?.agent === 'claude'
@@ -139,13 +146,13 @@ export function chatSidebarPreferencePatch(
     if (!row.tabId || !row.paneKey) {
       continue
     }
-    for (const [key, stored] of Object.entries(sessions)) {
-      const proof = stored.resumeLauncher
+    for (const key of launcherKeysByPane.get(row.paneKey) ?? []) {
+      const proof = sessions[key].resumeLauncher
       if (
         !proof ||
         proof.tabId !== row.tabId ||
         proof.paneKey !== row.paneKey ||
-        stored.worktreeId !== row.worktree.id ||
+        sessions[key].worktreeId !== row.worktree.id ||
         key === row.sessionKey
       ) {
         continue
@@ -158,7 +165,7 @@ export function chatSidebarPreferencePatch(
         isAiVaultSessionResumableContent(row.session)
       const newerProof = row.resumeLauncher?.sessionId === proof.sessionId
       if (sourceHasConversation || newerProof) {
-        sessions[key] = { ...stored, resumeLauncher: undefined }
+        sessions[key] = { ...sessions[key], resumeLauncher: undefined }
       }
     }
   }
@@ -220,7 +227,9 @@ export function chatSidebarPreferencePatch(
       const resumeLauncher =
         row.resumeLauncher ??
         (stored?.worktreeId === worktreeId ? stored.resumeLauncher : undefined)
-      const rowSnapshot = row.session ? chatSessionSnapshot(row.session) : stored?.snapshot
+      const rowSnapshot = row.session
+        ? retainChatSnapshotActivity(chatSessionSnapshot(row.session), stored?.snapshot)
+        : stored?.snapshot
       const classifiedSnapshot =
         rowSnapshot?.agent === 'claude' &&
         rowSnapshot.isHeadless === undefined &&
@@ -280,7 +289,12 @@ export function chatSidebarPreferencePatch(
     }
   }
   // Why: merging several resident copies can change an intermediate snapshot without changing the final registry.
-  const sessionsChanged = JSON.stringify(sessions) !== JSON.stringify(current.sessions ?? {})
+  // Unchanged entries retain their identity; serialize only entries that were replaced.
+  const sessionsChanged = Object.entries(sessions).some(
+    ([key, entry]) =>
+      entry !== current.sessions?.[key] &&
+      JSON.stringify(entry) !== JSON.stringify(current.sessions?.[key])
+  )
   if (
     !sessionsChanged &&
     !titlesChanged &&

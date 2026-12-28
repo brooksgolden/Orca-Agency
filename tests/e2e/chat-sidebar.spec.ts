@@ -1,4 +1,5 @@
-import { expect, test } from './helpers/orca-app'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
 
 test('unused Claude tabs stay absent, then appear on prompt and become Done only after real work', async ({
   orcaPage,

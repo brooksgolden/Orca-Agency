@@ -1,84 +1,22 @@
-/* eslint-disable max-lines -- Why: Title tracking keeps frame qualification, decorative-title gates, and transient fact emission together. */
-import type { TerminalTitleFactMeta } from '../../../../shared/terminal-output-side-effects'
-import { OrcaRuntimeWithEmitDaemonPtyTransientFact } from './terminal-transient-facts'
-import { getDecorativeTitleGateKey } from '../../../../shared/agent-decorative-title-signature'
-import { shouldEmitTitleFactForFrame } from '../../decorative-title-fact-emission'
-import type { RuntimePtyTitleTrackerEntry } from '../../runtime-terminal-state-records'
-import { createTerminalTitleTracker } from '../../../../shared/terminal-output-side-effects'
+import { shouldEmitTitleFactForFrame } from './decorative-title-fact-emission'
+import type { RuntimePtyTitleTrackerEntry } from '../records/runtime-terminal-state-records'
+import { createTerminalTitleTracker } from '../../../../shared/terminal/output/terminal-output-side-effects'
+import type { TerminalGitHubPRLink } from '../../../../shared/terminal/links/terminal-github-pr-link-detector'
+
 import {
   detectAgentStatusFromTitle,
-  isQuarterCircleSpinnerOnlyAgentTitle,
-  type AgentStatus
-} from '../../../../shared/agent-detection'
-import { CLAUDE_IDLE } from '../../../../shared/agent-title-core'
-import { resolveExplicitTerminalTitleAgentType } from '../../../../shared/terminal-title-agent-type'
+  isQuarterCircleSpinnerOnlyAgentTitle
+} from '../../../../shared/agent-status/title/agent-title-status'
+import { CLAUDE_IDLE } from '../../../../shared/agent-status/title/agent-title-glyphs'
+import { resolveExplicitTerminalTitleAgentType } from '../../../../shared/agent-status/title/terminal-title-agent-type'
 import { AGENT_WORKING_TITLE_REFRESH_AFTER_MS } from '../../../../shared/agent-working-title-freshness'
 import { isCancelledCodexStatus } from '../../../../shared/codex-cancelled-status-recovery'
-import {
-  resolveAgentStatusBinding,
-  type AgentStatusRuntimeEnrichment
-} from '../../../ipc/agent-status-ipc-boundary'
-import type { TuiAgent } from '../../../../shared/tui-agent'
-import type { TerminalGitHubPRLink } from '../../../../shared/terminal-github-pr-link-detector'
+import { resolveAgentStatusBinding } from '../../../ipc/agent-hooks/agent-status-ipc-boundary'
 import { scheduleNativeIdleTitleSettlement } from '../../native-idle-title-settlement'
 import { INTERRUPTED_DONE_LATE_WORKING_SUPPRESSION_MS } from '../../../agent-hooks/server/server-constants'
+import { OrcaRuntimeWithTitleTrackerHooks } from './terminal-title-tracker-hooks'
 
-export abstract class OrcaRuntimeWithGetUnpersistedTrackedTitleForPty extends OrcaRuntimeWithEmitDaemonPtyTransientFact {
-  abstract getAgentStatusTerminalHandleForPaneKey(
-    ...args: Parameters<AgentStatusRuntimeEnrichment['getAgentStatusTerminalHandleForPaneKey']>
-  ): ReturnType<AgentStatusRuntimeEnrichment['getAgentStatusTerminalHandleForPaneKey']>
-  abstract getAgentStatusOrchestrationContextForPaneKey(
-    ...args: Parameters<
-      AgentStatusRuntimeEnrichment['getAgentStatusOrchestrationContextForPaneKey']
-    >
-  ): ReturnType<AgentStatusRuntimeEnrichment['getAgentStatusOrchestrationContextForPaneKey']>
-  abstract getLocalTerminalAgentForPane(paneKey: string): TuiAgent | null
-  protected abstract recheckHookAgentPresenceForPty(
-    ptyId: string,
-    exitedSince?: number
-  ): Promise<'live' | 'unverifiable' | 'exited' | null>
-  protected abstract applyTrackedPtyTitle(
-    ptyId: string,
-    rawTitle: string,
-    normalizedTitle: string,
-    meta?: TerminalTitleFactMeta
-  ): boolean
-  protected abstract confirmPtyAgentExit(ptyId: string, recoverCompletedHook?: boolean): void
-  protected abstract classifyPtyTitleStatus(ptyId: string, rawTitle: string): AgentStatus | null
-  protected abstract applyPtyProgramActivity(ptyId: string, activity: AgentStatus | null): void
-  protected abstract createTerminalSideEffectCommandCodeDetector(
-    ptyId: string
-  ): NonNullable<RuntimePtyTitleTrackerEntry['commandCodeDetector']>
-
-  protected getUnpersistedTrackedTitleForPty(ptyId: string | null): string | null {
-    if (!ptyId || this.getTrackedRawTitleForPty(ptyId) !== null) {
-      return null
-    }
-    // Why: a manual title is authoritative until explicitly cleared with null.
-    const pty = this.ptysById.get(ptyId)
-    if (pty && pty.title !== null) {
-      return null
-    }
-    return this.ptyTitleTrackersByPtyId.get(ptyId)?.tracker.getLastNormalizedTitle() ?? null
-  }
-
-  /** Synthetic hook titles bypass both xterms; mobile snapshots must prefer main's tracker over serialized lastTitle. */
-  protected preferTrackedLastTitle<T extends { lastTitle?: string }>(
-    ptyId: string,
-    snapshot: T
-  ): T {
-    const tracked = this.getTrackedDisplayTitleForPty(ptyId)
-    if (!tracked) {
-      return snapshot
-    }
-    return { ...snapshot, lastTitle: tracked }
-  }
-
-  /** Decorative comparison key: only recognized agent titles fold spinner frames. */
-  protected makeDecorativeTitleGateKey(rawTitle: string, normalizedTitle: string): string {
-    return getDecorativeTitleGateKey(rawTitle, normalizedTitle)
-  }
-
+export abstract class OrcaRuntimeWithGetUnpersistedTrackedTitleForPty extends OrcaRuntimeWithTitleTrackerHooks {
   protected getOrCreatePtyTitleTrackerEntry(ptyId: string): RuntimePtyTitleTrackerEntry {
     const existing = this.ptyTitleTrackersByPtyId.get(ptyId)
     if (existing) {
@@ -326,13 +264,11 @@ export abstract class OrcaRuntimeWithGetUnpersistedTrackedTitleForPty extends Or
           this.applyPtyProgramActivity(ptyId, activity)
         },
         onCommandStarted: () => {
+          this.noteCommandStarted(ptyId)
           this.openCodeRunLifetime.onCommandStarted(ptyId)
         },
         onCommandFinished: (exitCode: number | null) => {
-          void this.recheckHookAgentPresenceForPty(ptyId)
-          this.retirePtyAgentLaunchAuthority(ptyId)
-          this.recordTerminalSideEffectFact(ptyId, { kind: 'command-finished', exitCode })
-          this.openCodeRunLifetime.onCommandFinished(ptyId, exitCode)
+          this.noteCommandFinished(ptyId, exitCode)
         },
         onBell: () => {
           this.recordTerminalSideEffectFact(ptyId, { kind: 'bell' })
@@ -359,10 +295,7 @@ export abstract class OrcaRuntimeWithGetUnpersistedTrackedTitleForPty extends Or
       chunkTouchedSessionTabs: false,
       pendingFacts: [],
       afterFacts: [],
-      // Headless serve has no side-effect consumer, so skip Command Code scraping; otherwise arm from launch command or banner.
-      commandCodeDetector: this.terminalSideEffectConsumerAvailable
-        ? this.createTerminalSideEffectCommandCodeDetector(ptyId)
-        : null,
+      commandCodeDetector: this.createTerminalSideEffectCommandCodeDetector(ptyId),
       programActivity: null,
       // The persisted title is already normalized, so it stands for both forms.
       lastTitle: initialTitle !== null ? { raw: initialTitle, normalized: initialTitle } : null

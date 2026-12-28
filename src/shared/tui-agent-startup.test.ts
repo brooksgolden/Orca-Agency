@@ -1,36 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildAgentDraftLaunchPlan,
-  buildAgentResumeStartupPlan,
   buildAgentStartupPlan
-} from './tui-agent-startup'
+} from './agent-launch/startup/tui-agent-startup'
+import { buildAgentResumeStartupPlan } from './agent-launch/startup/tui-agent-resume-startup'
 import {
   buildShellCommandFromArgv,
   planAgentCliArgsSuffix,
   tokenizeStartupCommand
-} from './tui-agent-startup-shell'
-import { TUI_AGENT_CONFIG } from './tui-agent-config'
-import { normalizeTuiAgentArgsRecord, resolveTuiAgentLaunchArgs } from './tui-agent-launch-defaults'
-import './tui-agent-startup.spec'
-import './agent-resume-argv-drop.spec'
-import './agent-resume-launch-command.spec'
-import './agent-startup-plan-inputs.spec'
-import './agent-startup-plan-inputs-extra-agent-args.spec'
-import './automation-extra-agent-args.spec'
-import './dsh-startup.spec'
-import './freebuff-launch.spec'
-import './freebuff-startup.spec'
-import './omp-fresh-launch.spec'
-import './opencode-startup-prompt.spec'
-import './opencode2-resume-launch-mode.spec'
-import './qoder-cn-launch-recipe.spec'
-import './tui-agent-fork-startup.spec'
-import './tui-agent-launch-defaults.spec'
-import './tui-agent-prompt-transport.spec'
-import './tui-agent-startup-copilot-resume.spec'
-import './tui-agent-startup-hermes.spec'
-import './tui-agent-startup-session-options.spec'
-import './tui-agent-startup-shell.spec'
+} from './agent-launch/startup/tui-agent-startup-shell'
+import { TUI_AGENT_CONFIG } from './agent-launch/catalog/tui-agent-config'
+import {
+  normalizeTuiAgentArgsRecord,
+  resolveTuiAgentLaunchArgs
+} from './agent-launch/choices/tui-agent-launch-defaults'
 import {
   unwrapPosixShellScript,
   unwrapPowerShellScript

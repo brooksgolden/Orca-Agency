@@ -2,29 +2,31 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { openProfileStateDatabase, profileStateDatabaseFile } from './profile-state-database'
+import { openProfileStateDatabase } from './database/profile-state-database'
+import { profileStateDatabaseFile } from '../../../shared/orca-profiles/profile-state-storage-paths'
 import {
   createProfileStateStore as createProfileStateStoreImpl,
   type ProfileStateStoreFactoryOptions
-} from './profile-state-store-factory'
+} from './startup/profile-state-store-factory'
 import {
   profileStateJsonExportPath,
   profileStateJsonExportPaths
 } from './legacy-json/profile-state-export-path'
-import { ProfileStateRecoveryRequiredError } from './profile-state-authority-bootstrap'
-import { acquireProfileStateMaintenance } from './profile-state-access'
+import { ProfileStateRecoveryRequiredError } from './recovery/profile-state-recovery-required'
+import { acquireProfileStateMaintenance } from './access/profile-state-access'
 import { restoreProfileStateJsonExport } from './legacy-json/profile-state-recovery'
 import { ProfileStateSqliteAuthority } from './profile-state-sqlite-authority'
-import { LoadedStateParsingOperations } from '../loading-store/loaded-state-parsing'
-import { hashProfileStateJson, importProfileStateJson } from './profile-state-documents'
-import { PROFILE_STATE_DATABASE_SCHEMA_VERSION } from './profile-state-database-schema'
+import { LoadedStateParsingOperations } from '../loading-store/profile-loading/loaded-state-parsing'
+import { importProfileStateJson } from './documents/profile-state-documents'
+import { hashProfileStatePayload as hashProfileStateJson } from './documents/profile-state-document-validation'
+import { PROFILE_STATE_DATABASE_SCHEMA_VERSION } from './database/profile-state-database-schema'
 import {
   chatUiLaunchTipVariant,
   parseChatUiLaunchTipAudience,
   type ChatUiLaunchTipAudienceBasis,
   type ChatUiLaunchTipMembership,
   type ChatUiLaunchTipVariant
-} from '../../../shared/native-chat/chat-ui-launch-tip-audience'
+} from '../../../shared/feature-education/chat-ui-launch-tip-audience'
 
 vi.mock('electron', () => ({
   app: {
@@ -264,8 +266,8 @@ describe('profile state Store authority factory', () => {
     [
       { experimentalNativeChat: true, openAgentTabsInChatByDefault: false },
       'eligible',
-      'chat-ui-on-terminal-default',
-      'keep-terminal',
+      'chat-ui-off',
+      'chat-ui-off',
       false
     ],
     [

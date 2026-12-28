@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getDefaultUIState } from '../../../../shared/constants'
+import { getDefaultUIState } from '../../../../shared/orca-profiles/constants'
 import { SESSION_GRID_UI_FIELDS_RUNTIME_CAPABILITY } from '../../../../shared/host-gated-ui-fields'
 
 const runtime = vi.hoisted(() => ({
@@ -9,13 +9,13 @@ const runtime = vi.hoisted(() => ({
   getRemoteRuntimeStatus: vi.fn()
 }))
 
-vi.mock('./web-runtime-calls', () => runtime)
-vi.mock('./web-runtime-session', async (importOriginal) => ({
+vi.mock('../runtime/client/web-runtime-calls', () => runtime)
+vi.mock('../runtime/client/web-runtime-session', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   requireActiveEnvironmentOrNull: () => ({ id: runtime.environmentId })
 }))
 
-import { createWebUiApi, resetHostUiCapabilitiesForTest } from './web-ui-api'
+import { createWebUiApi, resetHostUiCapabilitiesForTest } from './preferences/web-ui-api'
 
 function sentUiSetPayloads(): unknown[] {
   return runtime.callRuntimeResult.mock.calls

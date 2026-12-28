@@ -1,4 +1,4 @@
-import type { TabGroupLayoutNode } from '../../../shared/tab-types'
+import type { TabGroupLayoutNode } from '../../../shared/workspace-layout/tab-groups/tab-types'
 import {
   MAX_WORKSPACE_PANES,
   type WorkspaceLayoutNode,

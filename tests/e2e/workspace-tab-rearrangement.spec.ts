@@ -1,4 +1,5 @@
-import { expect, test } from './helpers/orca-app'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
 
 test('terminal tabs rearrange bottom and outer right panes without losing conversations', async ({
   orcaPage

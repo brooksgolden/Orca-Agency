@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildTerminalShortcutKey, TERMINAL_ACCESSORY_KEYS } from './terminal-accessory-keys'
+import { buildTerminalShortcutKey } from './key-input/terminal-accessory-keys'
+import { TERMINAL_ACCESSORY_KEY_DEFINITIONS as TERMINAL_ACCESSORY_KEYS } from './key-input/terminal-key-definitions'
 
 describe('TERMINAL_ACCESSORY_KEYS', () => {
   it('sends Shift+Left Arrow before Shift+Tab', () => {

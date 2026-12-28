@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { translate } from '@/i18n/i18n'
-import { terminalPreviewUnavailableMessage } from './terminal-preview-unavailable-message'
-import { cn } from '@/lib/utils'
+import { useTranslate } from '@/i18n/use-translate'
+import { terminalPreviewUnavailableMessage } from '../dashboard/terminal-preview/terminal-preview-unavailable-message'
+import { cn } from '@/lib/class-names'
 
 /** `painting` spans a resync's resize/reset/replay, whose half-parsed frame read as "broken UI". */
 export type PreviewPhase = 'connecting' | 'painting' | 'live' | 'unavailable'
@@ -12,7 +11,7 @@ const PAINTING_VEIL_DELAY_MS = 80
 
 /** Shown while a session has no live pty yet — before connect, or before it spawns at all. */
 export function PreviewStartingNotice(): React.JSX.Element {
-  useTranslation()
+  const translate = useTranslate()
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-[11px] text-muted-foreground/50 animate-pulse select-none">
       {translate('dashboardPopout.terminal.starting', 'Starting session…')}
@@ -32,7 +31,7 @@ export function PreviewPhaseOverlay({
   ptyGone: boolean
   background: string | undefined
 }): React.JSX.Element | null {
-  useTranslation()
+  const translate = useTranslate()
   const [veilVisible, setVeilVisible] = useState(false)
 
   useEffect(() => {
@@ -47,7 +46,7 @@ export function PreviewPhaseOverlay({
   if (ptyGone) {
     return (
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-2.5 py-8 text-center text-[11px] text-muted-foreground">
-        {terminalPreviewUnavailableMessage({ ptyId })}
+        {terminalPreviewUnavailableMessage({ ptyId }, translate)}
       </div>
     )
   }

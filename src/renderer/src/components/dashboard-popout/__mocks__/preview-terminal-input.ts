@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 
-vi.mock('../preview-terminal-links', () => ({
+vi.mock('@/components/standalone-terminal/rendering/preview-terminal-links', () => ({
   installPreviewTerminalLinks: () => vi.fn()
 }))
 
@@ -51,7 +51,8 @@ const storeState = vi.hoisted(
   (): {
     settings: { terminalRightClickToPaste?: boolean } | null
     keybindings: Record<string, string[]>
-  } => ({ settings: null, keybindings: {} })
+    getKnownWorktreeById: () => null
+  } => ({ settings: null, keybindings: {}, getKnownWorktreeById: () => null })
 )
 
 const imeHarness = vi.hoisted(() => {
@@ -89,8 +90,11 @@ vi.mock('@xterm/xterm', () => ({
       this.onDataListener?.(data)
     })
     element = document.createElement('div')
+    options: Record<string, unknown> = {}
+    parser = { registerOscHandler: vi.fn(() => ({ dispose: vi.fn() })) }
     unicode = { activeVersion: '6', versions: ['6', '11'], register: vi.fn() }
     loadAddon = vi.fn()
+    registerLinkProvider = vi.fn(() => ({ dispose: vi.fn() }))
     attachCustomWheelEventHandler = vi.fn()
     scrollToTop = vi.fn()
     scrollToBottom = vi.fn()
@@ -117,19 +121,19 @@ vi.mock(import('@/lib/pane-manager/pane-terminal-options'), async (importOrigina
   ...(await importOriginal()),
   buildDefaultTerminalOptions: () => ({})
 }))
-vi.mock('@/components/terminal-pane/terminal-user-input-signal', () => ({
+vi.mock('@/components/terminal-pane/input/terminal-user-input-signal', () => ({
   subscribeToTerminalUserInput: (terminal: PreviewTestTerminal, listener: () => void) => {
     terminalHarness.userInputListeners.set(terminal, listener)
     return { dispose: terminalHarness.userInputDispose }
   }
 }))
-vi.mock('@/components/terminal-pane/use-system-prefers-dark', () => ({
+vi.mock('@/hooks/theme/use-system-prefers-dark', () => ({
   useSystemPrefersDark: () => false
 }))
-vi.mock('@/lib/shortcut-platform', () => ({
+vi.mock('@/lib/keyboard/shortcut-platform', () => ({
   getShortcutPlatform: () => platformState.value
 }))
-vi.mock('@/components/terminal-pane/terminal-ime-native-text-forwarder', () => ({
+vi.mock('@/components/terminal-pane/input/ime/terminal-ime-native-text-forwarder', () => ({
   installTerminalImeNativeTextForwarder: (args: {
     sendInput: (data: string) => void
     getKittyKeyboardFlags?: () => number
@@ -146,7 +150,7 @@ vi.mock('@/components/terminal-pane/terminal-ime-native-text-forwarder', () => (
     return forwarder
   }
 }))
-vi.mock('@/components/terminal-pane/terminal-ime-composition-tracker', () => ({
+vi.mock('@/components/terminal-pane/input/ime/terminal-ime-composition-tracker', () => ({
   installTerminalImeCompositionTracker: () => {
     const tracker = { isActive: () => false, dispose: vi.fn() }
     imeHarness.trackers.push(tracker)
@@ -156,6 +160,7 @@ vi.mock('@/components/terminal-pane/terminal-ime-composition-tracker', () => ({
 vi.mock('@/store', () => {
   const useAppStore = (selector: (s: typeof storeState) => unknown): unknown => selector(storeState)
   useAppStore.getState = (): typeof storeState => storeState
+  useAppStore.subscribe = () => () => {}
   return { useAppStore }
 })
 

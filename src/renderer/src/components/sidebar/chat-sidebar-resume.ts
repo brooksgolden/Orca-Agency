@@ -1,7 +1,7 @@
-import type { AiVaultResumeSession } from '../../../../shared/ai-vault-resume-preparation'
-import { isPathInsideOrEqual } from '../../../../shared/cross-platform-path'
+import type { AiVaultResumeSession } from '../../../../shared/ai-vault/resume/ai-vault-resume-preparation'
+import { isPathInsideOrEqual } from '../../../../shared/file-access/cross-platform-path'
 import { isClaudeTranscriptInProjectBucket } from '../../../../shared/claude-project-path'
-import { isWslUncPath } from '../../../../shared/wsl-paths'
+import { isWslUncPath } from '../../../../shared/file-access/wsl-paths'
 import type { ChatSidebarRow } from './chat-sidebar-types'
 
 /**

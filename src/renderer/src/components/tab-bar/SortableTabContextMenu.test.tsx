@@ -5,8 +5,13 @@ import { act, type ComponentProps, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { REQUEST_ACTIVE_TERMINAL_PANE_SPLIT_EVENT } from '@/constants/terminal'
-import { requestActiveTerminalPaneSplit } from './request-active-terminal-pane-split'
-import { SortableTabContextMenu } from './SortableTabContextMenu'
+import { requestActiveTerminalPaneSplit } from './pane-actions/request-active-terminal-pane-split'
+import { SortableTabContextMenu } from './terminal-tabs/SortableTabContextMenu'
+
+const activation = vi.hoisted(() => vi.fn(() => true))
+vi.mock('../../lib/workspace/activation/worktree-activation', () => ({
+  activateAndRevealWorkspace: activation
+}))
 
 vi.mock('../sidebar/chat-sidebar-detach', () => ({ detachTerminalChat: vi.fn() }))
 
@@ -27,7 +32,7 @@ const storeMock = vi.hoisted(
   })
 )
 
-vi.mock('@/hooks/useShortcutLabel', () => ({
+vi.mock('../../lib/keyboard/useShortcutLabel', () => ({
   formatShortcutLabel: () => '⌘D',
   useOptionalShortcutLabel: () => '⌘D'
 }))
@@ -59,8 +64,10 @@ vi.mock('@/components/ui/context-menu', () => ({
   ContextMenuTrigger: ({ children }: { children?: ReactNode }) => children
 }))
 
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   CircleX: () => null,
+  Expand: () => null,
   ArrowDown: () => null,
   ArrowLeft: () => null,
   ArrowRight: () => null,
@@ -81,15 +88,16 @@ vi.mock('lucide-react', () => ({
   X: () => null
 }))
 
-vi.mock('@/i18n/i18n', () => ({
+vi.mock('@/i18n/i18n', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   translate: (_key: string, fallback: string) => fallback
 }))
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-vi.mock('./use-allow-auto-close', () => ({ useAllowAutoClose: () => undefined }))
+vi.mock('./terminal-tabs/use-allow-auto-close', () => ({ useAllowAutoClose: () => undefined }))
 
-vi.mock('./TabSessionSurfaceSwitchMenuItems', () => ({
+vi.mock('./session-actions/TabSessionSurfaceSwitchMenuItems', () => ({
   TabSessionSurfaceSwitchMenuItems: ({
     tab,
     nativeChat,
@@ -111,7 +119,7 @@ vi.mock('./TabSessionSurfaceSwitchMenuItems', () => ({
 // The menu's move goes where the tab bar's does; that move's own path is pinned in
 // tab-move-to-pane-column.test.ts and, through main's frame, tab-moves-drawn-from-frames.test.ts.
 const moveMock = vi.hoisted(() => ({ moveTabToNewPaneColumn: vi.fn(() => true) }))
-vi.mock('./tab-move-to-pane-column', async (importOriginal) => ({
+vi.mock('./pane-actions/tab-move-to-pane-column', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   moveTabToNewPaneColumn: moveMock.moveTabToNewPaneColumn
 }))
@@ -120,7 +128,8 @@ vi.mock('../../store', () => ({
   useAppStore: Object.assign(
     (selector: (state: Record<string, unknown>) => unknown) => selector(storeMock.state),
     {
-      getState: () => storeMock.state
+      getState: () => storeMock.state,
+      subscribe: () => () => undefined
     }
   )
 }))
@@ -199,6 +208,8 @@ beforeEach(() => {
     dropUnifiedTab: storeMock.dropUnifiedTab,
     sessionsGridHiddenTabIds: [],
     toggleSessionsGridHiddenTab: storeMock.toggleSessionsGridHiddenTab,
+    workspaceSplitGroups: [],
+    unsplitWorkspace: vi.fn(),
     groupsByWorktree: {
       'wt-1': [
         {
@@ -272,7 +283,9 @@ describe('SortableTabContextMenu', () => {
           onRenameOpen
         })
         await act(async () => getButton(container, 'Copy Tab ID').click())
-        expect(writeClipboardText).toHaveBeenCalledExactlyOnceWith('orcaTabId: tab-1')
+        expect(writeClipboardText).toHaveBeenCalledExactlyOnceWith(
+          'orcaTabId: tab-1\ntabKind: terminal\nterminalTabId: term-1'
+        )
         expect(onActivate).not.toHaveBeenCalled()
         expect(onClose).not.toHaveBeenCalled()
         expect(onRenameOpen).not.toHaveBeenCalled()
@@ -289,7 +302,7 @@ describe('SortableTabContextMenu', () => {
   it('does not expose a native/terminal view switch', () => {
     const { container } = renderMenu()
 
-    expect(container.textContent).not.toContain('Continue with Terminal Agent')
+    expect(container.textContent).not.toContain('Continue in terminal')
     expect(container.textContent).not.toContain('Continue in Chat UI')
   })
 
@@ -308,11 +321,11 @@ describe('SortableTabContextMenu', () => {
     })
     const marker = getSurfaceSwitchMarker(container)
 
-    expect(
-      getButton(container, 'Continue with Terminal Agent').compareDocumentPosition(marker)
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(getButton(container, 'Continue in terminal').compareDocumentPosition(marker)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
     expect(marker.getAttribute('data-leading-separator')).toBe('false')
-    act(() => getButton(container, 'Continue with Terminal Agent').click())
+    act(() => getButton(container, 'Continue in terminal').click())
     expect(onToggleViewMode).toHaveBeenCalled()
   })
 
@@ -399,6 +412,31 @@ describe('SortableTabContextMenu', () => {
 
     expect(container.textContent).not.toContain('Move Tab to Split')
     expect(container.textContent).toContain('Split terminal right')
+  })
+
+  it('opens a split workspace on its own from the tab menu', () => {
+    storeMock.state.workspaceSplitGroups = [
+      {
+        id: 'split',
+        layout: {
+          type: 'split',
+          direction: 'horizontal',
+          ratio: 0.5,
+          first: { type: 'leaf', workspaceId: 'wt-1' },
+          second: { type: 'leaf', workspaceId: 'wt-other' }
+        }
+      }
+    ]
+    try {
+      const onCloseSplitPane = vi.fn()
+      const { container } = renderMenu({ onCloseSplitPane })
+      act(() => getButton(container, 'View in own window').click())
+      expect(activation).toHaveBeenCalledWith('wt-1', { revealInSidebar: false })
+      expect(storeMock.state.unsplitWorkspace).toHaveBeenCalledWith('wt-1')
+      expect(onCloseSplitPane).not.toHaveBeenCalled()
+    } finally {
+      storeMock.state.workspaceSplitGroups = []
+    }
   })
 
   it('offers Close split pane only when the group is one of several splits', () => {

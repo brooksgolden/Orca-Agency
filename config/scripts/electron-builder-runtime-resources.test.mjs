@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { removeTree } from '../../src/shared/windows-transient-lock-removal.ts'
+import { removeTree } from '../../src/shared/file-write/windows-transient-lock-removal.ts'
 
 const require = createRequire(import.meta.url)
 const projectRoot = resolve(import.meta.dirname, '..', '..')
@@ -535,7 +535,9 @@ async function stubObjdump(root) {
 }
 
 async function seedPackagedServePayload(resourcesDir) {
-  const { SERVE_SELECTION_ENTRY } = require('./verify-packaged-serve-payload.cjs')
+  const {
+    SERVE_SELECTION_ENTRY
+  } = require('./desktop-distribution/runtime-verification/verify-packaged-serve-payload.cjs')
   const entry = join(resourcesDir, 'app.asar.unpacked', 'out', ...SERVE_SELECTION_ENTRY.split('/'))
   await mkdir(dirname(entry), { recursive: true })
   await writeFile(entry, '')

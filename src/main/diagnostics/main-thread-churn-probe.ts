@@ -1,6 +1,7 @@
 import { performance as nodePerformance } from 'node:perf_hooks'
 import { freemem } from 'node:os'
-import { writeStartupDiagnosticLine } from '../startup/startup-diagnostics'
+import { writeStartupDiagnosticLine } from '../startup/diagnostics/startup-diagnostics'
+import { createLayoutFallbackDeltaReader } from '../../shared/workspace-layout/layout-fallback-counters'
 
 export const MAIN_THREAD_DIAGNOSTICS_ENV = 'ORCA_MAIN_THREAD_DIAGNOSTICS'
 let persistentCaptureEnabled = false
@@ -154,6 +155,7 @@ export function startMainThreadChurnProbe(options: MainThreadChurnProbeOptions =
   let windowMaxGapMs = 0
   let gapsOver50Ms = 0
   let gapsOver250Ms = 0
+  const readLayoutFallbacks = createLayoutFallbackDeltaReader()
   let cpu = process.cpuUsage()
   let threadCpu = readThreadCpuUsage()
   let eventLoop = nodePerformance.eventLoopUtilization()
@@ -175,6 +177,7 @@ export function startMainThreadChurnProbe(options: MainThreadChurnProbeOptions =
     }
     lastReport = now
     const spawns = drainSubprocessSpawnStats()
+    const fb = readLayoutFallbacks()
     const usage = process.cpuUsage(cpu)
     cpu = process.cpuUsage()
     const threadCpuNow = readThreadCpuUsage()
@@ -208,6 +211,7 @@ export function startMainThreadChurnProbe(options: MainThreadChurnProbeOptions =
       rssBytes: process.memoryUsage().rss,
       freePhysicalBytes: freemem(),
       spawns,
+      ...(fb ? { layoutFallbackTotal: fb.total, layoutFallbacks: fb.fallbacks } : {}),
       ...options.extraStats?.()
     }
     windowMaxGapMs = 0

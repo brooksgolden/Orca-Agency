@@ -1,6 +1,6 @@
 import type { AppState } from '@/store/types'
 import { findWorkspaceSplitPartner } from './workspace-split-layout'
-import { parseWorkspaceKey } from '../../../shared/workspace-scope'
+import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 
 /** Called only after a user close has succeeded, including host-owned terminal closes. */
 export function collapseEmptyWorkspaceSplit(

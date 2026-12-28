@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { claimSidebarListFocus, releaseSidebarListFocus } from '../sidebar-list-focus-claim'
 import { PaneManager } from './pane-manager'
 import { createInitialManagedPane } from './pane-manager-pane-creation'
-import { focusPanePreservingOverlays } from './pane-overlay-focus'
+import { focusPanePreservingOverlays } from './pane-focus/pane-overlay-focus'
 import type { PaneManagerHost } from './pane-manager-host'
 import type { ManagedPaneInternal } from './pane-manager-types'
 

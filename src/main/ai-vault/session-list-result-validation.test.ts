@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseAiVaultListResult } from './session-list-result-validation'
+import { parseAiVaultListResult } from './listing/session-list-result-validation'
 
 describe('parseAiVaultListResult', () => {
   it('keeps host cwd aliases, and drops only malformed ones', () => {

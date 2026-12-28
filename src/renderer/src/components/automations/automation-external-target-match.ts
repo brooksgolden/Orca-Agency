@@ -3,8 +3,8 @@ import {
   getRepoExecutionHostId,
   parseExecutionHostId,
   toSshExecutionHostId
-} from '../../../../shared/execution-host'
-import type { Repo } from '../../../../shared/repo-types'
+} from '../../../../shared/execution-host/execution-host'
+import type { Repo } from '../../../../shared/repository/repo-types'
 
 // connectionId can disagree with a repo's pinned executionHostId. The execution host owns the target.
 export function repoMatchesExternalAutomationTarget(

@@ -6,13 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   TERMINAL_PASTE_CHUNK_MAX_BYTES,
   TERMINAL_PASTE_DIRECT_MAX_BYTES
-} from '@/components/terminal-pane/terminal-paste-limits'
+} from '../terminal-pane/input/paste/terminal-paste-limits'
 import {
   BRACKETED_PASTE_END,
   BRACKETED_PASTE_START
-} from '@/components/terminal-pane/terminal-bracketed-paste'
-import { dispatchAppMenuPasteEvent } from '@/lib/app-menu-paste'
-import { dispatchAppMenuSelectionAction } from '@/lib/app-menu-selection-actions'
+} from '../../../../shared/terminal/input/terminal-bracketed-paste-text'
+import { dispatchAppMenuPasteEvent } from '../../lib/clipboard/menu/app-menu-paste'
+import { dispatchAppMenuSelectionAction } from '../../lib/app-commands/app-menu-selection-actions'
 
 import {
   terminalHarness,
@@ -22,11 +22,11 @@ import {
 } from './__mocks__/preview-terminal-input'
 
 // Paste encoding is under test here; owner routing is covered by AgentTerminalPreview.test.tsx.
-vi.mock('./terminal-preview-api', () => ({
+vi.mock('../dashboard/terminal-preview/transport/terminal-preview-api', () => ({
   terminalPreviewApiFor: () => window.api.terminalPreview
 }))
 
-import { AgentTerminalPreview } from './AgentTerminalPreview'
+import { AgentTerminalPreview } from '../dashboard/terminal-preview/AgentTerminalPreview'
 
 describe('AgentTerminalPreview clipboard routes', () => {
   const input = vi.fn(async (_ptyId: string, _data: string) => true)
@@ -35,6 +35,13 @@ describe('AgentTerminalPreview clipboard routes', () => {
   const unsubscribe = vi.fn(async () => {})
   const connect = vi.fn()
   const readClipboardText = vi.fn(async () => 'clip-text')
+  // The paste path reads through readClipboardPasteContent; its text comes from the same readClipboardText mock.
+  const readClipboardPasteContent = vi.fn(async () => ({
+    text: await readClipboardText(),
+    filePaths: [],
+    linkHtml: '',
+    hasImage: null
+  }))
   const writeClipboardText = vi.fn(async () => {})
   const writeTerminalClipboardText = vi.fn(async () => {})
   const performNativeSelectionAction = vi.fn()
@@ -73,6 +80,7 @@ describe('AgentTerminalPreview clipboard routes', () => {
         },
         ui: {
           readClipboardText,
+          readClipboardPasteContent,
           writeClipboardText,
           writeTerminalClipboardText,
           performNativeSelectionAction

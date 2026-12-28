@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import type { Repo } from '../../../../shared/repo-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../shared/worktree/types'
-import type { AiVaultSessionWorktreeInfo } from './ai-vault-session-worktree'
-import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
-import { resolveAiVaultSessionLaunchTarget } from './ai-vault-session-launch-target'
+import type { AiVaultSessionWorktreeInfo } from '../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import { resolveAiVaultSessionLaunchTarget } from './ai-vault/session-actions/ai-vault-session-launch-target'
 import {
   aiVaultSessionResumeLabel,
   aiVaultSessionRowResumeGating,
   type AiVaultSessionResumeTargetState,
   resolveAiVaultSessionResumeActions,
   resolveAiVaultSessionResumeState
-} from './ai-vault-session-resume'
+} from './ai-vault/session-actions/ai-vault-session-resume'
 
 function makeWorktree(overrides: Partial<Worktree> = {}): Worktree {
   return {

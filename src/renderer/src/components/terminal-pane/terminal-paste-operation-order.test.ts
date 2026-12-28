@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { sendAgentDraftPasteContent } from '@/lib/agent-draft-paste-content'
+import { sendAgentDraftPasteContent } from '../../lib/agent-session/messaging/paste/agent-draft-paste-content'
 import {
   BRACKETED_PASTE_END,
   BRACKETED_PASTE_START,
   wrapTerminalBracketedPasteText
-} from './terminal-bracketed-paste'
-import { executeTerminalPastePlan } from './terminal-paste-executor'
-import { planTerminalPaste } from './terminal-paste-coordinator'
-import { runTerminalPtyInputTransaction } from './terminal-pty-input-transaction'
+} from '../../../../shared/terminal/input/terminal-bracketed-paste-text'
+import { executeTerminalPastePlan } from './input/paste/terminal-paste-executor'
+import { planTerminalPaste } from './input/paste/terminal-paste-coordinator'
+import { runTerminalPtyInputTransaction } from './input/paste/terminal-pty-input-transaction'
 
 function chunkedWindowsPaste() {
   return planTerminalPaste({

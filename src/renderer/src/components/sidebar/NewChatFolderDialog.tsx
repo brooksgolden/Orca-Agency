@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import {
   Dialog,
   DialogContent,
@@ -11,15 +12,15 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { parseExecutionHostId } from '../../../../shared/execution-host'
+import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { Worktree } from '../../../../shared/worktree/types'
 import type { ChatSidebarRow } from './chat-sidebar-types'
-import { useCreateRepo } from './useCreateRepo'
-import { CreateProjectParentBrowser } from './CreateProjectLocationField'
+import { useCreateRepo } from './project-admission/create/useCreateRepo'
+import { CreateProjectParentBrowser } from './project-admission/create/CreateProjectLocationField'
 import { setChatFolder } from './chat-sidebar-preferences'
 import { chatCreationFolders } from './chat-creation-folders'
-import { getNewWorkspaceProjectGroupHostId } from '@/lib/new-workspace-project-options'
-import { normalizeRuntimePathForComparison } from '../../../../shared/cross-platform-path'
+import { getNewWorkspaceProjectGroupHostId } from '@/lib/workspace/creation/new-workspace-project-options'
+import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
 import { basename } from '@/lib/path'
 
 export function NewChatFolderDialog({
@@ -30,7 +31,7 @@ export function NewChatFolderDialog({
   onClose: () => void
 }) {
   const host = parseExecutionHostId(row.hostId)
-  const fetchWorktrees = useAppStore((state) => state.fetchWorktrees)
+  const fetchWorktrees = appStoreActions.fetchWorktrees
   const [browsing, setBrowsing] = useState(false)
   const onFolderReady = useCallback(
     async (worktree: Worktree) => {

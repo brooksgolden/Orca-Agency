@@ -7,11 +7,12 @@ import {
   DropdownMenuSubTrigger
 } from '@/components/ui/dropdown-menu'
 import { translate } from '@/i18n/i18n'
-import { activateAndRevealWorkspace } from '@/lib/worktree-activation'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { collectWorkspaceIds, findWorkspaceSplitGroup } from '@/lib/workspace-split-layout'
-import { useAppStore } from '@/store'
-import { useAllWorktrees } from '@/store/selectors'
-import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 
 // Why shared constants: the normalisers below must return a stable identity so
 // the candidate memo does not rebuild on every render when a slice is absent.
@@ -27,10 +28,10 @@ export function WorkspaceSplitMenuItems({
   disabled: boolean
 }): React.JSX.Element | null {
   const allWorktrees = useAllWorktrees()
-  const folderWorkspaces = useAppStore((state) => state.folderWorkspaces)
-  const splitGroups = useAppStore((state) => state.workspaceSplitGroups)
-  const placeWorkspaceAtEdge = useAppStore((state) => state.placeWorkspaceAtEdge)
-  const unsplitWorkspace = useAppStore((state) => state.unsplitWorkspace)
+  const folderWorkspaces = useAppStoreKey('folderWorkspaces')
+  const splitGroups = useAppStoreKey('workspaceSplitGroups')
+  const placeWorkspaceAtEdge = appStoreActions.placeWorkspaceAtEdge
+  const unsplitWorkspace = appStoreActions.unsplitWorkspace
   // Why normalise: this renders inside the workspace context menu, so a store
   // composition that has not produced one of these slices would throw during
   // render and take the entire menu down rather than hiding one submenu.

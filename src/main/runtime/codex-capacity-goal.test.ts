@@ -25,6 +25,25 @@ function state(): CodexCapacityState {
 }
 
 describe('capacity recovery prior rendered goal state', () => {
+  it('reads wrapped goal chrome with inline agent and shortcut hints', () => {
+    expect(
+      capacityGoalState(
+        screen([
+          'GPT-6.1-Sol medium \u00b7 fixture Pursuing goal (4m) \u00b7',
+          '\u2190 for agents \u00b7 ? for shortcuts',
+          '\u26a0 2 warnings \u00b7 f2 to view'
+        ])
+      )
+    ).toBe('active')
+    expect(
+      capacityGoalState(
+        screen(['GPT-6.1-Sol medium Goal stalled (/goal resume) \u00b7 \u2190 for agents'])
+      )
+    ).toBe('stalled')
+    expect(capacityGoalState(screen([ACTIVE, '\u2190 for agents \u00b7 choose an option']))).toBe(
+      'unknown'
+    )
+  })
   it('reads a goal with a clipped warnings suffix but rejects unrelated footer text', () => {
     expect(capacityGoalState(screen(['G… Goal stalled (/goal resume)  ⚠ 2 warnin…']))).toBe(
       'stalled'

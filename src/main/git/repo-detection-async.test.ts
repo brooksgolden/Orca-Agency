@@ -3,18 +3,18 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
-import * as runner from './runner'
-import * as markerScan from './repo-git-marker-scan'
-import * as asyncDetection from './repo-detection-async'
+import * as runner from './command-runner/git-exec-file'
+import * as markerScan from './repositories/discovery/repo-git-marker-scan'
 import { runProcess } from '@orca/process-host'
 import {
-  getGitRepoRoot,
   getGitRepoRootAsync,
-  inspectGitRepoForRegistration,
-  inspectGitRepoForRegistrationAsync,
-  isGitRepo,
-  isGitRepoAsync
-} from './repo-detection'
+  inspectGitRepoAccessAsync,
+  inspectGitRepoForRegistrationAsync
+} from './repositories/discovery/repo-detection'
+
+async function isGitRepoAsync(path: string): Promise<boolean> {
+  return (await inspectGitRepoAccessAsync(path)).isRepo
+}
 
 // The mocked-Git cases below spy on the Git runner and marker scan, so the real-Git suite stays unmocked.
 describe('asynchronous repository detection with mocked Git', () => {
@@ -40,35 +40,31 @@ describe('asynchronous repository detection with mocked Git', () => {
           finish = resolve
         })
     )
-    const result = asyncDetection.isGitRepoAsync(root)
+    const result = isGitRepoAsync(root)
     await vi.waitFor(() => expect(exec).toHaveBeenCalledOnce())
     const tick = await new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 0))
     expect(tick).toBe(true)
-    finish({ stdout: 'true\n', stderr: '' })
+    finish({ stdout: 'true\nfalse\n', stderr: '' })
     await expect(result).resolves.toBe(true)
   })
 
   it('preserves bare-repo detection and clean negative Git answers', async () => {
-    exec
-      .mockResolvedValueOnce({ stdout: 'false\n', stderr: '' })
-      .mockResolvedValueOnce({ stdout: 'true\n', stderr: '' })
-    await expect(asyncDetection.isGitRepoAsync(root)).resolves.toBe(true)
-    exec.mockResolvedValue({ stdout: 'false\n', stderr: '' })
+    exec.mockResolvedValueOnce({ stdout: 'false\ntrue\n', stderr: '' })
+    await expect(isGitRepoAsync(root)).resolves.toBe(true)
+    exec.mockResolvedValue({ stdout: 'false\nfalse\n', stderr: '' })
     scan.mockReturnValue({ status: 'valid', rootPath: root })
-    await expect(asyncDetection.isGitRepoAsync(root)).resolves.toBe(false)
+    await expect(isGitRepoAsync(root)).resolves.toBe(false)
     expect(scan).not.toHaveBeenCalled()
   })
 
   it('keeps metadata recovery when Git fails and does not probe missing directories', async () => {
     exec.mockRejectedValue(new Error('Git unavailable'))
     scan.mockReturnValue({ status: 'valid', rootPath: root })
-    await expect(asyncDetection.isGitRepoAsync(root)).resolves.toBe(true)
-    await expect(asyncDetection.getGitRepoRootAsync(root)).resolves.toBe(root.replaceAll('\\', '/'))
+    await expect(isGitRepoAsync(root)).resolves.toBe(true)
+    await expect(getGitRepoRootAsync(root)).resolves.toBe(root.replaceAll('\\', '/'))
     exec.mockClear()
-    await expect(asyncDetection.isGitRepoAsync(join(root, 'missing'))).resolves.toBe(false)
-    await expect(asyncDetection.getGitRepoRootAsync(join(root, 'missing'))).resolves.toBe(
-      join(root, 'missing')
-    )
+    await expect(isGitRepoAsync(join(root, 'missing'))).resolves.toBe(false)
+    await expect(getGitRepoRootAsync(join(root, 'missing'))).resolves.toBe(join(root, 'missing'))
     expect(exec).not.toHaveBeenCalled()
   })
 
@@ -76,9 +72,7 @@ describe('asynchronous repository detection with mocked Git', () => {
     const nested = join(root, 'nested')
     await mkdir(nested)
     exec.mockResolvedValue({ stdout: `true\n${root}\n`, stderr: '' })
-    await expect(asyncDetection.getGitRepoRootAsync(nested)).resolves.toBe(
-      root.replaceAll('\\', '/')
-    )
+    await expect(getGitRepoRootAsync(nested)).resolves.toBe(root.replaceAll('\\', '/'))
     expect(exec).toHaveBeenCalledOnce()
     expect(scan).not.toHaveBeenCalled()
   })
@@ -100,12 +94,10 @@ afterEach(() => {
   rmSync(fixture, { recursive: true, force: true })
 })
 
-async function expectSameDetection(path: string): Promise<void> {
-  expect(await isGitRepoAsync(path)).toBe(isGitRepo(path))
-  expect(await getGitRepoRootAsync(path)).toBe(getGitRepoRoot(path))
-  expect(await inspectGitRepoForRegistrationAsync(path)).toEqual(
-    inspectGitRepoForRegistration(path)
-  )
+async function expectDetection(path: string, root: string, isRepo = true): Promise<void> {
+  expect(await isGitRepoAsync(path)).toBe(isRepo)
+  expect(await getGitRepoRootAsync(path)).toBe(root)
+  expect(await inspectGitRepoForRegistrationAsync(path)).toMatchObject({ isRepo, rootPath: root })
 }
 
 describe('asynchronous repository detection with real Git', () => {
@@ -131,9 +123,11 @@ describe('asynchronous repository detection with real Git', () => {
     await git(fixture, ['init', '--bare', '--quiet', bare])
     const folder = join(fixture, 'folder')
     mkdirSync(folder)
-    for (const path of [repo, nested, linked, bare, folder]) {
-      await expectSameDetection(path)
-    }
+    await expectDetection(repo, repo.replaceAll('\\', '/'))
+    await expectDetection(nested, repo.replaceAll('\\', '/'))
+    await expectDetection(linked, linked.replaceAll('\\', '/'))
+    await expectDetection(bare, bare)
+    await expectDetection(folder, folder, false)
     expect(await isGitRepoAsync(folder)).toBe(false)
     expect(await isGitRepoAsync(bare)).toBe(true)
     expect((await inspectGitRepoForRegistrationAsync(linked)).mainRepoPath).not.toBeNull()
@@ -170,9 +164,9 @@ describe('asynchronous repository detection with real Git', () => {
       ])
       const linked = join(fixture, 'linked\n ')
       await git(repo, ['worktree', 'add', '--quiet', '-b', 'edge-linked', linked])
-      for (const path of [repo, nested, linked]) {
-        await expectSameDetection(path)
-      }
+      await expectDetection(repo, realpathSync(repo))
+      await expectDetection(nested, realpathSync(repo))
+      await expectDetection(linked, realpathSync(linked))
       expect((await inspectGitRepoForRegistrationAsync(nested)).rootPath).toBe(realpathSync(repo))
       expect((await inspectGitRepoForRegistrationAsync(linked)).mainRepoPath).toBe(
         realpathSync(repo)
@@ -187,17 +181,14 @@ describe('asynchronous repository detection with real Git', () => {
     await git(repo, ['init', '--quiet'])
     const alias = join(fixture, 'alias')
     symlinkSync(nested, alias, process.platform === 'win32' ? 'junction' : 'dir')
-    await expectSameDetection(alias)
-    vi.spyOn(runner, 'gitExecFileSync').mockImplementation(() => {
-      throw new Error('Git unavailable')
-    })
+    await expectDetection(alias, realpathSync(repo).replaceAll('\\', '/'))
     vi.spyOn(runner, 'gitExecFileAsync').mockRejectedValue(new Error('Git unavailable'))
-    await expectSameDetection(alias)
+    await expectDetection(alias, realpathSync(repo).replaceAll('\\', '/'))
     expect((await inspectGitRepoForRegistrationAsync(alias)).rootPath).toBe(
       realpathSync(repo).replaceAll('\\', '/')
     )
     writeFileSync(join(nested, '.git'), 'gitdir: missing-metadata')
-    await expectSameDetection(alias)
+    await expectDetection(alias, alias, false)
     expect(await isGitRepoAsync(alias)).toBe(false)
   })
 })

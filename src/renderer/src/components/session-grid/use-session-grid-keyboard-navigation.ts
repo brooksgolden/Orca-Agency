@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
-import { useAppStore } from '@/store'
-import { isEditableTarget } from '@/lib/editable-target'
-import { getShortcutPlatform } from '@/lib/shortcut-platform'
-import { keybindingMatchesAction } from '../../../../shared/keybindings'
-import { isXtermHelperTextarea } from '@/components/terminal-pane/regular-terminal-focus-ownership'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { isEditableTarget } from '@/lib/text-input/focus/editable-target'
+import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import { keybindingMatchesAction } from '../../../../shared/keybindings/matching'
+import { isXtermHelperTextarea } from '@/components/terminal-pane/input/focus/regular-terminal-focus-ownership'
 
 /** `sessions.grid.nextPage` / `sessions.grid.prevPage` move the grid one row or page. */
 export function useSessionGridKeyboardNavigation(args: {
@@ -11,7 +11,7 @@ export function useSessionGridKeyboardNavigation(args: {
   scrollToPosition: (targetIndex: number) => void
 }): void {
   const { currentPositionRef, scrollToPosition } = args
-  const keybindings = useAppStore((s) => s.keybindings)
+  const keybindings = useAppStoreKey('keybindings')
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       // Why no repeat: holding the key queued smooth scrolls that fought each other.

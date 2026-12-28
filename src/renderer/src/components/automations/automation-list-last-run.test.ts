@@ -7,10 +7,12 @@ import type {
 import {
   formatAutomationLastRunCell,
   getExternalAutomationLastRunSnapshot,
-  getLocalAutomationLastRunSnapshot,
+  getLocalAutomationLastRunSnapshot
+} from './listing/automation-list-last-run'
+import {
   getToneForAutomationRunStatus,
   indexLatestAutomationRuns
-} from './automation-list-last-run'
+} from '../../../../shared/automation-last-run'
 
 function makeAutomation(overrides: Partial<Automation> = {}): Automation {
   return {

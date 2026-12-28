@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPreviewClipboardPaster } from './preview-terminal-paste'
-import type { DashboardCardTerminalInput } from '../../../../shared/dashboard-snapshot'
+import { createPreviewClipboardPaster } from '../standalone-terminal/input/preview-terminal-paste'
+import type { DashboardCardTerminalInput } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 
 const IMAGE_PATH = '/var/folders/h4/T/orca-paste-1788731844571-id.png'
 
@@ -30,6 +30,13 @@ describe('createPreviewClipboardPaster', () => {
       isDisposed: () => disposed
     })(document.activeElement, source)
 
+  // Focus falling back to the page body keeps a paste alive; only another typing surface cancels it.
+  const focusOtherInput = (): void => {
+    const other = document.createElement('textarea')
+    document.body.appendChild(other)
+    other.focus()
+  }
+
   beforeEach(() => {
     vi.clearAllMocks()
     document.body.innerHTML = ''
@@ -45,7 +52,15 @@ describe('createPreviewClipboardPaster', () => {
     saveClipboardImageAsTempFile.mockResolvedValue(null)
     Object.assign(window, {
       api: {
-        ui: { readClipboardText, saveClipboardImageAsTempFile },
+        ui: {
+          readClipboardPasteContent: async () => ({
+            text: await readClipboardText(),
+            filePaths: [],
+            linkHtml: '',
+            hasImage: null
+          }),
+          saveClipboardImageAsTempFile
+        },
         terminalPreview: { input: previewInput }
       }
     })
@@ -129,7 +144,7 @@ describe('createPreviewClipboardPaster', () => {
   it('never writes a temp file for a card that no longer owns focus', async () => {
     saveClipboardImageAsTempFile.mockResolvedValue(IMAGE_PATH)
     const activeElementAtDispatch = document.activeElement
-    focusTarget.blur()
+    focusOtherInput()
     await createPreviewClipboardPaster({
       ptyId: 'pty-1',
       container,
@@ -156,7 +171,7 @@ describe('createPreviewClipboardPaster', () => {
       }
       readClipboardText.mockImplementation(async () => {
         if (change === 'focus') {
-          focusTarget.blur()
+          focusOtherInput()
         }
         if (change === 'disposed') {
           disposed = true

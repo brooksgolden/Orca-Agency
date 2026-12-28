@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AiVaultSession } from '../../../src/shared/ai-vault-types'
+import type { AiVaultSession } from '../../../src/shared/ai-vault/contracts/ai-vault-types'
 import {
   buildMobileAiVaultResumeLaunch,
   createMobileAiVaultResumeMutationRegistry,
@@ -7,9 +7,9 @@ import {
   readMobileRuntimeTerminalWindowsShell,
   resolveMobileAiVaultResumePlatform,
   resumeAiVaultSessionInTerminal
-} from './ai-vault-resume-launch'
-import { readMobileRuntimeHostPlatform } from '../transport/mobile-runtime-host-platform'
-import { RESUME_RPC_TIMEOUT_MS } from './ai-vault-resume-preparation'
+} from '../agent-history/ai-vault-resume-launch'
+import { readMobileRuntimeHostPlatform } from '../transport/connection/mobile-runtime-host-platform'
+import { RESUME_RPC_TIMEOUT_MS } from '../agent-history/ai-vault-resume-preparation'
 
 function session(overrides: Partial<AiVaultSession> = {}): AiVaultSession {
   return {

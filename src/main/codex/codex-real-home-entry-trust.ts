@@ -1,9 +1,8 @@
 import {
-  computeTrustedHash,
-  computeTrustKey,
-  type CodexHookTrustState,
-  type CodexTrustEntry
-} from './config-toml-trust'
+  computeCodexTrustedHash as computeTrustedHash,
+  computeCodexTrustKey as computeTrustKey
+} from './trust/identity/codex-trust-identity'
+import type { CodexHookTrustState, CodexTrustEntry } from './trust/toml/config-toml-trust'
 
 /**
  * How Codex will treat an Orca entry this install wrote:

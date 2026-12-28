@@ -2,36 +2,28 @@ import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAppStore } from '@/store'
-import { findWorkspaceSplitGroup, findWorkspaceSplitPartner } from '@/lib/workspace-split-layout'
-import { activateAndRevealWorkspace } from '@/lib/worktree-activation'
+import { removeSplitPane, splitPaneAction } from './remove-chat-pane-from-split'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { useConfirmationDialog } from '@/components/confirmation-dialog-context'
+import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { setWorkspaceChatsCompleted } from '@/components/sidebar/chat-sidebar-preferences'
 import { translate } from '@/i18n/i18n'
 
 export function WorkspacePaneCloseButton({
   worktreeId,
+  groupId,
   menuItem = false
 }: {
   worktreeId: string
+  groupId?: string
   menuItem?: boolean
 }) {
   const confirm = useConfirmationDialog()
-  const isWorkspaceSplit = useAppStore((state) =>
-    Boolean(findWorkspaceSplitGroup(state.workspaceSplitGroups, worktreeId))
-  )
-  const partnerId = useAppStore((state) =>
-    findWorkspaceSplitPartner(state.workspaceSplitGroups, worktreeId)
-  )
-  const unsplit = () => {
-    if (!partnerId) {
+  const splitAction = useAppStore((state) => splitPaneAction(state, worktreeId, groupId))
+  const closeWorkspace = async () => {
+    if (splitAction) {
+      removeSplitPane(worktreeId, groupId)
       return
     }
-    if (activateAndRevealWorkspace(partnerId, { revealInSidebar: false }) !== false) {
-      useAppStore.getState().unsplitWorkspace(worktreeId)
-    }
-  }
-  const closeWorkspace = async () => {
     let cancelClicked = false
     const shouldMarkDone = await confirm({
       title: translate(
@@ -50,9 +42,8 @@ export function WorkspacePaneCloseButton({
         'auto.components.workspaceSplit.WorkspacePaneCloseButton.confirmNo',
         'No'
       ),
-      cancelVariant: 'ghost',
+      showCloseButton: true,
       confirmVariant: 'destructive',
-      showCloseButton: isWorkspaceSplit,
       onCancelClicked: () => {
         cancelClicked = true
       }
@@ -65,25 +56,15 @@ export function WorkspacePaneCloseButton({
         return
       }
       await setWorkspaceChatsCompleted(worktreeId, true)
-      if (partnerId) {
-        unsplit()
-      } else {
-        useAppStore.getState().setActiveWorktree(null)
-      }
-      return
     }
-    if (cancelClicked) {
-      if (partnerId) {
-        unsplit()
-      } else {
-        useAppStore.getState().setActiveWorktree(null)
-      }
-    } else if (isWorkspaceSplit) {
-      // The dialog's titlebar X removes a split pane without marking its chats Done.
-      unsplit()
+    if (shouldMarkDone || cancelClicked) {
+      useAppStore.getState().setActiveWorktree(null)
     }
   }
-  const label = 'Close workspace'
+  const label =
+    splitAction === 'terminals' || splitAction === 'merge'
+      ? translate('components.workspaceSplit.removePane', 'Remove pane from split')
+      : translate('components.workspaceSplit.closeWorkspace', 'Close workspace')
   if (menuItem) {
     return <DropdownMenuItem onSelect={closeWorkspace}>{label}</DropdownMenuItem>
   }

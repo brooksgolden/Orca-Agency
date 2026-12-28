@@ -1,4 +1,4 @@
-import { parseAppSshPtyId } from '../../../../shared/ssh-pty-id'
+import { parseAppSshPtyId } from '../../../../shared/remote-runtime/ssh/ssh-pty-id'
 
 const STARTUP_INVENTORY_TIMEOUT_MS = 1_500
 let inventoryGeneration = 0

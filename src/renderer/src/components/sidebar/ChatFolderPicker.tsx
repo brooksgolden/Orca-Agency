@@ -1,4 +1,4 @@
-import type { ProjectGroup } from '../../../../shared/project-group-types'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import {
   Select,
   SelectContent,
@@ -6,8 +6,8 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { getNewWorkspaceProjectGroupHostId } from '@/lib/new-workspace-project-options'
-import { useSidebarHostScopeOptions } from './use-sidebar-host-scope-options'
+import { getNewWorkspaceProjectGroupHostId } from '@/lib/workspace/creation/new-workspace-project-options'
+import { useSidebarHostScopeOptions } from './worktree-list/controls/use-sidebar-host-scope-options'
 import { chatFolderKey } from './chat-creation-folders'
 
 export function ChatFolderPicker({

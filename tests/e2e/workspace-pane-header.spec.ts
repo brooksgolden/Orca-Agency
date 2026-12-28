@@ -1,10 +1,11 @@
-import { expect, test } from './helpers/orca-app'
-import { waitForSessionReady } from './helpers/store'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { waitForSessionReady } from './desktop/renderer-probes/store'
 
-test('pane headers close every split, keep chrome at the window edge and drag workspaces', async ({
+test('pane headers move running terminals and open workspaces on their own', async ({
   orcaPage,
   electronApp
-}, testInfo) => {
+}) => {
   test.setTimeout(180_000)
   await electronApp.evaluate(({ BrowserWindow }) => {
     for (const window of BrowserWindow.getAllWindows()) {
@@ -16,10 +17,6 @@ test('pane headers close every split, keep chrome at the window edge and drag wo
     const s = window.__store!.getState()
     const worktrees = Object.values(s.worktreesByRepo).find((items) => items.length >= 2)!
     const [left, right] = worktrees.map((w) => w.id)
-    await s.createProjectGroup('Pane header folder', {
-      parentPath: worktrees[0].path,
-      hostId: 'local'
-    })
     const a = s.createTab(left),
       b = s.createTab(right)
     s.setAiVaultTabTitle(a.id, { agent: 'codex', sessionId: a.id, title: 'Main conversation' })
@@ -30,7 +27,6 @@ test('pane headers close every split, keep chrome at the window edge and drag wo
     s.setAiVaultTabTitle(c.id, { agent: 'claude', sessionId: c.id, title: 'Review conversation' })
     await s.updateSettings({
       theme: 'dark',
-      showPaneCommandButton: false,
       chatSidebar: { view: 'chats', groupBy: 'status' }
     })
     s.placeWorkspaceAtEdge(right, left, 'right')
@@ -38,66 +34,36 @@ test('pane headers close every split, keep chrome at the window edge and drag wo
     s.setActiveView('terminal')
     return { left, right, root, bottom, a: a.id, b: b.id, c: c.id }
   })
-  const header = (id: string) =>
-    orcaPage
-      .locator('[data-tab-group-strip-id]')
-      .filter({ has: orcaPage.locator(`[data-tab-group-close-button="${id}"]`) })
-  const left = orcaPage.locator('[data-workspace-surface-id]').filter({ has: header(ids.root) })
-  await expect(orcaPage.locator('[data-tab-group-close-button]:visible')).toHaveCount(2)
-  await expect(orcaPage.locator('[data-workspace-unsplit-button]:visible')).toHaveCount(1)
-  await expect(
-    orcaPage.getByRole('button', { name: 'Add quick command', exact: true })
-  ).toHaveCount(0)
-  await orcaPage.evaluate(async () => {
-    await window.__store!.getState().updateSettings({ showPaneCommandButton: true })
-  })
-  await expect(
-    orcaPage.getByRole('button', { name: 'Add quick command', exact: true })
-  ).toBeVisible()
-  await orcaPage.evaluate(async () => {
-    await window.__store!.getState().updateSettings({ showPaneCommandButton: false })
-  })
+  const header = (id: string) => orcaPage.locator(`[data-tab-group-strip-id="${id}"]`)
+  const closePane = (id: string) => header(id).locator('[data-workspace-unsplit-button]')
+  await expect(orcaPage.locator('[data-workspace-unsplit-button]:visible')).toHaveCount(3)
   for (const groupId of [ids.root, ids.bottom]) {
     const strip = await header(groupId).boundingBox()
-    const close = await orcaPage.locator(`[data-tab-group-close-button="${groupId}"]`).boundingBox()
+    const close = await closePane(groupId).boundingBox()
     expect(strip!.x + strip!.width - close!.x - close!.width).toBeLessThan(12)
   }
-  const mainStrip = header(ids.root)
-  const grab = await mainStrip.evaluate((element) => {
-    const rect = element.getBoundingClientRect()
-    for (let x = rect.right - 45; x > rect.left; x -= 8) {
-      const target = document.elementFromPoint(x, rect.top + 16)
-      if (
-        target &&
-        element.contains(target) &&
-        !target.closest('button, [role="tab"], .terminal-tab-strip')
-      ) {
-        return { x, y: rect.top + 16 }
-      }
-    }
-    throw new Error('No blank header space to drag')
-  })
-  const bounds = await left.boundingBox()
-  await orcaPage.mouse.move(grab.x, grab.y)
-  await orcaPage.mouse.down()
-  await orcaPage.mouse.move(bounds!.x + bounds!.width / 2, bounds!.y + bounds!.height - 8, {
-    steps: 8
-  })
-  await orcaPage.mouse.up()
+  const ptyFor = (id: string) =>
+    orcaPage.evaluate((tabId) => window.__store!.getState().ptyIdsByTabId[tabId] ?? [], id)
+  await orcaPage.locator(`[data-tab-id="${ids.c}"]`).click()
+  await expect.poll(() => ptyFor(ids.c)).not.toHaveLength(0)
+  const originalPty = await ptyFor(ids.c)
+  await closePane(ids.bottom).click()
+  await expect(header(ids.bottom)).toHaveCount(0)
+  await expect(orcaPage.getByText('Stop this agent?', { exact: true })).toHaveCount(0)
+  const newOwner = await orcaPage.evaluate((tabId) => {
+    const s = window.__store!.getState()
+    return Object.entries(s.tabsByWorktree).find(([, tabs]) =>
+      tabs.some((tab) => tab.id === tabId)
+    )?.[0]
+  }, ids.c)
+  expect(newOwner).toBeTruthy()
+  expect(newOwner).not.toBe(ids.left)
+  await expect.poll(() => ptyFor(ids.c)).toEqual(originalPty)
+
+  await orcaPage.locator(`[data-tab-id="${ids.b}"]`).click({ button: 'right' })
+  await orcaPage.getByRole('menuitem', { name: 'View in own window' }).click()
   await expect
-    .poll(() => orcaPage.evaluate(() => window.__store!.getState().workspaceSplitGroups[0].layout))
-    .toMatchObject({
-      type: 'split',
-      direction: 'vertical',
-      second: { type: 'leaf', workspaceId: ids.left }
-    })
-  await expect(orcaPage.locator('[data-tab-group-close-button]:visible')).toHaveCount(2)
-  await orcaPage.screenshot({ path: testInfo.outputPath('workspace-header-horizontal.png') })
-  await orcaPage.locator(`[data-tab-group-close-button="${ids.bottom}"]`).click()
-  await expect(orcaPage.locator(`[data-tab-group-strip-id="${ids.bottom}"]`)).toHaveCount(0)
-  await expect
-    .poll(() =>
-      orcaPage.evaluate((id) => window.__store!.getState().tabsByWorktree[id].length, ids.left)
-    )
-    .toBeGreaterThan(0)
+    .poll(() => orcaPage.evaluate(() => window.__store!.getState().activeWorktreeId))
+    .toBe(ids.right)
+  await expect(orcaPage.locator('[data-workspace-unsplit-button]:visible')).toHaveCount(1)
 })

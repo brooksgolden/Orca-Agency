@@ -6,37 +6,18 @@ const fixture = vi.hoisted(() => ({
   idleSeconds: vi.fn(),
   freeBytes: vi.fn(),
   totalBytes: vi.fn(),
-  createService: vi.fn(
-    (options: {
-      localScheduleReady?: () => boolean
-      localSchedulePrecheckMayContinue?: () => boolean
-    }) => options
-  ),
-  state: {
-    store: {},
-    runtime: { hasMobileTerminalSubscribers: vi.fn() },
-    claudeUsage: {},
-    codexUsage: {},
-    isServeMode: false,
-    automations: null
-  }
+  state: { runtime: { hasMobileTerminalSubscribers: vi.fn() } }
 }))
 
 vi.mock('electron', () => ({ powerMonitor: { getSystemIdleTime: fixture.idleSeconds } }))
 vi.mock('node:os', () => ({ freemem: fixture.freeBytes, totalmem: fixture.totalBytes }))
-vi.mock('../automations/runtime-automation-service', () => ({
-  createRuntimeAutomationService: fixture.createService
-}))
-vi.mock('./main-process-state', () => ({ mainProcessState: fixture.state }))
-
 import {
-  initializeMainProcessAutomations,
+  localScheduleAdmission,
   localScheduleFreeMemoryFloor
-} from './main-process-automations'
+} from '../core-desktop/local-schedule-admission'
 
 describe('local scheduled automation admission', () => {
   beforeEach(() => {
-    fixture.createService.mockClear()
     fixture.idleSeconds.mockReturnValue(900)
     fixture.freeBytes.mockReturnValue(8 * 1024 ** 3)
     fixture.totalBytes.mockReturnValue(32 * 1024 ** 3)
@@ -48,8 +29,8 @@ describe('local scheduled automation admission', () => {
   })
 
   it('defers new scheduled runs while a phone terminal is open', () => {
-    initializeMainProcessAutomations()
-    const ready = fixture.createService.mock.calls[0]?.[0].localScheduleReady
+    const admission = localScheduleAdmission(fixture.state.runtime)
+    const ready = admission.localScheduleReady
 
     expect(ready?.()).toBe(true)
     fixture.state.runtime.hasMobileTerminalSubscribers.mockReturnValue(true)
@@ -60,10 +41,9 @@ describe('local scheduled automation admission', () => {
     Object.defineProperty(process, 'platform', { configurable: true, value: 'win32' })
     const floor = localScheduleFreeMemoryFloor(32 * 1024 ** 3, 'win32')
     fixture.freeBytes.mockReturnValue(floor - 1)
-    initializeMainProcessAutomations()
-    const ready = fixture.createService.mock.calls[0]?.[0].localScheduleReady
-    const precheckMayContinue =
-      fixture.createService.mock.calls[0]?.[0].localSchedulePrecheckMayContinue
+    const admission = localScheduleAdmission(fixture.state.runtime)
+    const ready = admission.localScheduleReady
+    const precheckMayContinue = admission.localSchedulePrecheckMayContinue
 
     expect(ready?.()).toBe(false)
     expect(precheckMayContinue?.()).toBe(true)
@@ -76,8 +56,8 @@ describe('local scheduled automation admission', () => {
   it('allows a Mac scheduled run when reclaimable memory is not in raw free pages', () => {
     Object.defineProperty(process, 'platform', { configurable: true, value: 'darwin' })
     fixture.freeBytes.mockReturnValue(512 * 1024 ** 2)
-    initializeMainProcessAutomations()
-    const ready = fixture.createService.mock.calls[0]?.[0].localScheduleReady
+    const admission = localScheduleAdmission(fixture.state.runtime)
+    const ready = admission.localScheduleReady
 
     expect(ready?.()).toBe(true)
   })

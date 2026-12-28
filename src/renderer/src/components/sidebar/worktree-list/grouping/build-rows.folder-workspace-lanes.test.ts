@@ -1,16 +1,19 @@
-import { describe, expect, it } from 'vitest'
+﻿import { describe, expect, it } from 'vitest'
 import { buildRows } from './build-rows.test-fixture'
-import { getFolderWorkspaceLaneKey } from '../../../../../../shared/sidebar-list/folder-workspace-lanes'
-import { getPRLaneKey } from '../../../../../../shared/sidebar-list/group-keys'
+import { getFolderWorkspaceLaneKey } from '../../../../../../shared/sidebar-list/folders/folder-workspace-lanes'
+import { getPRLaneKey } from '../../../../../../shared/workspace-view/workspace-pr-groups'
 import { getPRGroupKey } from './pr-group-key'
 import { getRenderRowKey } from '../listing/render-row'
 import type { Row, WorktreeGroupBy } from '../../../../../../shared/sidebar-list/row-types'
-import { repo, worktree } from '../../worktree-list-groups-test-fixtures'
-import type { FolderWorkspace } from '../../../../../../shared/folder-workspace-types'
-import type { ProjectGroup } from '../../../../../../shared/project-group-types'
-import type { Repo } from '../../../../../../shared/repo-types'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host'
-import { buildWorktreeComparator } from '../../../../../../shared/sidebar-list/smart-sort'
+import { repo, worktree } from './worktree-list-groups-test-fixtures'
+import type { FolderWorkspace } from '../../../../../../shared/folder-workspaces/folder-workspace-types'
+import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
+import type { Repo } from '../../../../../../shared/repository/repo-types'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { buildWorktreeComparator } from '../../../../../../shared/sidebar-list/sorting/smart-sort'
+import { getFolderWorkspaceHostIdentity } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
+import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
+import { buildLaneRankComparator } from '../listing/sidebar-workspace-ranking'
 
 const GROUP: ProjectGroup = {
   id: 'group-1',
@@ -53,7 +56,7 @@ function buildSidebarRows(options: {
   projectGroups?: readonly ProjectGroup[]
   worktrees?: (typeof worktree)[]
   collapsedGroups?: Set<string>
-  statusLaneComparator?: Parameters<typeof buildRows>[22]
+  laneComparator?: Parameters<typeof buildRows>[22]
 }): Row[] {
   const worktrees = options.worktrees ?? [worktree]
   return buildRows(
@@ -79,7 +82,7 @@ function buildSidebarRows(options: {
     undefined,
     undefined,
     undefined,
-    options.statusLaneComparator
+    options.laneComparator
   )
 }
 
@@ -109,7 +112,7 @@ it('interleaves Done folders and Git worktrees by activity instead of manual ord
         sortOrder: 0
       })
     ],
-    statusLaneComparator: buildWorktreeComparator('recent', new Map(), Date.now(), new Map())
+    laneComparator: buildWorktreeComparator('recent', new Map(), Date.now(), new Map())
   })
   expect(
     rows.flatMap((row) =>
@@ -130,7 +133,7 @@ it('interleaves In progress folders and Git worktrees by activity', () => {
       makeFolderWorkspace({ id: 'old', lastActivityAt: 10, sortOrder: 100 }),
       makeFolderWorkspace({ id: 'recent', lastActivityAt: 30, sortOrder: 0 })
     ],
-    statusLaneComparator: buildWorktreeComparator('recent', new Map(), Date.now(), new Map())
+    laneComparator: buildWorktreeComparator('recent', new Map(), Date.now(), new Map())
   })
   expect(
     rows.flatMap((row) =>
@@ -312,5 +315,76 @@ describe('host bookkeeping for lanes containing folder workspaces', () => {
     // Publish the empty host key or host-section fallback will leak the global worktree IDs.
     expect(ids?.has(SSH_HOST)).toBe(true)
     expect(ids?.get(SSH_HOST)).toEqual([])
+  })
+})
+
+describe('lane rank comparator', () => {
+  const FOLDER_IDENTITY = getFolderWorkspaceHostIdentity(makeFolderWorkspace())
+  const laneWorktree = { ...worktree, workspaceStatus: 'in-progress' as const, lastActivityAt: 20 }
+  const WORKTREE_IDENTITY = getWorktreeHostIdentity(laneWorktree)
+  const idsOf = (rows: Row[]): string[] =>
+    rows.flatMap((row) =>
+      row.type === 'item'
+        ? [row.worktree.id]
+        : row.type === 'folder-workspace'
+          ? [row.folderWorkspace.id]
+          : []
+    )
+
+  for (const groupBy of ['workspace-status', 'pr-status', 'none'] as WorktreeGroupBy[]) {
+    it(`interleaves a folder with a worktree by rank under ${groupBy}`, () => {
+      const rows = buildSidebarRows({
+        groupBy,
+        worktrees: [laneWorktree],
+        laneComparator: buildLaneRankComparator([FOLDER_IDENTITY, WORKTREE_IDENTITY], 'smart')
+      })
+      expect(idsOf(rows)).toEqual(['fw-1', worktree.id])
+    })
+
+    it(`keeps the worktree first when the rank puts it first under ${groupBy}`, () => {
+      const rows = buildSidebarRows({
+        groupBy,
+        worktrees: [laneWorktree],
+        laneComparator: buildLaneRankComparator([WORKTREE_IDENTITY, FOLDER_IDENTITY], 'smart')
+      })
+      expect(idsOf(rows)).toEqual([worktree.id, 'fw-1'])
+    })
+
+    it(`keeps folders after worktrees without a comparator under ${groupBy}`, () => {
+      expect(idsOf(buildSidebarRows({ groupBy, worktrees: [laneWorktree] }))).toEqual([
+        worktree.id,
+        'fw-1'
+      ])
+    })
+  }
+
+  it('never reorders the pinned section', () => {
+    const pinnedA = { ...laneWorktree, id: 'pin-a', isPinned: true, lastActivityAt: 10 }
+    const pinnedB = { ...laneWorktree, id: 'pin-b', isPinned: true, lastActivityAt: 20 }
+    const withoutComparator = buildSidebarRows({
+      groupBy: 'workspace-status',
+      worktrees: [pinnedA, pinnedB],
+      folderWorkspaces: []
+    })
+    const withComparator = buildSidebarRows({
+      groupBy: 'workspace-status',
+      worktrees: [pinnedA, pinnedB],
+      folderWorkspaces: [],
+      laneComparator: buildLaneRankComparator(
+        [getWorktreeHostIdentity(pinnedB), getWorktreeHostIdentity(pinnedA)],
+        'smart'
+      )
+    })
+    expect(idsOf(withComparator)).toEqual(idsOf(withoutComparator))
+    expect(idsOf(withComparator).slice(0, 2)).toEqual(['pin-a', 'pin-b'])
+  })
+
+  it('leaves repo grouping in its project order', () => {
+    const rows = buildSidebarRows({
+      groupBy: 'repo',
+      worktrees: [laneWorktree],
+      laneComparator: buildLaneRankComparator([FOLDER_IDENTITY, WORKTREE_IDENTITY], 'smart')
+    })
+    expect(rows).toEqual(buildSidebarRows({ groupBy: 'repo', worktrees: [laneWorktree] }))
   })
 })

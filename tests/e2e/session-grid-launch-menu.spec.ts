@@ -1,7 +1,8 @@
 // The real launch picker follows the pointer, selects a workspace, and launches a shell.
 import type { Page } from '@stablyai/playwright-test'
-import { expect, test } from './helpers/orca-app'
-import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { waitForActiveWorktree, waitForSessionReady } from './desktop/renderer-probes/store'
 import es from '../../src/renderer/src/i18n/locales/es.json'
 
 const EMPTY_SLOT = '[data-testid="session-grid-empty-slot"]'

@@ -4,11 +4,9 @@ import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { LOCALIZATION_SURFACES } from './localization-surfaces.mjs'
-import {
-  collectGenericTermRegressions,
-  main as verifyLocalizationCatalog
-} from './verify-localization-catalog.mjs'
+import { LOCALIZATION_SURFACES } from './localization/catalog-validation/localization-surfaces.mjs'
+import { collectGenericTermRegressions } from './localization/catalog-validation/locale-glossary-checks.mjs'
+import { main as verifyLocalizationCatalog } from './localization/catalog-validation/verify-localization-catalog.mjs'
 
 function writeJson(filePath, value) {
   writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')

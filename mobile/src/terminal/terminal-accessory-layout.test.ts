@@ -11,7 +11,7 @@ import {
   reorderTerminalAccessoryBuiltInIds,
   saveTerminalAccessoryLayout,
   setTerminalAccessoryBuiltInVisible
-} from './terminal-accessory-layout'
+} from './key-input/terminal-accessory-layout'
 
 const asyncStorageMock = vi.hoisted(() => ({
   getItem: vi.fn(),
@@ -49,6 +49,7 @@ describe('terminal accessory layout', () => {
   it('default layout shows every built-in in canonical order', () => {
     expect(getDefaultTerminalAccessoryLayout()).toEqual({
       directionPadEnabled: true,
+      smartRail: true,
       orderedBuiltInIds: getDefaultTerminalAccessoryBuiltInIds(),
       visibleBuiltInIds: getDefaultTerminalAccessoryBuiltInIds()
     })
@@ -173,14 +174,17 @@ describe('terminal accessory layout', () => {
 
   it('returns defaults for corrupt or unreadable storage', async () => {
     asyncStorageMock.getItem.mockResolvedValueOnce('{')
-    await expect(loadTerminalAccessoryLayout()).resolves.toEqual(
-      createTerminalAccessoryLayoutPreference(getDefaultTerminalAccessoryLayout())
-    )
+    // Defaults come from defaultPreference, which has no agentKeys field.
+    await expect(loadTerminalAccessoryLayout()).resolves.toEqual({
+      version: 4,
+      ...getDefaultTerminalAccessoryLayout()
+    })
 
     asyncStorageMock.getItem.mockRejectedValueOnce(new Error('unreadable'))
-    await expect(loadTerminalAccessoryLayout()).resolves.toEqual(
-      createTerminalAccessoryLayoutPreference(getDefaultTerminalAccessoryLayout())
-    )
+    await expect(loadTerminalAccessoryLayout()).resolves.toEqual({
+      version: 4,
+      ...getDefaultTerminalAccessoryLayout()
+    })
   })
 
   it('preserves a custom v2 order and its visible subset', () => {
@@ -194,6 +198,8 @@ describe('terminal accessory layout', () => {
       })
     ).toEqual({
       directionPadEnabled: true,
+      smartRail: true,
+      agentKeys: true,
       version: 4,
       orderedBuiltInIds: reversed,
       visibleBuiltInIds: ['tab', 'escape']
@@ -214,6 +220,8 @@ describe('terminal accessory layout', () => {
       )
     ).toEqual({
       directionPadEnabled: true,
+      smartRail: true,
+      agentKeys: true,
       version: 4,
       orderedBuiltInIds: ['tab', 'escape', 'enter'],
       visibleBuiltInIds: ['tab', 'escape']
@@ -234,6 +242,8 @@ describe('terminal accessory layout', () => {
       )
     ).toEqual({
       directionPadEnabled: true,
+      smartRail: true,
+      agentKeys: true,
       version: 4,
       // Why asserted: 'space' follows its canonical predecessor 'tab' even
       // though the user moved 'tab' into the middle of the bar.
@@ -266,6 +276,8 @@ describe('terminal accessory layout', () => {
       })
     ).toEqual({
       directionPadEnabled: true,
+      smartRail: true,
+      agentKeys: true,
       version: 4,
       orderedBuiltInIds: getDefaultTerminalAccessoryBuiltInIds(),
       visibleBuiltInIds: ['escape', 'tab']
@@ -355,6 +367,7 @@ describe('terminal accessory layout', () => {
 
     expect(setTerminalAccessoryBuiltInVisible(layout, 'escape', true, ['escape', 'tab'])).toEqual({
       directionPadEnabled: true,
+      smartRail: true,
       orderedBuiltInIds: ['tab', 'escape'],
       visibleBuiltInIds: ['tab', 'escape']
     })
@@ -368,6 +381,7 @@ describe('terminal accessory layout', () => {
     ).toEqual(['escape'])
     expect(setTerminalAccessoryBuiltInVisible(layout, 'unknown', true, ['escape', 'tab'])).toEqual({
       directionPadEnabled: true,
+      smartRail: true,
       orderedBuiltInIds: ['tab', 'escape'],
       visibleBuiltInIds: ['tab']
     })
@@ -387,6 +401,7 @@ describe('terminal accessory layout', () => {
       )
     ).toEqual({
       directionPadEnabled: true,
+      smartRail: true,
       orderedBuiltInIds: ['enter', 'escape', 'tab'],
       visibleBuiltInIds: ['enter', 'escape']
     })
@@ -418,6 +433,8 @@ describe('terminal accessory layout', () => {
       JSON.stringify({
         version: 4,
         directionPadEnabled: true,
+        smartRail: true,
+        agentKeys: true,
         orderedBuiltInIds: getDefaultTerminalAccessoryBuiltInIds(),
         visibleBuiltInIds: ['tab']
       })

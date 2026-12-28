@@ -1,12 +1,11 @@
 import type { IDisposable, ILink } from '@xterm/xterm'
 import { describe, expect, it, vi } from 'vitest'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
-import { createFilePathLinkProvider, getTerminalFileOpenHint } from './terminal-link-handlers'
-import {
-  TERMINAL_PATH_EXISTS_CACHE_MAX_ENTRIES,
-  type TerminalPathExistsCache
-} from './terminal-path-exists-cache'
-import { getConnectionId } from '@/lib/connection-context'
+import { createFilePathLinkProvider } from './links/files/terminal-link-handlers'
+import { getTerminalFileOpenHint } from './links/terminal-link-open-hints'
+import type { TerminalPathExistsCache } from './links/files/terminal-path-exists-cache'
+import { RECENT_PATH_ANSWERS_MAX as TERMINAL_PATH_EXISTS_CACHE_MAX_ENTRIES } from '../../../../shared/file-links/recent-path-answers'
+import { getConnectionId } from '@/lib/workspace/ownership/connection-context'
 import { createTerminalLinkTestDoubles } from './terminal-link-handlers-test-fixtures'
 import {
   collectLinks,
@@ -33,16 +32,16 @@ vi.mock('@/store', () => ({
   }
 }))
 
-vi.mock('@/lib/language-detect', () => ({
+vi.mock('../../../../shared/editor-language/editor-language-detect', () => ({
   detectLanguage: (filePath: string) => (filePath.endsWith('.md') ? 'markdown' : 'plaintext')
 }))
 
-vi.mock('@/lib/worktree-activation', () => ({
+vi.mock('@/lib/workspace/activation/worktree-activation', () => ({
   activateAndRevealWorkspace: vi.fn(),
   activateAndRevealWorktree: vi.fn()
 }))
 
-vi.mock('@/lib/connection-context', () => ({
+vi.mock('@/lib/workspace/ownership/connection-context', () => ({
   getConnectionId: vi.fn(() => null)
 }))
 
@@ -106,7 +105,7 @@ describe('createFilePathLinkProvider range bounds', () => {
     await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1))
   })
 
-  it('does not show an unknown trailing-slash directory link', async () => {
+  it('links a cached directory with a trailing slash', async () => {
     setPlatform('Macintosh')
     const { provider } = createProviderSetup(
       [makeBufferLine('/repo/unknown-dir/')],
@@ -117,7 +116,7 @@ describe('createFilePathLinkProvider range bounds', () => {
       provider.provideLinks(1, (provided) => resolve(provided ?? []))
     })
 
-    expect(links).toEqual([])
+    expect(links.map((link) => link.text)).toEqual(['/repo/unknown-dir/'])
     expect(window.api.shell.pathExists).not.toHaveBeenCalled()
   })
 
@@ -160,7 +159,6 @@ describe('createFilePathLinkProvider range bounds', () => {
         linkProviderDisposablesRef: { current: new Map<number, IDisposable>() },
         pathExistsCache
       },
-      { textContent: '', style: { display: '' } } as unknown as HTMLElement,
       getTerminalFileOpenHint()
     )
 
@@ -256,12 +254,7 @@ describe('createFilePathLinkProvider range bounds', () => {
     }
 
     vi.mocked(getConnectionId).mockReturnValue('ssh-one')
-    const firstProvider = createFilePathLinkProvider(
-      1,
-      deps,
-      { textContent: '', style: { display: '' } } as unknown as HTMLElement,
-      getTerminalFileOpenHint()
-    )
+    const firstProvider = createFilePathLinkProvider(1, deps, getTerminalFileOpenHint())
     const firstLinks = await new Promise<ILink[]>((resolve) => {
       firstProvider.provideLinks(1, (provided) => resolve(provided ?? []))
     })
@@ -273,12 +266,7 @@ describe('createFilePathLinkProvider range bounds', () => {
 
     vi.mocked(getConnectionId).mockReturnValue('ssh-two')
     fsPathExistsMock.mockResolvedValueOnce(false)
-    const secondProvider = createFilePathLinkProvider(
-      1,
-      deps,
-      { textContent: '', style: { display: '' } } as unknown as HTMLElement,
-      getTerminalFileOpenHint()
-    )
+    const secondProvider = createFilePathLinkProvider(1, deps, getTerminalFileOpenHint())
     const secondLinks = await new Promise<ILink[]>((resolve) => {
       secondProvider.provideLinks(1, (provided) => resolve(provided ?? []))
     })

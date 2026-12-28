@@ -1,14 +1,13 @@
 import { expect, vi } from 'vitest'
 import type { IDisposable, ILink } from '@xterm/xterm'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
-import { createFilePathLinkProvider, getTerminalFileOpenHint } from './terminal-link-handlers'
-import type { TerminalPathExistsCache } from './terminal-path-exists-cache'
+import { createFilePathLinkProvider } from './links/files/terminal-link-handlers'
+import { getTerminalFileOpenHint } from './links/terminal-link-open-hints'
+import type { TerminalPathExistsCache } from './links/files/terminal-path-exists-cache'
 
-import type {
-  installFilePathLinkClickFallback,
-  openFilePathLinkAtBufferPosition
-} from './terminal-link-handlers'
-import type { installHttpLinkClickFallback } from './terminal-url-link-hit-testing'
+import type { installFilePathLinkClickFallback } from './links/files/terminal-link-handlers'
+import type { openFilePathLinkAtBufferPosition } from './links/files/terminal-file-link-hit-testing'
+import type { installHttpLinkClickFallback } from './links/http/terminal-url-link-hit-testing'
 
 export function makeExistsCache(
   entries: Iterable<[string, boolean]> = []
@@ -58,9 +57,14 @@ export function makeBufferLine(
   }
 }
 
-export function makePane(rows: TestBufferLine[]): { id: number; terminal: unknown } {
+export function makePane(rows: TestBufferLine[]): {
+  id: number
+  terminal: unknown
+  linkTooltip: HTMLElement
+} {
   return {
     id: 1,
+    linkTooltip: { textContent: '', style: { display: '' } } as unknown as HTMLElement,
     terminal: {
       buffer: {
         active: {
@@ -83,10 +87,10 @@ export function createProviderSetup(
   depsOverrides: Partial<Parameters<typeof createFilePathLinkProvider>[1]> = {}
 ) {
   const pane = makePane(rows)
-  const managerRef = {
-    current: { getPanes: () => [pane] } as unknown as PaneManager
-  }
   const linkTooltip = { textContent: '', style: { display: '' } } as unknown as HTMLElement
+  const managerRef = {
+    current: { getPanes: () => [{ ...pane, linkTooltip }] } as unknown as PaneManager
+  }
   const provider = createFilePathLinkProvider(
     1,
     {
@@ -98,7 +102,6 @@ export function createProviderSetup(
       pathExistsCache,
       ...depsOverrides
     },
-    linkTooltip,
     getTerminalFileOpenHint()
   )
   return { provider, linkTooltip }

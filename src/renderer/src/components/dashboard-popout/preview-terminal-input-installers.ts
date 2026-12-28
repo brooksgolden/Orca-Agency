@@ -1,24 +1,27 @@
 import type { Terminal } from '@xterm/xterm'
-import { getShortcutPlatform } from '@/lib/shortcut-platform'
-import { subscribeToTerminalUserInput } from '@/components/terminal-pane/terminal-user-input-signal'
+import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import { subscribeToTerminalUserInput } from '@/components/terminal-pane/input/terminal-user-input-signal'
 import { useAppStore } from '@/store'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
-import type { MacOptionAsAlt } from '@/components/terminal-pane/terminal-shortcut-policy'
-import type { DashboardCardTerminalInput } from '../../../../shared/dashboard-snapshot'
-import type { TerminalKittyKeyboardModeTracker } from '../../../../shared/terminal-kitty-keyboard-mode-tracker'
-import { installPreviewImeBridge, type PreviewImeBridge } from './preview-terminal-ime-bridge'
-import { installPreviewTerminalCompatibility } from './preview-terminal-compatibility'
-import type { PreviewTerminalPasteSource } from './preview-terminal-paste'
-import { installPreviewTerminalKeyHandler } from './preview-terminal-key-handler'
-import { installPreviewTerminalAppMenuClipboard } from './preview-terminal-app-menu-clipboard'
-import { installPreviewTerminalRightClickPaste } from './preview-terminal-right-click-paste'
-import { installTerminalNativeCopyGutterTrim } from '@/components/terminal-pane/terminal-native-copy-gutter'
-import { isWindowsUserAgent } from '@/components/terminal-pane/pane-helpers'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import type { MacOptionAsAlt } from '@/components/terminal-pane/input/keyboard/terminal-option-shortcut-policy'
+import type { DashboardCardTerminalInput } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
+import type { TerminalKittyKeyboardModeTracker } from '../../../../shared/terminal/protocol/input-modes/terminal-kitty-keyboard-mode-tracker'
+import {
+  installPreviewImeBridge,
+  type PreviewImeBridge
+} from '../standalone-terminal/input/preview-terminal-ime-bridge'
+import { installPreviewTerminalCompatibility } from '../standalone-terminal/rendering/preview-terminal-compatibility'
+import type { PreviewTerminalPasteSource } from '../standalone-terminal/input/preview-terminal-paste'
+import { installPreviewTerminalKeyHandler } from '../standalone-terminal/input/preview-terminal-key-handler'
+import { installPreviewTerminalAppMenuClipboard } from '../standalone-terminal/input/preview-terminal-app-menu-clipboard'
+import { installPreviewTerminalRightClickPaste } from '../standalone-terminal/input/preview-terminal-right-click-paste'
+import { installTerminalNativeCopyGutterTrim } from '@/components/terminal-pane/clipboard/terminal-native-copy-gutter'
+import { isWindowsUserAgent } from '@/app-shell/platform/user-agent-platform'
 import { installPreviewTerminalDictation } from './preview-terminal-dictation'
 import { installPreviewTerminalFileDrop } from './preview-terminal-file-drop'
 import type { PreviewTerminalWorkspace } from './agent-terminal-preview-props'
-import { installPreviewTerminalLinks } from './preview-terminal-links'
-import { terminalPreviewApiFor } from './terminal-preview-api'
+import { installPreviewTerminalFileLinks } from './preview-terminal-file-links'
+import { terminalPreviewApiFor } from '../dashboard/terminal-preview/transport/terminal-preview-api'
 
 /** Cap on queued user-input signals; a burst beyond this is indistinguishable from a stuck key. */
 const MAX_PENDING_USER_INPUT_SIGNALS = 32
@@ -137,7 +140,7 @@ export function createPreviewInputInstallers(args: {
           current?.executionHostId === workspace?.executionHostId
         )
       }
-      disposeLinks = installPreviewTerminalLinks(terminal, { container, workspace, isCurrent })
+      disposeLinks = installPreviewTerminalFileLinks(terminal, { container, workspace, isCurrent })
       if (workspace) {
         disposeFileDrop = installPreviewTerminalFileDrop({
           ptyId: args.ptyId,

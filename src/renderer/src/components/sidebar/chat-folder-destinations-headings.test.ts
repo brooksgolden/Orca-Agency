@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { ProjectGroup } from '../../../../shared/project-group-types'
-import type { Repo } from '../../../../shared/repo-types'
-import { folderWorkspaceRepoId } from '../../../../shared/folder-workspace-worktree'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
+import { folderWorkspaceRepoId } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 import type { Worktree } from '../../../../shared/worktree/types'
 import {
   chatFolderDestinations,
@@ -13,13 +13,13 @@ import { chatFolderLabel, chatSidebarWorktrees } from './chat-sidebar-worktrees'
 import { chatState, chatWorktree } from './chat-sidebar-test-fixtures'
 import { chatSessionKey } from './chat-sidebar-types'
 
-// Live shapes behind the sidebar heading "Example Capital": a registered project group, a
+// Live shapes behind the sidebar heading "Example Studio": a registered project group, a
 // worktree whose repo has no project group and no display name (the heading comes from the
 // worktree path), and a folder workspace that reaches its heading through a project group.
-const initioGroup: ProjectGroup = {
-  id: 'group-exampleCapital',
-  name: 'Example Capital',
-  parentPath: '/clients/Example Capital',
+const studioGroup: ProjectGroup = {
+  id: 'group-studio',
+  name: 'Example Studio',
+  parentPath: '/clients/Example Studio',
   parentGroupId: null,
   createdFrom: 'manual',
   tabOrder: 0,
@@ -30,10 +30,10 @@ const initioGroup: ProjectGroup = {
 }
 
 function groupBackedState() {
-  const state = chatState({ projectGroups: [initioGroup] })
-  state.repos = [{ ...state.repos[0], projectGroupId: initioGroup.id }]
+  const state = chatState({ projectGroups: [studioGroup] })
+  state.repos = [{ ...state.repos[0], projectGroupId: studioGroup.id }]
   state.worktreesByRepo = {
-    repo: [{ ...chatWorktree, path: '/clients/Example Capital/lead-gen' }]
+    repo: [{ ...chatWorktree, path: '/clients/Example Studio/lead-gen' }]
   }
   return state
 }
@@ -44,7 +44,7 @@ function pathOnlyState() {
   const loose: Repo = {
     ...looseRepo,
     id: 'loose',
-    path: '/clients/Example Capital'
+    path: '/clients/Example Studio'
   } as Repo
   state.repos = [...state.repos, loose]
   state.worktreesByRepo = {
@@ -52,9 +52,9 @@ function pathOnlyState() {
     loose: [
       {
         ...chatWorktree,
-        id: 'loose::/clients/Example Capital',
+        id: 'loose::/clients/Example Studio',
         repoId: 'loose',
-        path: '/clients/Example Capital'
+        path: '/clients/Example Studio'
       }
     ]
   }
@@ -62,12 +62,12 @@ function pathOnlyState() {
 }
 
 function folderWorkspaceState() {
-  const state = chatState({ projectGroups: [initioGroup] })
+  const state = chatState({ projectGroups: [studioGroup] })
   const folder: Worktree = {
     ...chatWorktree,
-    id: 'folder:fw-exampleCapital',
-    repoId: folderWorkspaceRepoId(initioGroup.id),
-    path: '/clients/Example Capital/gtm',
+    id: 'folder:fw-studio',
+    repoId: folderWorkspaceRepoId(studioGroup.id),
+    path: '/clients/Example Studio/gtm',
     hostId: 'local'
   }
   state.worktreesByRepo = { [folder.repoId]: [folder] }
@@ -83,14 +83,14 @@ describe.each([
     const state = makeState()
     const heading = chatSidebarWorktrees(state)
       .map((worktree) => chatFolderLabel(state, worktree))
-      .find((label) => label === 'Example Capital')
-    expect(heading).toBe('Example Capital')
+      .find((label) => label === 'Example Studio')
+    expect(heading).toBe('Example Studio')
     const menu = chatFolderDestinations(state).filter(
-      (destination) => destination.label === 'Example Capital' && destination.hostId === 'local'
+      (destination) => destination.label === 'Example Studio' && destination.hostId === 'local'
     )
     expect(menu).toHaveLength(1)
     const picker = chatFolderPickerGroups(state).filter(
-      (folder) => folder.name === 'Example Capital' && folder.executionHostId !== 'ssh:box'
+      (folder) => folder.name === 'Example Studio' && folder.executionHostId !== 'ssh:box'
     )
     expect(picker).toHaveLength(1)
   })
@@ -98,14 +98,14 @@ describe.each([
   it('files a chat under the same heading it was chosen from', () => {
     const state = makeState()
     const destination = chatFolderDestinations(state).find(
-      (item) => item.label === 'Example Capital' && item.hostId === 'local'
+      (item) => item.label === 'Example Studio' && item.hostId === 'local'
     )!
     expect(destination).toBeDefined()
     if (destination.worktreeId) {
       const worktree = chatSidebarWorktrees(state).find(
         (item) => item.id === destination.worktreeId
       )!
-      expect(chatFolderLabel(state, worktree)).toBe('Example Capital')
+      expect(chatFolderLabel(state, worktree)).toBe('Example Studio')
     } else {
       // A filed folder workspace takes the project group's folder name as its heading.
       const filed: Worktree = {
@@ -113,97 +113,97 @@ describe.each([
         repoId: folderWorkspaceRepoId(destination.projectGroupId!),
         path: destination.path
       }
-      expect(chatFolderLabel(state, filed)).toBe('Example Capital')
+      expect(chatFolderLabel(state, filed)).toBe('Example Studio')
     }
   })
 })
 
 describe('chat folder destinations across storage shapes', () => {
   it('lists every heading from every shape once, with no duplicates', () => {
-    const state = chatState({ projectGroups: [initioGroup] })
+    const state = chatState({ projectGroups: [studioGroup] })
     state.repos = [
-      { ...state.repos[0], projectGroupId: initioGroup.id },
-      { ...state.repos[0], id: 'loose', path: '/clients/Example Capital' }
+      { ...state.repos[0], projectGroupId: studioGroup.id },
+      { ...state.repos[0], id: 'loose', path: '/clients/Example Studio' }
     ]
     const { displayName: _displayName, ...rest } = state.repos[1]
     state.repos = [state.repos[0], rest as Repo]
     state.worktreesByRepo = {
-      repo: [{ ...chatWorktree, path: '/clients/Example Capital/lead-gen' }],
+      repo: [{ ...chatWorktree, path: '/clients/Example Studio/lead-gen' }],
       loose: [
-        { ...chatWorktree, id: 'loose::x', repoId: 'loose', path: '/clients/Example Capital' }
+        { ...chatWorktree, id: 'loose::x', repoId: 'loose', path: '/clients/Example Studio' }
       ],
-      [folderWorkspaceRepoId(initioGroup.id)]: [
+      [folderWorkspaceRepoId(studioGroup.id)]: [
         {
           ...chatWorktree,
-          id: 'folder:fw-exampleCapital',
-          repoId: folderWorkspaceRepoId(initioGroup.id),
-          path: '/clients/Example Capital/gtm'
+          id: 'folder:fw-studio',
+          repoId: folderWorkspaceRepoId(studioGroup.id),
+          path: '/clients/Example Studio/gtm'
         }
       ]
     }
     const labels = chatFolderDestinations(state).map((item) => item.label)
-    expect(labels.filter((label) => label === 'Example Capital')).toHaveLength(1)
+    expect(labels.filter((label) => label === 'Example Studio')).toHaveLength(1)
     expect(new Set(labels).size).toBe(labels.length)
     const pickerNames = chatFolderPickerGroups(state).map((folder) => folder.name)
-    expect(pickerNames.filter((name) => name === 'Example Capital')).toHaveLength(1)
+    expect(pickerNames.filter((name) => name === 'Example Studio')).toHaveLength(1)
   })
 
   it('keeps a path-only folder unregistered until a new chat is filed under it', () => {
     const state = pathOnlyState()
-    const folder = chatFolderPickerGroups(state).find((item) => item.name === 'Example Capital')!
+    const folder = chatFolderPickerGroups(state).find((item) => item.name === 'Example Studio')!
     expect(isUnregisteredChatFolder(folder)).toBe(true)
-    expect(folder.parentPath).toBe('/clients/Example Capital')
+    expect(folder.parentPath).toBe('/clients/Example Studio')
     expect(folder.executionHostId).toBe('local')
   })
 
   it('keeps a registered project group as the picker entry, not an unregistered copy', () => {
     const folder = chatFolderPickerGroups(groupBackedState()).find(
-      (item) => item.name === 'Example Capital'
+      (item) => item.name === 'Example Studio'
     )!
-    expect(folder.id).toBe(initioGroup.id)
+    expect(folder.id).toBe(studioGroup.id)
     expect(isUnregisteredChatFolder(folder)).toBe(false)
   })
 
   it('keeps a real standalone project listed under its own heading', () => {
     const state = chatState()
     const { displayName: _displayName, ...standalone } = state.repos[0]
-    state.repos = [{ ...standalone, id: 'standalone', path: '/dev/example-gtm-dashboard' } as Repo]
+    state.repos = [{ ...standalone, id: 'standalone', path: '/dev/studio-gtm-dashboard' } as Repo]
     state.worktreesByRepo = {
       standalone: [
         {
           ...chatWorktree,
           id: 'standalone::x',
           repoId: 'standalone',
-          path: '/dev/example-gtm-dashboard'
+          path: '/dev/studio-gtm-dashboard'
         }
       ]
     }
     expect(
       chatFolderDestinations(state, {
-        headingLabels: new Set(['Example Capital'])
+        headingLabels: new Set(['Example Studio'])
       }).map((item) => item.label)
     ).toEqual([])
     expect(
       chatFolderPickerGroups(state, {
-        headingLabels: new Set(['Example Capital'])
+        headingLabels: new Set(['Example Studio'])
       }).map((item) => item.name)
     ).toEqual([])
   })
 
   it('derives picker headings from the same saved and resident chats as the sidebar', () => {
     const state = pathOnlyState()
-    const key = chatSessionKey('local', 'codex', 'exampleCapital-chat')
+    const key = chatSessionKey('local', 'codex', 'studio-chat')
     state.settings!.chatSidebar = {
       sessions: {
         [key]: {
-          worktreeId: 'loose::/clients/Example Capital',
+          worktreeId: 'loose::/clients/Example Studio',
           snapshot: {
             executionHostId: 'local',
             agent: 'codex',
-            sessionId: 'exampleCapital-chat',
+            sessionId: 'studio-chat',
             title: 'Research entrepreneurial newsletter',
-            cwd: '/clients/Example Capital',
-            filePath: '/sessions/exampleCapital-chat.jsonl',
+            cwd: '/clients/Example Studio',
+            filePath: '/sessions/studio-chat.jsonl',
             codexHome: '/codex',
             createdAt: new Date(1_000).toISOString(),
             updatedAt: new Date(2_000).toISOString(),
@@ -212,24 +212,24 @@ describe('chat folder destinations across storage shapes', () => {
         }
       }
     }
-    expect([...chatFolderHeadingLabels(state, 10_000)]).toContain('Example Capital')
+    expect([...chatFolderHeadingLabels(state, 10_000)]).toContain('Example Studio')
     expect(
       chatFolderPickerGroups(state, {
         headingLabels: chatFolderHeadingLabels(state, 10_000)
       }).map((item) => item.name)
-    ).toContain('Example Capital')
+    ).toContain('Example Studio')
   })
 
   it.each([groupBackedState, pathOnlyState])(
     'omits an explicitly hidden folder from shared new-chat and change-folder destinations',
     (createState) => {
       const state = createState()
-      state.settings!.chatSidebar = { hiddenFolders: ['Example Capital'] }
+      state.settings!.chatSidebar = { hiddenFolders: ['Example Studio'] }
       const headingLabels = chatFolderHeadingLabels(state, 10_000)
-      expect([...headingLabels]).not.toContain('Example Capital')
+      expect([...headingLabels]).not.toContain('Example Studio')
       expect(
         chatFolderPickerGroups(state, { headingLabels }).map((folder) => folder.name)
-      ).not.toContain('Example Capital')
+      ).not.toContain('Example Studio')
     }
   )
 
@@ -238,11 +238,11 @@ describe('chat folder destinations across storage shapes', () => {
     const headingLabels = chatFolderHeadingLabels(state, 10_000, [])
     expect(
       chatFolderDestinations(state, { headingLabels }).map((folder) => folder.label)
-    ).toContain('Example Capital')
+    ).toContain('Example Studio')
   })
 })
 
-// Live shape: repo "Example Capital" stored with backslashes, its main checkout reported with
+// Live shape: repo "Example Studio" stored with backslashes, its main checkout reported with
 // forward slashes (the git listing spelling). The exact-path rule must still match it.
 describe('registered project whose path spelling differs from its checkout', () => {
   function separatorState(checkoutPath: string) {
@@ -250,17 +250,17 @@ describe('registered project whose path spelling differs from its checkout', () 
     state.repos = [
       {
         ...state.repos[0],
-        id: 'exampleCapital',
-        displayName: 'Example Capital',
-        path: 'C:\\Users\\example-user\\dev\\claude\\Example Capital'
+        id: 'studio',
+        displayName: 'Example Studio',
+        path: 'C:\\Users\\demo\\dev\\claude\\Example Studio'
       }
     ]
     state.worktreesByRepo = {
-      exampleCapital: [
+      studio: [
         {
           ...chatWorktree,
-          id: 'exampleCapital::main',
-          repoId: 'exampleCapital',
+          id: 'studio::main',
+          repoId: 'studio',
           path: checkoutPath,
           isMainWorktree: true
         }
@@ -270,13 +270,13 @@ describe('registered project whose path spelling differs from its checkout', () 
   }
 
   it('lists the project when the checkout uses forward slashes', () => {
-    const state = separatorState('C:/Users/example-user/dev/claude/Example Capital')
-    expect(chatFolderDestinations(state).map((item) => item.label)).toEqual(['Example Capital'])
+    const state = separatorState('C:/Users/demo/dev/projects/Example Studio')
+    expect(chatFolderDestinations(state).map((item) => item.label)).toEqual(['Example Studio'])
   })
 
   it('lists the project when the checkout differs only in case', () => {
-    const state = separatorState('c:/users/example-user/dev/claude/example capital')
-    expect(chatFolderDestinations(state).map((item) => item.label)).toEqual(['Example Capital'])
+    const state = separatorState('c:/users/demo/dev/projects/example studio')
+    expect(chatFolderDestinations(state).map((item) => item.label)).toEqual(['Example Studio'])
   })
 })
 

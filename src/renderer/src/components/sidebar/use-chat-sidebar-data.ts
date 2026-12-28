@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { useShallow } from '@/store/shallow'
 import { useAppStore } from '@/store'
-import { useAiVaultSessionRefresh } from '../right-sidebar/ai-vault-session-refresh'
-import { useAiVaultSessionWorktreeMap } from '../right-sidebar/ai-vault-session-worktree'
-import { DEFAULT_AI_VAULT_SESSION_LIMIT } from '../right-sidebar/ai-vault-session-limit'
-import { ALL_EXECUTION_HOSTS_SCOPE } from '../../../../shared/execution-host'
+import { useAiVaultSessionRefresh } from '../right-sidebar/ai-vault/scanning/ai-vault-session-refresh'
+import { useAiVaultSessionWorktreeMap } from '../right-sidebar/ai-vault/session-list/ai-vault-session-worktree'
+import { DEFAULT_AI_VAULT_SESSION_LIMIT } from '../right-sidebar/ai-vault/session-list/ai-vault-session-limit'
+import { ALL_EXECUTION_HOSTS_SCOPE } from '../../../../shared/execution-host/execution-host'
 import { buildChatSidebarRows, chatSidebarWorktrees } from './chat-sidebar-rows'
 import { updateChatSidebar, syncChatSidebarTabTitles } from './chat-sidebar-preferences'
 import { chatSidebarPreferencePatch } from './chat-sidebar-identity'
 import { classifyUnscannedClaudeHistory } from './chat-sidebar-headless-history'
 import type { ChatSidebarState } from './chat-sidebar-types'
 import type { AppState } from '@/store/types'
-import { useNow } from '@/hooks/use-now'
-import { useStructuredChatTabNames } from '@/runtime/structured-chat-name-observation'
+import { useNow } from '@/lib/window-activity/use-now'
+import { useStructuredChatTabNames } from '@/runtime/native-chat/naming/structured-chat-name-observation'
 
 /** The store slices chat rows read; shared with the background snapshot recorder. */
 export function selectChatSidebarState(s: AppState): ChatSidebarState {
@@ -29,7 +29,7 @@ export function selectChatSidebarState(s: AppState): ChatSidebarState {
     ptyIdsByTabId: s.ptyIdsByTabId,
     paneForegroundAgentByPaneKey: s.paneForegroundAgentByPaneKey,
     agentStatusByPaneKey: s.agentStatusByPaneKey,
-    retainedAgentsByPaneKey: s.retainedAgentsByPaneKey,
+    agentConversationsByPaneKey: s.agentConversationsByPaneKey,
     migrationUnsupportedByPtyId: s.migrationUnsupportedByPtyId,
     runtimeAgentOrchestrationByPaneKey: s.runtimeAgentOrchestrationByPaneKey,
     sleepingAgentSessionsByPaneKey: s.sleepingAgentSessionsByPaneKey

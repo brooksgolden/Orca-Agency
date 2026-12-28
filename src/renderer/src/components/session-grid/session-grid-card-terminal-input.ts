@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
-import { useShallow } from 'zustand/react/shallow'
-import { useAppStore } from '@/store'
-import { readDashboardClientHost } from '@/components/dashboard/dashboard-client-host'
-import { resolveDashboardCardTerminalInput } from '@/components/dashboard/dashboard-card-terminal-input'
-import type { DashboardCardTerminalInput } from '../../../../shared/dashboard-snapshot'
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
+import { readDashboardClientHost } from '@/components/dashboard/snapshot/dashboard-client-host'
+import { resolveDashboardCardTerminalInput } from '@/components/dashboard/snapshot/dashboard-card-terminal-input'
+import type { DashboardCardTerminalInput } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import type { SessionGridItem } from '../../../../shared/session-grid-types'
 
 /** Resolved per card, not in the grid's item memo: the resolver reads a dozen slices that memo must not rerun every card on. */
@@ -11,25 +11,33 @@ export function useSessionGridCardTerminalInput(
   item: SessionGridItem
 ): DashboardCardTerminalInput | null {
   const { ptyId, paneKey, worktreeId, cwd, shellOverride, launchAgent } = item
-  const state = useAppStore(
-    useShallow((s) => ({
-      repos: s.repos,
-      worktreesByRepo: s.worktreesByRepo,
-      detectedWorktreesByRepo: s.detectedWorktreesByRepo,
-      folderWorkspaces: s.folderWorkspaces,
-      projectGroups: s.projectGroups,
-      settings: s.settings,
-      sshConnectionStates: s.sshConnectionStates,
-      sshStateByEnvironment: s.sshStateByEnvironment,
-      runtimeStatusByEnvironmentId: s.runtimeStatusByEnvironmentId,
-      restoredRuntimeHostIdByWorkspaceSessionKey: s.restoredRuntimeHostIdByWorkspaceSessionKey,
-      runtimeEnvironments: s.runtimeEnvironments,
-      runtimeEnvironmentCatalogHydrated: s.runtimeEnvironmentCatalogHydrated,
-      removedRuntimeEnvironmentIds: s.removedRuntimeEnvironmentIds,
-      foregroundAgent: paneKey ? s.paneForegroundAgentByPaneKey[paneKey] : undefined,
-      agentStatus: paneKey ? s.agentStatusByPaneKey[paneKey] : undefined,
-      launchConfig: paneKey ? s.agentLaunchConfigByPaneKey[paneKey] : undefined
-    }))
+  const state = useAppStoreFields(
+    [
+      'repos',
+      'worktreesByRepo',
+      'detectedWorktreesByRepo',
+      'folderWorkspaces',
+      'projectGroups',
+      'settings',
+      'sshConnectionStates',
+      'sshStateByEnvironment',
+      'runtimeStatusByEnvironmentId',
+      'restoredRuntimeHostIdByWorkspaceSessionKey',
+      'runtimeEnvironments',
+      'runtimeEnvironmentCatalogHydrated',
+      'removedRuntimeEnvironmentIds'
+    ],
+    (picked) => picked
+  )
+  // Why: each pane's entry is selected on its own, so another pane's status publish returns the same value and does not rerender this card.
+  const foregroundAgent = useAppStoreKey('paneForegroundAgentByPaneKey', (byPane) =>
+    paneKey ? byPane[paneKey] : undefined
+  )
+  const agentStatus = useAppStoreKey('agentStatusByPaneKey', (byPane) =>
+    paneKey ? byPane.get(paneKey) : undefined
+  )
+  const launchConfig = useAppStoreKey('agentLaunchConfigByPaneKey', (byPane) =>
+    paneKey ? byPane[paneKey] : undefined
   )
 
   return useMemo(() => {
@@ -40,11 +48,9 @@ export function useSessionGridCardTerminalInput(
     return resolveDashboardCardTerminalInput(
       {
         ...state,
-        paneForegroundAgentByPaneKey: state.foregroundAgent
-          ? { [paneKey]: state.foregroundAgent }
-          : {},
-        agentStatusByPaneKey: state.agentStatus ? { [paneKey]: state.agentStatus } : {},
-        agentLaunchConfigByPaneKey: state.launchConfig ? { [paneKey]: state.launchConfig } : {}
+        paneForegroundAgentByPaneKey: foregroundAgent ? { [paneKey]: foregroundAgent } : {},
+        agentStatusByPaneKey: acceptedAgentStatuses(agentStatus ? [[paneKey, agentStatus]] : []),
+        agentLaunchConfigByPaneKey: launchConfig ? { [paneKey]: launchConfig } : {}
       },
       {
         ptyId,
@@ -58,5 +64,16 @@ export function useSessionGridCardTerminalInput(
         osRelease: clientHost.osRelease
       }
     )
-  }, [state, ptyId, paneKey, worktreeId, cwd, shellOverride, launchAgent])
+  }, [
+    state,
+    foregroundAgent,
+    agentStatus,
+    launchConfig,
+    ptyId,
+    paneKey,
+    worktreeId,
+    cwd,
+    shellOverride,
+    launchAgent
+  ])
 }

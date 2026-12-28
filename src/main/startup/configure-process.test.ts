@@ -18,7 +18,8 @@ vi.mock('electron', () => {
       disableHardwareAcceleration: vi.fn(),
       commandLine: {
         appendSwitch: vi.fn(),
-        getSwitchValue: vi.fn(() => '')
+        getSwitchValue: vi.fn(() => ''),
+        hasSwitch: vi.fn(() => false)
       }
     },
     shell: { openExternal: vi.fn() }
@@ -34,6 +35,7 @@ describe('patchPackagedProcessPath', () => {
   const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')
   const originalHome = process.env.HOME
   const originalPath = process.env.PATH
+  const originalPathCapital = process.env.Path
 
   function setPlatform(platform: NodeJS.Platform): void {
     Object.defineProperty(process, 'platform', {
@@ -51,6 +53,11 @@ describe('patchPackagedProcessPath', () => {
     } else {
       process.env.HOME = originalHome
     }
+    if (originalPathCapital === undefined) {
+      delete process.env.Path
+    } else {
+      process.env.Path = originalPathCapital
+    }
     if (originalPath === undefined) {
       delete process.env.PATH
     } else {
@@ -66,6 +73,11 @@ describe('patchPackagedProcessPath', () => {
     setPlatform('linux')
     Object.defineProperty(app, 'isPackaged', { configurable: true, value: true })
     process.env.HOME = '/home/tester'
+    // Why: os.homedir() reads USERPROFILE on Windows hosts, so pin both for a host-independent home.
+    vi.stubEnv('USERPROFILE', '/home/tester')
+    onTestFinished(() => {
+      vi.unstubAllEnvs()
+    })
     process.env.PATH = '/usr/local/bin:/usr/bin:/bin'
 
     patchPackagedProcessPath()
@@ -84,11 +96,17 @@ describe('patchPackagedProcessPath', () => {
   it('keeps version-manager shims ahead of the inherited PATH', async () => {
     const { app } = await import('electron')
     const { patchPackagedProcessPath } = await import('./configure-process')
-    const { getVersionManagerBinPaths } = await import('../../shared/node-cli-command-resolution')
+    const { getVersionManagerBinPaths } =
+      await import('../../shared/shell/command-resolution/node-cli-command-resolution')
 
     setPlatform('linux')
     Object.defineProperty(app, 'isPackaged', { configurable: true, value: true })
     process.env.HOME = '/home/tester'
+    // Why: os.homedir() reads USERPROFILE on Windows hosts, so pin both for a host-independent home.
+    vi.stubEnv('USERPROFILE', '/home/tester')
+    onTestFinished(() => {
+      vi.unstubAllEnvs()
+    })
     process.env.PATH = '/usr/bin:/bin'
 
     patchPackagedProcessPath()
@@ -130,6 +148,32 @@ describe('patchPackagedProcessPath', () => {
     // #11356: fnm's default Node only backfills; it must not shadow an inherited system Node.
     const fnmAlias = join('C:\\fnm', 'aliases', 'default')
     expect(segments.indexOf(fnmAlias)).toBeGreaterThan(segments.indexOf('C:\\Windows'))
+  })
+
+  it('prepends Windows shims and appends npm, pnpm, and Yarn bins behind the inherited PATH', async () => {
+    const { app } = await import('electron')
+    const { patchPackagedProcessPath } = await import('./configure-process')
+    Object.defineProperty(app, 'isPackaged', { configurable: true, value: true })
+    const home = homedir()
+    const system = 'C:\\Windows\\System32'
+    Object.defineProperty(process, 'platform', { configurable: true, value: 'win32' })
+    delete process.env.Path
+    process.env.PATH = system
+
+    patchPackagedProcessPath()
+
+    const segments = (process.env.PATH ?? '').split(';')
+    for (const shim of [join(home, '.volta', 'bin'), join(home, '.local', 'bin')]) {
+      expect(segments.indexOf(shim)).toBeGreaterThan(-1)
+      expect(segments.indexOf(shim)).toBeLessThan(segments.indexOf(system))
+    }
+    for (const fallback of [
+      join(home, 'AppData', 'Roaming', 'npm'),
+      join(home, 'AppData', 'Local', 'pnpm'),
+      join(home, 'AppData', 'Local', 'Yarn', 'bin')
+    ]) {
+      expect(segments.indexOf(fallback)).toBeGreaterThan(segments.indexOf(system))
+    }
   })
 })
 
@@ -351,7 +395,8 @@ describe('configureElectronNetworkCompatibility', () => {
 
   it('answers from the marker without reading the settings file', async () => {
     const { shouldDisableHttp2ForElectronNetworking } = await import('./configure-process')
-    const { writeHttp1CompatibilityMarker } = await import('./http1-compatibility-marker')
+    const { writeHttp1CompatibilityMarker } =
+      await import('./network-compatibility/http1-compatibility-marker')
     const userDataPath = createUserDataDir({ electronHttp1CompatibilityMode: false })
     writeHttp1CompatibilityMarker(userDataPath, true)
     rmSync(join(userDataPath, 'orca-data.json'), { force: true })
@@ -369,7 +414,8 @@ describe('configureElectronNetworkCompatibility', () => {
 
   it('lets the environment override the marker', async () => {
     const { shouldDisableHttp2ForElectronNetworking } = await import('./configure-process')
-    const { writeHttp1CompatibilityMarker } = await import('./http1-compatibility-marker')
+    const { writeHttp1CompatibilityMarker } =
+      await import('./network-compatibility/http1-compatibility-marker')
     const userDataPath = createUserDataDir({})
     writeHttp1CompatibilityMarker(userDataPath, true)
 
@@ -380,7 +426,8 @@ describe('configureElectronNetworkCompatibility', () => {
 
   it('scopes a profile marker to the active profile before trusting it', async () => {
     const { shouldDisableHttp2ForElectronNetworking } = await import('./configure-process')
-    const { writeHttp1CompatibilityMarker } = await import('./http1-compatibility-marker')
+    const { writeHttp1CompatibilityMarker } =
+      await import('./network-compatibility/http1-compatibility-marker')
     const userDataPath = mkdtempSync(join(tmpdir(), 'orca-http1-profile-'))
     tempDirs.push(userDataPath)
     createProfileState(userDataPath, 'profile-b', { electronHttp1CompatibilityMode: false })
@@ -391,7 +438,8 @@ describe('configureElectronNetworkCompatibility', () => {
 
   it('uses a matching profile marker even when the legacy JSON is stale', async () => {
     const { shouldDisableHttp2ForElectronNetworking } = await import('./configure-process')
-    const { writeHttp1CompatibilityMarker } = await import('./http1-compatibility-marker')
+    const { writeHttp1CompatibilityMarker } =
+      await import('./network-compatibility/http1-compatibility-marker')
     const userDataPath = mkdtempSync(join(tmpdir(), 'orca-http1-profile-'))
     tempDirs.push(userDataPath)
     createProfileState(userDataPath, 'profile-b', { electronHttp1CompatibilityMode: false })
@@ -589,5 +637,48 @@ describe('enableMainProcessGpuFeatures', () => {
       'max-active-webgl-contexts',
       expect.any(String)
     )
+  })
+})
+
+describe('configureDisabledChromiumFeatures', () => {
+  it('keeps the covered main window rendering so agent output does not queue', async () => {
+    const { app } = await import('electron')
+    const { configureDisabledChromiumFeatures } = await import('./configure-process')
+    vi.mocked(app.commandLine.appendSwitch).mockClear()
+
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    try {
+      configureDisabledChromiumFeatures()
+    } finally {
+      Object.defineProperty(process, 'platform', platform)
+    }
+
+    const switches = vi.mocked(app.commandLine.appendSwitch).mock.calls.map(([name]) => name)
+    expect(switches).toEqual(
+      expect.arrayContaining([
+        'disable-features',
+        'disable-backgrounding-occluded-windows',
+        'disable-renderer-backgrounding',
+        'disable-background-timer-throttling'
+      ])
+    )
+  })
+
+  it('keeps background throttling outside Windows', async () => {
+    const { app } = await import('electron')
+    const { configureDisabledChromiumFeatures } = await import('./configure-process')
+    vi.mocked(app.commandLine.appendSwitch).mockClear()
+
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    Object.defineProperty(process, 'platform', { value: 'darwin' })
+    try {
+      configureDisabledChromiumFeatures()
+    } finally {
+      Object.defineProperty(process, 'platform', platform)
+    }
+
+    const switches = vi.mocked(app.commandLine.appendSwitch).mock.calls.map(([name]) => name)
+    expect(switches).toEqual(['disable-features'])
   })
 })

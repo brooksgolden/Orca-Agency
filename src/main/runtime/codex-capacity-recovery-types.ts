@@ -1,4 +1,4 @@
-import type { AgentStatus } from '../../shared/agent-detection'
+import type { AgentStatus } from '../../shared/agent-status/title/agent-title-core'
 import type { RuntimeTerminalRead } from '../../shared/runtime-terminal-read'
 import type { CodexCapacityFailureKind } from './codex-capacity-stream-failure'
 

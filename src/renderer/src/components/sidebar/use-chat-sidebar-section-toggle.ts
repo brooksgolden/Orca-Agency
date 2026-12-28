@@ -1,10 +1,11 @@
 import { useCallback } from 'react'
 import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { updateChatSidebar } from './chat-sidebar-preferences'
 import type { ChatSidebarListItem } from './chat-sidebar-groups'
 
 export function useChatSidebarSectionToggle() {
-  const toggleCollapsedGroup = useAppStore((s) => s.toggleCollapsedGroup)
+  const toggleCollapsedGroup = appStoreActions.toggleCollapsedGroup
   return useCallback(
     (heading: Extract<ChatSidebarListItem, { kind: 'heading' }>) => {
       const folder = heading.doneFolder

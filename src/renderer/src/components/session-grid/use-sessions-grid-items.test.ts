@@ -1,19 +1,20 @@
 // @vitest-environment happy-dom
-import { getDefaultSettings } from '../../../../shared/constants'
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
+import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
 import {
   makeRepo as makeGridTestRepo,
   makeWorktree as makeGridTestWorktree
-} from '@/components/worktree-jump-palette-test-fixtures'
-import { makeTerminalTab as makeGridTestTerminalTab } from '@/store/slices/worktrees-slice-test-fixtures'
+} from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
+import { makeTab as makeGridTestTerminalTab } from '@/store/terminals/testing/terminal-tab.test-fixture'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { useAppStore } from '@/store'
 import { useSessionsGridItems } from './use-sessions-grid-items'
 import { i18n } from '@/i18n/i18n'
 import { livePtyIdsFor } from './session-grid-test-live-ptys'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 import type { Worktree } from '../../../../shared/worktree/types'
-import type { Repo } from '../../../../shared/repo-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
 
 const initialState = useAppStore.getInitialState()
 beforeEach(() => useAppStore.setState(initialState, true))
@@ -102,7 +103,7 @@ describe('useSessionsGridItems', () => {
       await act(async () => {
         await i18n.changeLanguage('es')
       })
-      expect(result.current.filterOptions[0].label).toBe('Todos los espacios')
+      expect(result.current.filterOptions[0].label).toBe('Todos los espacios de trabajo')
     } finally {
       unmount()
       await i18n.changeLanguage('en')
@@ -284,17 +285,19 @@ describe('useSessionsGridItems', () => {
         }
       },
       ptyIdsByTabId: livePtyIdsFor(tabsByWorktree),
-      agentStatusByPaneKey: {
-        [`tab-h:${leaf}`]: {
-          stateHistory: [],
-          state: 'blocked',
-          agentType: 'claude',
-          paneKey: `tab-h:${leaf}`,
-          prompt: '',
-          updatedAt: Date.now(),
-          stateStartedAt: Date.now()
-        }
-      },
+      agentStatusByPaneKey: acceptedAgentStatuses(
+        Object.entries({
+          [`tab-h:${leaf}`]: {
+            stateHistory: [],
+            state: 'blocked',
+            agentType: 'claude',
+            paneKey: `tab-h:${leaf}`,
+            prompt: '',
+            updatedAt: Date.now(),
+            stateStartedAt: Date.now()
+          }
+        })
+      ),
       agentStatusEpoch: 1,
       sessionsGridFilter: 'all',
       sessionsGridTabOrder: []
@@ -337,7 +340,7 @@ describe('useSessionsGridItems', () => {
       worktreesByRepo: {},
       tabsByWorktree,
       terminalLayoutsByTabId: {},
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({})),
       ptyIdsByTabId: livePtyIdsFor(tabsByWorktree),
       settings: { ...getDefaultSettings('/tmp'), tabAutoGenerateTitle: false },
       sessionsGridFilter: 'all',
@@ -532,7 +535,7 @@ describe('useSessionsGridItems', () => {
         }
       },
       ptyIdsByTabId: livePtyIdsFor(tabsByWorktree),
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({})),
       agentStatusEpoch: 0,
       sessionsGridFilter: 'all',
       sessionsGridTabOrder: []
@@ -544,17 +547,19 @@ describe('useSessionsGridItems', () => {
 
     act(() => {
       useAppStore.setState({
-        agentStatusByPaneKey: {
-          [`tab-n:${leaf}`]: {
-            stateHistory: [],
-            state: 'working',
-            agentType: 'claude',
-            paneKey: `tab-n:${leaf}`,
-            prompt: '',
-            updatedAt: Date.now(),
-            stateStartedAt: Date.now()
-          }
-        },
+        agentStatusByPaneKey: acceptedAgentStatuses(
+          Object.entries({
+            [`tab-n:${leaf}`]: {
+              stateHistory: [],
+              state: 'working',
+              agentType: 'claude',
+              paneKey: `tab-n:${leaf}`,
+              prompt: '',
+              updatedAt: Date.now(),
+              stateStartedAt: Date.now()
+            }
+          })
+        ),
         agentStatusEpoch: 1
       })
     })

@@ -8,12 +8,12 @@ vi.mock('electron', () => ({
   app: { getPath: vi.fn(() => '/tmp'), isPackaged: false }
 }))
 
-import type * as GitStatusModule from '../git/status'
+import type * as GitStatusModule from '../git/source-control/status/status-read'
 
 const mocks = vi.hoisted(() => ({ getStatus: vi.fn() }))
 
-vi.mock('../git/status', async () => ({
-  ...(await vi.importActual<typeof GitStatusModule>('../git/status')),
+vi.mock('../git/source-control/status/status-read', async () => ({
+  ...(await vi.importActual<typeof GitStatusModule>('../git/source-control/status/status-read')),
   getStatus: mocks.getStatus
 }))
 

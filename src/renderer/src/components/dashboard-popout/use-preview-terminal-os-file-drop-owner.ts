@@ -1,19 +1,22 @@
 import { useRef, useState, type RefObject } from 'react'
 import type { Terminal } from '@xterm/xterm'
 import { toast } from 'sonner'
-import { getExecutionHostIdForWorktree } from '@/lib/worktree-runtime-owner'
+import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { useAppStore } from '@/store'
-import { getNativeFileDropRejectionMessage } from '@/lib/native-file-drop-rejection-message'
-import { createOsFileDropSequence, useOsFileDropOwner } from '@/hooks/use-os-file-drop-owner'
-import { parseExecutionHostId } from '../../../../shared/execution-host'
-import { parsePaneKey } from '../../../../shared/stable-pane-id'
+import { getNativeFileDropRejectionMessage } from '@/lib/files/drop/native-file-drop-rejection-message'
+import {
+  createOsFileDropSequence,
+  useOsFileDropOwner
+} from '@/lib/files/drop/use-os-file-drop-owner'
+import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import type {
   TerminalDropSurface,
   TerminalDropTransport
 } from '../terminal-pane/terminal-drop-surface'
-import { captureNativeTerminalFileDrop } from '../terminal-pane/terminal-native-file-drop-destination'
+import { captureNativeTerminalFileDrop } from '../terminal-pane/input/file-drop/terminal-native-file-drop-destination'
 import type { PreviewTerminalWorkspace } from './agent-terminal-preview-props'
-import { terminalPreviewApiFor } from './terminal-preview-api'
+import { terminalPreviewApiFor } from '../dashboard/terminal-preview/transport/terminal-preview-api'
 
 export function usePreviewTerminalOsFileDropOwner(args: {
   ptyId: string

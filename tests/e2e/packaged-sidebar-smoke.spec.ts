@@ -1,12 +1,16 @@
+import { packagedSmokeProfile } from '../layout-owner-e2e/helpers/packaged-smoke-profile'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { _electron as electron, test, expect } from '@stablyai/playwright-test'
-import { getE2ECompletedOnboardingProfile } from './helpers/e2e-completed-onboarding-profile'
-import { createElectronHomeIsolation } from './helpers/electron-home-isolation'
-import { cleanupE2EDaemons, closeElectronAppForE2E } from './helpers/electron-process-shutdown'
-import { retryTransientMainEvaluate } from './helpers/electron-main-evaluate-retry'
-import { assertPackagedExecutableIdentity } from './helpers/packaged-executable-identity'
-import { waitForPackagedNativeShellInput } from './helpers/packaged-native-shell-readiness'
+import { getE2ECompletedOnboardingProfile } from './desktop/electron-fixtures/e2e-completed-onboarding-profile'
+import { createElectronHomeIsolation } from './desktop/electron-fixtures/electron-home-isolation'
+import {
+  cleanupE2EDaemons,
+  closeElectronAppForE2E
+} from './desktop/electron-fixtures/electron-process-shutdown'
+import { retryTransientMainEvaluate } from './desktop/electron-fixtures/electron-main-evaluate-retry'
+import { assertPackagedExecutableIdentity } from '../layout-owner-e2e/helpers/packaged-executable-identity'
+import { waitForPackagedNativeShellInput } from '../layout-owner-e2e/helpers/packaged-native-shell-readiness'
 
 function readShellOutput(file: string): string {
   const bytes = readFileSync(file)
@@ -19,7 +23,7 @@ test('packaged sidebar and cross-workspace terminals', async (// oxlint-disable-
   const executablePath = process.env.ORCA_SMOKE_EXECUTABLE
   test.skip(!executablePath, 'Set ORCA_SMOKE_EXECUTABLE to the packaged Orca executable')
   test.setTimeout(180_000)
-  const userDataDir = testInfo.outputPath('profile')
+  const userDataDir = packagedSmokeProfile(testInfo)
   mkdirSync(userDataDir, { recursive: true })
   const profile = getE2ECompletedOnboardingProfile()
   writeFileSync(
@@ -71,7 +75,7 @@ test('packaged sidebar and cross-workspace terminals', async (// oxlint-disable-
       })
       const ids: string[] = []
       for (const [index, folderPath] of folders.entries()) {
-        const folder = await window.api.folderWorkspaces.create({
+        const { folderWorkspace: folder } = await window.api.folderWorkspaces.create({
           projectGroupId: group.id,
           folderPath,
           name: `Smoke project ${index + 1}`

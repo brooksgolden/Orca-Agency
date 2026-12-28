@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Repo } from '../../shared/repo-types'
+import type { Repo } from '../../shared/repository/repo-types'
 import type { WorktreeMeta } from '../../shared/worktree/meta-types'
 import { FOLDER_WORKSPACE_INSTANCE_SEPARATOR } from '../../shared/worktree/id'
 import { mergeFolderWorkspace } from '../ipc/worktrees/folder-workspace-model'
@@ -8,7 +8,7 @@ import {
   getRuntimeFolderWorkspaceRootId,
   isRuntimeFolderWorkspaceIdForRepo,
   mergeRuntimeFolderWorkspace
-} from './runtime-folder-workspace'
+} from './workspaces/catalog/runtime-folder-workspace'
 
 function repo(overrides: Partial<Repo> = {}): Repo {
   return {

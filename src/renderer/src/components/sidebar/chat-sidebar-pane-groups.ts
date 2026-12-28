@@ -1,7 +1,7 @@
 import type { AppState } from '@/store/types'
-import { collectLayoutGroupIds } from '@/runtime/web-session-tabs-sync/tab-group-layout-tree'
-import { collectLeafIdsInOrder } from '../terminal-pane/terminal-layout-leaf-ids'
-import { parsePaneKey } from '../../../../shared/stable-pane-id'
+import { collectLayoutGroupIds } from '@/runtime/web-session-tabs-sync/placement/tab-group-layout-tree'
+import { collectLayoutLeafIdsInOrder as collectLeafIdsInOrder } from '../../../../shared/workspace-layout/terminal-topology/terminal-pane-tree'
+import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import type { ChatSidebarRow } from './chat-sidebar-types'
 import type { ChatWorkspaceGroup } from './chat-sidebar-split-groups'
 

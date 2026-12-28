@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url)
 const {
   buildNativeRebuildArgs,
   runElectronBuilderNativeRebuild
-} = require('./electron-builder-native-rebuild.cjs')
+} = require('./desktop-distribution/runtime-verification/electron-builder-native-rebuild.cjs')
 
 describe('electron-builder native rebuild hook', () => {
   it('passes the target platform and arch to Orca native rebuild script', () => {

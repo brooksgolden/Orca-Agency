@@ -1,15 +1,19 @@
+import { packagedSmokeProfile } from '../layout-owner-e2e/helpers/packaged-smoke-profile'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { _electron as electron, test, expect } from '@stablyai/playwright-test'
-import { getE2ECompletedOnboardingProfile } from './helpers/e2e-completed-onboarding-profile'
-import { createElectronHomeIsolation } from './helpers/electron-home-isolation'
-import { cleanupE2EDaemons, closeElectronAppForE2E } from './helpers/electron-process-shutdown'
-import { retryTransientMainEvaluate } from './helpers/electron-main-evaluate-retry'
-import { assertPackagedExecutableIdentity } from './helpers/packaged-executable-identity'
-import { assertPackagedDefaultHomeCodexRestart } from './helpers/packaged-codex-restart-smoke'
-import { assertPackagedMouseHistory } from './helpers/packaged-mouse-history-smoke'
-import { assertPackagedChatFilterHighlight } from './helpers/packaged-chat-filter-highlight'
-import { captureHiddenRendererScreenshot } from './helpers/hidden-renderer-screenshot'
+import { getE2ECompletedOnboardingProfile } from './desktop/electron-fixtures/e2e-completed-onboarding-profile'
+import { createElectronHomeIsolation } from './desktop/electron-fixtures/electron-home-isolation'
+import {
+  cleanupE2EDaemons,
+  closeElectronAppForE2E
+} from './desktop/electron-fixtures/electron-process-shutdown'
+import { retryTransientMainEvaluate } from './desktop/electron-fixtures/electron-main-evaluate-retry'
+import { assertPackagedExecutableIdentity } from '../layout-owner-e2e/helpers/packaged-executable-identity'
+import { assertPackagedDefaultHomeCodexRestart } from '../layout-owner-e2e/helpers/packaged-codex-restart-smoke'
+import { assertPackagedMouseHistory } from '../layout-owner-e2e/helpers/packaged-mouse-history-smoke'
+import { assertPackagedChatFilterHighlight } from '../layout-owner-e2e/helpers/packaged-chat-filter-highlight'
+import { captureHiddenRendererScreenshot } from '../layout-owner-e2e/helpers/hidden-renderer-screenshot'
 
 test('packaged chat sidebar restores closed chats and resumes one exact session', async (// oxlint-disable-next-line no-empty-pattern -- Playwright requires a destructured fixture argument.
 {}, testInfo) => {
@@ -17,7 +21,7 @@ test('packaged chat sidebar restores closed chats and resumes one exact session'
   test.skip(!executablePath, 'Set ORCA_SMOKE_EXECUTABLE to the reviewed executable')
   // The combined package checks include several cold Windows reloads and screenshots.
   test.setTimeout(360_000)
-  const userDataDir = testInfo.outputPath('profile')
+  const userDataDir = packagedSmokeProfile(testInfo)
   mkdirSync(userDataDir, { recursive: true })
   writeFileSync(
     path.join(userDataDir, 'orca-data.json'),
@@ -89,7 +93,7 @@ test('packaged chat sidebar restores closed chats and resumes one exact session'
       expect(speechPolicy).toEqual({
         nativeArchitecture: 'arm64',
         localModels: 0,
-        cloudModels: 2,
+        cloudModels: 3,
         localStartupRejected: true
       })
       console.log(`ORCA_ARM64_SPEECH_POLICY:${JSON.stringify(speechPolicy)}`)
@@ -136,7 +140,7 @@ test('packaged chat sidebar restores closed chats and resumes one exact session'
           name: 'Client folder',
           parentPath: folder
         })
-        const workspace = await window.api.folderWorkspaces.create({
+        const { folderWorkspace: workspace } = await window.api.folderWorkspaces.create({
           projectGroupId: group.id,
           folderPath: folder,
           name: 'Client work'
@@ -370,13 +374,18 @@ test('packaged chat sidebar restores closed chats and resumes one exact session'
       const files = process.mainModule
         ?.require('node:fs')
         .readdirSync(`${app.getAppPath()}/out/renderer/assets`)
-      return files.find((file: string) => /^store-.*\.js$/.test(file))
+      return files.find((file: string) => /^client-.*\.js$/.test(file))
     })
     expect(storeAsset).toBeTruthy()
     await page.evaluate(async (asset) => {
       const module = await import(new URL(`./assets/${asset}`, location.href).href)
       const store = Object.values(module).find(
-        (value) => typeof value === 'function' && 'setState' in value
+        (value) =>
+          typeof value === 'function' &&
+          'setState' in value &&
+          'getState' in value &&
+          typeof value.getState === 'function' &&
+          'orcaProfileAuthStatus' in value.getState()
       )
       if (
         typeof store !== 'function' ||
@@ -396,7 +405,8 @@ test('packaged chat sidebar restores closed chats and resumes one exact session'
             userId: 'fixture',
             email: 'fixture@example.com',
             displayName: 'Fixture',
-            linkedAt: 0
+            linkedAt: 0,
+            unexpectedSignoutEventId: 'fixture-signout-event'
           }
         },
         persistedUIReady: true,

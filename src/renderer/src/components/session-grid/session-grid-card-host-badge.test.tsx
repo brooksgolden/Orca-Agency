@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import {
   makeRepo as makeGridTestRepo,
   makeWorktree as makeGridTestWorktree
-} from '@/components/worktree-jump-palette-test-fixtures'
-import { makeTerminalTab as makeGridTestTerminalTab } from '@/store/slices/worktrees-slice-test-fixtures'
+} from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
+import { makeTab as makeGridTestTerminalTab } from '@/store/terminals/testing/terminal-tab.test-fixture'
 
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,8 +13,8 @@ import { cleanup, render } from '@testing-library/react'
 import { useAppStore } from '@/store'
 import SessionsGridPage from './SessionsGridPage'
 import { livePtyIdsFor } from './session-grid-test-live-ptys'
-import { dashboardHostTooltipLabel } from '../dashboard-popout/DashboardHostBadge'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
+import { dashboardHostTooltipLabel } from '../dashboard/board/DashboardHostBadge'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 
 // happy-dom lays nothing out, so the real virtualizer would report an empty range.
 vi.mock('@tanstack/react-virtual', async (importOriginal) => ({
@@ -30,7 +31,7 @@ vi.mock('@tanstack/react-virtual', async (importOriginal) => ({
     measure: () => {}
   })
 }))
-vi.mock('../dashboard-popout/AgentTerminalPreview', () => ({
+vi.mock('../dashboard/terminal-preview/AgentTerminalPreview', () => ({
   AgentTerminalPreview: ({ ptyId }: { ptyId: string }) => <div data-pty-id={ptyId} />
 }))
 
@@ -148,7 +149,7 @@ function seed(): void {
     tabsByWorktree,
     ptyIdsByTabId: livePtyIdsFor(tabsByWorktree),
     terminalLayoutsByTabId: {},
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({})),
     unreadTerminalTabs: {},
     unreadAgentCompletionPanes: {}
   })

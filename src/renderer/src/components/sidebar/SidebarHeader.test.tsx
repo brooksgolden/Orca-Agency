@@ -1,9 +1,14 @@
 // @vitest-environment happy-dom
 
 import React, { act } from 'react'
+import { createPortal } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import SidebarHeader from './SidebarHeader'
+import SidebarHeader from './chrome/SidebarHeader'
+import {
+  SidebarActivityBadge,
+  useSidebarActivitySummary
+} from '@/components/activity/sidebar/sidebar-activity-badge'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -35,21 +40,27 @@ type MockState = {
     agentsSidebarMigratedFromExperimental?: boolean
     chatSidebar?: { view: 'chats' }
   }
+  keybindings: Record<string, unknown>
 }
 
 let mockState: MockState
 
+// Keyed hooks (useAppStoreKey) subscribe through subscribeKeys; these tests re-render after each
+// mockState change, so the subscription is a no-op. Without these the hooks throw on mount.
 vi.mock('@/store', () => {
   const useAppStore = (selector: (state: MockState) => unknown) => selector(mockState)
   useAppStore.getState = () => mockState
+  useAppStore.getInitialState = () => mockState
+  useAppStore.subscribe = () => () => {}
+  useAppStore.subscribeKeys = () => () => {}
   return { useAppStore }
 })
 
-vi.mock('@/components/dashboard/useAgentBucketCounts', () => ({
+vi.mock('../dashboard/bucket-counts/useAgentBucketCounts', () => ({
   useAgentBucketCounts: () => mocks.bucketCounts
 }))
 
-vi.mock('./SidebarWorkspaceOptionsMenu', () => ({
+vi.mock('./worktree-list/controls/SidebarWorkspaceOptionsMenu', () => ({
   default: () => <button aria-label="Workspace options" type="button" />
 }))
 
@@ -57,7 +68,7 @@ vi.mock('./ChatSidebarOptions', () => ({
   ChatSidebarOptions: () => <button aria-label="Chat grouping and folder filters" type="button" />
 }))
 
-vi.mock('./workspace-options-menu-items', () => ({
+vi.mock('./worktree-list/controls/workspace-options-menu-items', () => ({
   useWorkspaceOptionsFilterBadge: () => ({
     hasAnyFilter: false,
     activeFilterCount: 0
@@ -65,7 +76,7 @@ vi.mock('./workspace-options-menu-items', () => ({
   WorkspaceOptionsMenuItems: () => null
 }))
 
-vi.mock('@/hooks/useShortcutLabel', () => ({
+vi.mock('../../lib/keyboard/useShortcutLabel', () => ({
   useShortcutLabel: () => '⌘N',
   formatOptionalPrimaryShortcutLabel: () => mocks.shortcutLabel.current
 }))
@@ -110,6 +121,28 @@ function createButton(): HTMLButtonElement {
   return headerButton('New workspace')
 }
 
+// The count is not drawn by the header: the sidebar mounts SidebarActivityBadge into the bell's
+// target span (see sidebar/index.tsx). This wrapper does the same so the summary is tested as shipped.
+function HeaderWithActivityBadge(): React.JSX.Element {
+  const [badgeSlot, setBadgeSlot] = React.useState<HTMLSpanElement | null>(null)
+  const summary = useSidebarActivitySummary({
+    attention: mocks.bucketCounts.attention,
+    working: mocks.bucketCounts.working
+  })
+  return (
+    <>
+      <SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} activityBadgeTarget={setBadgeSlot} />
+      {badgeSlot ? createPortal(<SidebarActivityBadge summary={summary} />, badgeSlot) : null}
+    </>
+  )
+}
+
+/** Text of the element the bell names in aria-describedby, which holds the activity summary. */
+function describedSummary(button: HTMLButtonElement): string | null {
+  const id = button.getAttribute('aria-describedby')
+  return id ? (document.getElementById(id)?.textContent ?? null) : null
+}
+
 beforeEach(() => {
   mocks.bucketCounts = { attention: 0, working: 0, done: 0, idle: 0 }
   mocks.openWorkspaceCreationComposerWithTourHandoff.mockClear()
@@ -124,7 +157,8 @@ beforeEach(() => {
     openModal: vi.fn(),
     updateSettings: vi.fn(),
     activeContextualTourId: null,
-    settings: {}
+    settings: {},
+    keybindings: {}
   }
   container = document.createElement('div')
   document.body.append(container)
@@ -138,41 +172,37 @@ afterEach(() => {
 
 describe('SidebarHeader', () => {
   it.each(['workspaces', 'agents'] as const)(
-    'prioritizes questions, then working, and shows idle zero in the %s view',
+    'prioritizes questions, then working, in the %s view',
     (sidebarBody) => {
       mockState.sidebarBody = sidebarBody
       const render = () => {
-        act(() => root.render(<SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} />))
+        act(() => root.render(<HeaderWithActivityBadge />))
         return headerButton(sidebarBody === 'agents' ? 'Turn off activity view' : 'View activity')
       }
       mocks.bucketCounts = { attention: 2, working: 5, done: 3, idle: 4 }
       let button = render()
-      expect(button.querySelector('[aria-label="Needs You: 2"]')?.textContent).toBe('2')
-      expect(button.querySelector('.lucide-message-circle-question-mark')).toBeTruthy()
-      expect(button.querySelector('[aria-label="Working: 5"]')).toBeNull()
+      expect(describedSummary(button)).toBe('Needs You: 2')
+      expect(button.querySelector('.bg-activity-bell-dot')).toBeTruthy()
 
       mocks.bucketCounts.attention = 0
       button = render()
-      expect(button.querySelector('[aria-label="Working: 5"]')?.textContent).toBe('5')
-      expect(button.querySelector('.lucide-message-circle-question-mark')).toBeNull()
+      expect(describedSummary(button)).toBe('Working: 5')
+      expect(button.querySelector('.bg-activity-bell-dot')).toBeTruthy()
 
       mocks.bucketCounts.working = 0
       button = render()
-      expect(button.querySelector('[aria-label="Idle: 0"]')?.textContent).toBe('0')
-      expect(button.querySelector('.lucide-message-circle-question-mark')).toBeNull()
-      expect(button.getAttribute('aria-describedby')).toBe(
-        button.querySelector('[aria-label="Idle: 0"]')?.id
-      )
+      expect(describedSummary(button)).toBe('')
+      expect(button.querySelector('.bg-activity-bell-dot')).toBeNull()
     }
   )
 
   it.each([9, 12, 99, 100])('keeps the working count accessible at %s agents', (working) => {
     mocks.bucketCounts.working = working
-    act(() => root.render(<SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} />))
+    act(() => root.render(<HeaderWithActivityBadge />))
     const button = headerButton('View activity')
-    const status = button.querySelector(`[aria-label="Working: ${working}"]`)
-    expect(status?.textContent).toBe(working > 99 ? '99+' : String(working))
-    expect(button.getAttribute('aria-describedby')).toBe(status?.id)
+    // Upstream replaced the 99+ cap, idle zero and question icon with a single dot (#52389);
+    // the exact count is announced in the summary text.
+    expect(describedSummary(button)).toBe(`Working: ${working}`)
   })
 
   it('keeps New workspace clickable with zero projects, since the composer adds the first one', async () => {
@@ -189,21 +219,20 @@ describe('SidebarHeader', () => {
     expect(mocks.openWorkspaceCreationComposerWithTourHandoff).toHaveBeenCalledTimes(1)
   })
 
-  it('reaches Add project and New workspace in one click each, with no menu', async () => {
+  it('reaches New workspace in one click and opens Add project as its menu trigger', async () => {
     act(() => {
       root.render(<SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} />)
     })
 
     expect(headerButton('New workspace')).toBeTruthy()
-    expect(headerButton('Add project')).toBeTruthy()
-    expect(container.querySelector('[data-slot="dropdown-menu-trigger"]')).toBeNull()
+    // Add project is now the trigger of AddProjectMenu (DropdownMenuTrigger asChild), so the button itself carries the slot.
+    expect(headerButton('Add project').getAttribute('data-slot')).toBe('dropdown-menu-trigger')
 
     await act(async () => {
-      headerButton('Add project').click()
+      createButton().click()
     })
 
-    expect(mockState.openModal).toHaveBeenCalledWith('add-repo')
-    expect(mocks.openWorkspaceCreationComposerWithTourHandoff).not.toHaveBeenCalled()
+    expect(mocks.openWorkspaceCreationComposerWithTourHandoff).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the create button rightmost so the frequent action stays where it was', () => {
@@ -217,15 +246,42 @@ describe('SidebarHeader', () => {
     expect(labels).toEqual(['Add project', 'New workspace'])
   })
 
+  it('orders Add project, options, activity bell, New workspace, with the options always visible', () => {
+    act(() => {
+      root.render(<SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} />)
+    })
+
+    const labels = [...container.querySelectorAll<HTMLElement>('[aria-label]')]
+      .map((node) => node.getAttribute('aria-label'))
+      .filter(
+        (label): label is string =>
+          label === 'Add project' ||
+          label === 'Workspace options' ||
+          label === 'View activity' ||
+          label === 'New workspace'
+      )
+    expect(labels).toEqual(['Add project', 'Workspace options', 'View activity', 'New workspace'])
+
+    // The options slot is a portal target and is always visible, so it carries no hover-only classes.
+    const optionsSlot = headerButton('Workspace options').parentElement as HTMLElement
+    expect(optionsSlot.className).not.toContain('can-hover:opacity-0')
+    expect(optionsSlot.className).not.toContain('group-hover/sidebar-header')
+    // Add project keeps its hover-only reveal.
+    expect(headerButton('Add project').parentElement?.className).toContain('can-hover:opacity-0')
+  })
+
   it('advertises the workspace shortcut on the create tooltip, and omits it when unassigned', () => {
     act(() => {
       root.render(<SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} />)
     })
     expect(container.textContent).toContain('⌘N')
 
+    // The label is read from the store's keybindings, so unassigning it is a new keybindings object.
     mocks.shortcutLabel.current = null
+    mockState.keybindings = {}
+    // The mocked store never notifies, so a fresh mount stands in for the subscription.
     act(() => {
-      root.render(<SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} />)
+      root.render(<SidebarHeader key="unassigned" onWorkspaceBoardMenuOpenChange={vi.fn()} />)
     })
     expect(container.textContent).not.toContain('⌘N')
   })
@@ -247,14 +303,17 @@ describe('SidebarHeader', () => {
     expect(mockState.setSidebarBody).toHaveBeenCalledWith('agents')
   })
 
-  it('shows the Agents introduction only for migrated users and never offers a hide action', () => {
+  it('shows the Agents introduction only for migrated users and never offers a hide action', async () => {
     mockState.settings = { agentsSidebarMigratedFromExperimental: true }
-    act(() => {
+    await act(async () => {
       root.render(<SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} />)
     })
 
     expect(container.querySelector('[data-intro-open]')).toBeTruthy()
-    expect(container.textContent).toContain('Agents are easier to find')
+    // The intro body is a lazy chunk, so it appears once that chunk resolves.
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain('Agents are easier to find')
+    })
     expect(container.textContent).not.toContain('Hide Agents')
 
     mockState.settings = {}
@@ -300,7 +359,7 @@ describe('SidebarHeader', () => {
     )
   })
 
-  it('swaps only the options slot in the agents view so no header button shifts', () => {
+  it('hides the options and Add project in the activity view, keeping the bell and New workspace', () => {
     mockState.sidebarBody = 'agents'
     act(() => {
       root.render(<SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} />)
@@ -309,7 +368,7 @@ describe('SidebarHeader', () => {
     expect(container.querySelector('[aria-label="Turn off activity view"]')).toBeTruthy()
     expect(container.querySelector('[aria-label="New workspace"]')).toBeTruthy()
     expect(container.querySelector('[aria-label="Workspace options"]')).toBeNull()
-    expect(container.querySelector('[aria-label="Add project"]')).toBeTruthy()
+    expect(container.querySelector('[aria-label="Add project"]')).toBeNull()
   })
 
   it('shows chat grouping and filters in Chats while keeping workspace actions', () => {

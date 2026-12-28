@@ -1,4 +1,4 @@
-import type { KeybindingActionId, PluginKeybindingActionId } from '../keybindings'
+import type { KeybindingActionId, PluginKeybindingActionId } from '../keybindings/types'
 
 /** Built-in actions with a renderer-owned command handler. Keep this closed so
  * declarative aliases cannot target component-private shortcut implementations. */

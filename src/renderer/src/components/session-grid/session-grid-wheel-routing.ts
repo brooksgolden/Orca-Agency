@@ -1,5 +1,5 @@
 import type { SessionGridWheelTarget } from '../../../../shared/session-grid-types'
-import { isReplayedWheelEvent } from '@/lib/pane-manager/pane-terminal-mouse-wheel'
+import { isReplayedWheelEvent } from '@/lib/pane-manager/terminal-input/pane-terminal-mouse-wheel'
 import {
   isTerminalWheelReplay,
   replayWheelToTerminal

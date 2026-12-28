@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createTestStore, makeWorktree, seedStore } from './store-test-helpers'
-import { createTabsSliceMockApi } from './tabs-slice-test-harness'
+import { createTestStore, seedStore } from '../testing/app-store-test-fixture'
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
 import { collectWorkspacePanes } from '@/lib/workspace-group-layout'
 import { placeWorkspaceAtEdge } from '@/lib/workspace-split-layout'
 
 vi.mock('sonner', () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }))
-createTabsSliceMockApi()
+vi.stubGlobal('window', {
+  ...globalThis.window,
+  api: { worktrees: { updateMeta: vi.fn().mockResolvedValue({}) }, ui: { set: vi.fn() } }
+})
 describe('atomic pane placement without content transfers', () => {
   let store: ReturnType<typeof createTestStore>
   beforeEach(() => {

@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createTestStore, makeWorktree, seedStore } from './store-test-helpers'
+import { createTestStore, seedStore } from '../testing/app-store-test-fixture'
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
+
+// Exercise the local store path without a main-process layout owner in this test harness.
+vi.mock('@/runtime/workspace-layout/commands/layout-apply-send', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/runtime/workspace-layout/commands/layout-apply-send')
+  >()),
+  sendLayoutApply: () => false
+}))
 
 const LEFT = 'repo1::/tmp/left'
 const RIGHT = 'repo1::/tmp/right'

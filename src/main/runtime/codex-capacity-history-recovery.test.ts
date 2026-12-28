@@ -22,6 +22,58 @@ async function mergeHistory(tail: string[]): Promise<RuntimeTerminalRead> {
 }
 
 describe('short-pane capacity history reconstruction', () => {
+  it.each([{ tail: [] }, { tail: ['earlier conversation without a retained error'] }])(
+    'uses visible empty-composer proof independently of retained history: $tail',
+    async ({ tail }) => {
+      const current: RuntimeTerminalRead = {
+        ...visible(),
+        tail: [
+          '\u25a0 {"detail":"Bad Request"}',
+          '\u203a Ask Codex to do anything',
+          '  GPT-6.1-Sol medium \u00b7 fixture Goal stalled (/goal resume)',
+          '\u2190 for agents \u00b7 ? for shortcuts'
+        ]
+      }
+      const readTerminal = vi
+        .fn()
+        .mockResolvedValueOnce(current)
+        .mockResolvedValueOnce({
+          ...current,
+          source: 'stream',
+          tail
+        })
+      const merged = await readCapacityRecoveryScreen({ readTerminal } as never, 'term-test')
+      expect(merged.composerState).toBe('empty')
+      expect(isCodexCapacityScreen(merged, 'bad-request')).toBe(true)
+    }
+  )
+
+  it.each(['typed message', '\u2022 Working (5s \u2022 esc to interrupt)'])(
+    'does not infer an empty composer from an interrupted footer: %s',
+    async (interruption) => {
+      const current: RuntimeTerminalRead = {
+        ...visible(),
+        tail: [
+          '\u25a0 {"detail":"Bad Request"}',
+          '\u203a Ask Codex to do anything',
+          interruption,
+          'GPT-6.1-Sol medium \u00b7 fixture',
+          '\u2190 for agents'
+        ]
+      }
+      const readTerminal = vi
+        .fn()
+        .mockResolvedValueOnce(current)
+        .mockResolvedValueOnce({
+          ...current,
+          source: 'stream',
+          tail: []
+        })
+      const merged = await readCapacityRecoveryScreen({ readTerminal } as never, 'term-test')
+      expect(isCodexCapacityScreen(merged, 'bad-request')).toBe(false)
+    }
+  )
+
   it.each([
     ['capacity question', NOTICE, '• Which account should I use?'],
     ['Bad Request question', '■ {"detail":"Bad Request"}', '• Which account should I use?'],

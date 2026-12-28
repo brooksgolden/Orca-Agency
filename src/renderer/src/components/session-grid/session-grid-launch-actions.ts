@@ -1,7 +1,7 @@
 import { useAppStore } from '@/store'
-import { requestBackgroundTerminalWorktreeMount } from '@/components/terminal/background-terminal-worktree-mount'
-import type { ExecutionHostId } from '../../../../shared/execution-host'
-import { activateAndRevealWorkspace } from '@/lib/worktree-activation'
+import { requestBackgroundTerminalWorktreeMount } from '@/components/terminal/workspace-mounting/background-terminal-worktree-mount'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { activateStructuredAgentSessionById } from '@/lib/agent-session/structured-agent-session-tab-activation'
 
 export function revealSessionGridChat(

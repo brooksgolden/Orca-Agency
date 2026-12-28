@@ -1,4 +1,4 @@
-import { makeWorktree as makeGridTestWorktree } from '@/components/worktree-jump-palette-test-fixtures'
+import { makeWorktree as makeGridTestWorktree } from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
 import { describe, expect, it } from 'vitest'
 import type { AppState } from '@/store/types'
 import type { Worktree } from '../../../shared/worktree/types'

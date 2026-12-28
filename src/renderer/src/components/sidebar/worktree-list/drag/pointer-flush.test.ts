@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushWorktreePointerDragFrame, type WorktreePointerDragFrameArgs } from './pointer-flush'
 import { NO_WORKTREE_SIDEBAR_DROP_TARGET, WORKTREE_ROW_DRAG_INITIAL_STATE } from './row-state'
 
-vi.mock('../../workspace-kanban-sidebar-drop', () => ({
+vi.mock('../../workspace-board/drag/workspace-kanban-sidebar-drop', () => ({
   clearWorkspaceKanbanSidebarDropTargetVisual: vi.fn(),
   hasWorkspaceKanbanSidebarDropBoard: () => true,
   isWorkspaceKanbanSidebarDropPointInBoard: () => false,
@@ -35,6 +35,9 @@ function setup() {
   const args: WorktreePointerDragFrameArgs = {
     drag: {
       pointerId: 1,
+      pointerType: 'mouse',
+      aliasedPointerId: null,
+      ignoredPenPointerIds: new Set<number>(),
       sourceRow: document.createElement('div'),
       startX: 100,
       startY: 400,
@@ -44,6 +47,7 @@ function setup() {
       worktreeKey: 'child',
       draggedIds: ['child'],
       draggedCopies: [],
+      pickedCopies: [],
       reorderDraggedIds: ['child'],
       reorderDraggedKeys: ['child'],
       reorderUnitDraggedKeys: ['child'],
@@ -62,8 +66,8 @@ function setup() {
     ctx: {
       scrollRef: { current: null },
       workspaceStatuses: [],
-      worktreeDragGroups: [],
-      worktreeDragUnitGroups: [],
+      getWorktreeDragGroups: () => [],
+      getWorktreeDragUnitGroups: () => [],
       refreshWorktreeDragSession: () => true,
       getEligibleLineageDropTarget: () => target,
       computeWorktreeDrop: () => ({
@@ -83,7 +87,6 @@ function setup() {
     },
     workspaceBoardOpen: false,
     onWorkspaceBoardDragPreviewStart: vi.fn(),
-    onWorkspaceBoardDragPreviewCommit: vi.fn(),
     shouldShowWorkspaceBoardDropIndicator: () => false,
     setDragOverStatus: vi.fn(),
     setPinDragOver: vi.fn(),
@@ -96,7 +99,7 @@ function setup() {
     offsets,
     state: () => state,
     nest: (id: string | null) => {
-      target = { ...NO_WORKTREE_SIDEBAR_DROP_TARGET, lineageParentId: id }
+      target = { ...NO_WORKTREE_SIDEBAR_DROP_TARGET, lineageParentIdentity: id }
     },
     tick: (ms: number) => {
       time += ms
@@ -114,10 +117,10 @@ describe('combined nesting and animated reordering', () => {
     expect(t.state().previewOffsetsByWorktreeId.size).toBe(0)
     t.nest('parent')
     t.tick(80)
-    expect(t.state().lineageDropTargetId).toBe('parent')
+    expect(t.state().lineageDropTargetIdentity).toBe('parent')
     expect(t.state().previewOffsetsByWorktreeId.size).toBe(0)
     t.tick(200)
-    expect(t.state().lineageDropTargetId).toBe('parent')
+    expect(t.state().lineageDropTargetIdentity).toBe('parent')
     expect(t.state().dropIndicatorY).toBeNull()
   })
 
@@ -129,13 +132,13 @@ describe('combined nesting and animated reordering', () => {
     expect(t.state().dropIndicatorY).toBe(300)
     t.nest('parent')
     flushWorktreePointerDragFrame(t.args)
-    expect(t.state().lineageDropTargetId).toBe('parent')
+    expect(t.state().lineageDropTargetIdentity).toBe('parent')
     expect(t.state().previewOffsetsByWorktreeId).toBe(t.offsets)
     expect(t.state().dropIndicatorY).toBeNull()
     t.nest(null)
     flushWorktreePointerDragFrame(t.args)
     t.tick(160)
-    expect(t.state().lineageDropTargetId).toBeNull()
+    expect(t.state().lineageDropTargetIdentity).toBeNull()
     expect(t.state().previewOffsetsByWorktreeId).toBe(t.offsets)
     expect(t.state().dropIndicatorY).toBe(300)
   })
@@ -188,7 +191,7 @@ describe('dragging over a workspace pane', () => {
     t.args.drag.currentX = 600
     flushWorktreePointerDragFrame(t.args)
     expect(t.state().dropIndicatorY).toBeNull()
-    expect(t.state().lineageDropTargetId).toBeNull()
+    expect(t.state().lineageDropTargetIdentity).toBeNull()
     expect(t.args.drag.reorderIntent).toBeNull()
     expect(t.args.drag.latestStatusDropTarget).toBeNull()
     const callsBeside = computeWorktreeDrop.mock.calls.length

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildProfileStateCutoverFixture } from '../persistence/profile-state-cutover-fixture'
 import type { AutomationRun } from '../../shared/automations-types'
-import { requestAutomationDispatch } from './automation-dispatch-request'
+import { requestAutomationDispatch } from './dispatch/automation-dispatch-request'
 
 describe('desktop automation dispatch', () => {
   it('launches through the background runtime even when a renderer is ready', async () => {
@@ -35,8 +35,8 @@ describe('desktop automation dispatch', () => {
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: updateRun is the only writer method used by this dispatch.
         runs: { updateRun } as never,
         isActive: () => true,
-        getRenderer: () => renderer,
-        headlessDispatcher,
+        launcher: () => headlessDispatcher,
+        botDispatcher: null,
         resolveTarget: () => target,
         runPrecheck: vi.fn(async () => null),
         markDispatchResult: vi.fn(async () => current),

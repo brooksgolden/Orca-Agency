@@ -1,8 +1,9 @@
 import { DndContext, DragOverlay } from '@dnd-kit/core'
-import TabDragPreview from '../tab-bar/TabDragPreview'
-import { TabDragProvider } from './tab-drag-context'
-import TabPaneColumnSplitDragOverlay from './TabPaneColumnSplitDragOverlay'
-import { useTabDragSplit, type HoveredTabInsertion } from './useTabDragSplit'
+import TabDragPreview from './drag/TabDragPreview'
+import { TabDragProvider } from './drag/tab-drag-context'
+import TabPaneColumnSplitDragOverlay from './drag/TabPaneColumnSplitDragOverlay'
+import { useTabDragSplit } from './drag/useTabDragSplit'
+import type { HoveredTabInsertion } from './drag/tab-insertion'
 
 export type WorkspaceTabDragState = {
   isTabDragActive: boolean
@@ -27,6 +28,7 @@ export function WorkspaceTabDragLayer({
     <TabDragProvider
       isTabDragActive={dragSplit.activeDrag !== null}
       isTabDragActiveRef={dragSplit.isTabDragActiveRef}
+      activeDragVisibleTabId={dragSplit.activeDrag?.visibleTabId ?? null}
     >
       <DndContext
         sensors={dragSplit.sensors}
@@ -44,15 +46,12 @@ export function WorkspaceTabDragLayer({
           hoveredTabInsertion: dragSplit.hoveredTabInsertion,
           setDragRootNode: dragSplit.setDragRootNode
         })}
-        {/* Why: the sortable tab is anchored inside its source tab strip (no
-          transform while dragging), and that strip uses overflow-hidden so
-          the tab is invisible once the cursor leaves it. DragOverlay
-          renders a ghost in a document-level portal that tracks the cursor
-          across the whole window — the source tab keeps its spot, the
-          ghost follows the cursor. */}
-        <DragOverlay className="pointer-events-none" dropAnimation={null}>
-          {dragSplit.activeDrag ? <TabDragPreview drag={dragSplit.activeDrag} /> : null}
-        </DragOverlay>
+        {/* Unmount DragOverlay with activeDrag so dnd-kit's AnimationManager does not clone-and-teardown across extra commits when dropAnimation is null. */}
+        {dragSplit.activeDrag ? (
+          <DragOverlay className="pointer-events-none" dropAnimation={null}>
+            <TabDragPreview drag={dragSplit.activeDrag} />
+          </DragOverlay>
+        ) : null}
         {dragSplit.hoveredDropTarget &&
         dragSplit.hoveredDropTarget.zone !== 'center' &&
         dragSplit.hoveredDropTarget.panelRect ? (

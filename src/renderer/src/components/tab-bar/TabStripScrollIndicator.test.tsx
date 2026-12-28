@@ -3,7 +3,7 @@
 import React, { createRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
-import { TabStripScrollIndicator } from './TabStripScrollIndicator'
+import { TabStripScrollIndicator } from './strip/TabStripScrollIndicator'
 
 afterEach(() => {
   cleanup()

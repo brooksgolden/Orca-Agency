@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { useEffect } from 'react'
 import { useAppStore } from '@/store'
-import { makeRepo, makeWorktree } from './worktree-jump-palette-test-fixtures'
-import { useTerminalWorkspaceFoundation } from './use-terminal-workspace-foundation'
-import { applyTerminalColdActivation } from './terminal-cold-activation'
-import { collectTerminalParkingPassCandidates } from './terminal-parking-pass-candidates'
-import type { FolderWorkspace } from '../../../shared/folder-workspace-types'
-import type { WorkspaceSurface } from './workspace-surface-projection'
-import type { TerminalParkingFoundation } from './use-terminal-parking-foundation'
+import { makeRepo, makeWorktree } from './worktree-jump/worktree-jump-palette-test-fixtures'
+import { useTerminalWorkspaceFoundation } from './terminal/workbench/use-terminal-workspace-foundation'
+import { applyTerminalColdActivation } from './terminal/workspace-mounting/terminal-cold-activation'
+import { collectTerminalParkingPassCandidates } from './terminal/workspace-mounting/terminal-parking-pass-candidates'
+import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
+import type { WorkspaceSurface } from './terminal/workspace-mounting/workspace-surface-projection'
+import type { TerminalParkingFoundation } from './terminal/workspace-mounting/use-terminal-parking-foundation'
 
 const initialState = useAppStore.getInitialState()
 
@@ -141,10 +141,10 @@ describe('workspace surface ids', () => {
       workspaceSurfaceIdSet: new Set(ids)
     } as unknown as TerminalParkingFoundation
 
-    const pass = collectTerminalParkingPassCandidates(controller)
+    const pass = collectTerminalParkingPassCandidates(controller, new Set([...ids, 'repo::/stale']))
 
     expect(mapCalls()).toBe(0)
-    expect(pass.retentionCandidates.map((candidate) => candidate.worktreeId)).toEqual([
+    expect(pass.retentionBudgetCandidates.map((candidate) => candidate.worktreeId)).toEqual([
       'repo::/worktree-0'
     ])
     expect(hiddenSince.has('repo::/stale')).toBe(false)

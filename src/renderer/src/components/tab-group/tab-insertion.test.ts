@@ -3,8 +3,8 @@ import {
   resolveTabIndicatorEdges,
   resolveTabInsertion,
   type HoveredTabInsertion
-} from './tab-insertion'
-import type { TabDragItemData } from './useTabDragSplit'
+} from './drag/tab-insertion'
+import type { TabDragItemData } from './drag/useTabDragSplit'
 
 function makeDragData(overrides: Partial<TabDragItemData> = {}): TabDragItemData {
   return {

@@ -6,10 +6,10 @@ import {
 
 const recordBreadcrumb = vi.hoisted(() => vi.fn())
 const queuePressure = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/crash-breadcrumb-recorder', () => ({
+vi.mock('../../diagnostics/crash-reporting/crash-breadcrumb-recorder', () => ({
   recordRendererCrashBreadcrumb: recordBreadcrumb
 }))
-vi.mock('@/lib/pane-manager/pane-terminal-output-queue-registry', () => ({
+vi.mock('../../lib/pane-manager/terminal-output/pane-terminal-output-queue-registry', () => ({
   getTerminalOutputQueuePressure: queuePressure
 }))
 

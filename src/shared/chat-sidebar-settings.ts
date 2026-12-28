@@ -1,5 +1,5 @@
-import type { AiVaultAgent } from './ai-vault-types'
-import type { ExecutionHostId } from './execution-host'
+import type { AiVaultAgent } from './ai-vault/contracts/ai-vault-types'
+import type { ExecutionHostId } from './execution-host/execution-host'
 
 export type ChatSidebarCompletion = {
   activityAt: number
@@ -52,7 +52,7 @@ export type ChatSidebarSessionEntry = {
   resumeLauncher?: ChatSidebarResumeLauncher
 }
 
-/** Done Closed = Done with no open tab, Done Open = Done with an open tab, idle = grey idle dot (not Done). */
+/** Done Closed = explicit white completion; Done Open = reported green completion; idle = grey dot. */
 export type ChatStateChecks = {
   doneClosed?: boolean
   doneOpen?: boolean

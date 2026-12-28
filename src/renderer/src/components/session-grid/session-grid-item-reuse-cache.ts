@@ -1,4 +1,4 @@
-import { shallow } from 'zustand/vanilla/shallow'
+import { shallow } from '@/store/shallow'
 import type { SessionGridItem } from '../../../../shared/session-grid-types'
 // Type-only, so the pairing with the builder costs no runtime cycle.
 import type { SessionGridBucketCounts, SessionGridFilterOption } from './session-grid-items-builder'

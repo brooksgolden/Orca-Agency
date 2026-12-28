@@ -1,11 +1,11 @@
 import type { RuntimeTerminalRead } from '../../../shared/runtime-terminal-read'
 import { matchesCodexComposerDraft } from '../codex-busy-queue-prompt'
-import type { OrchestrationMailboxPointerMessage } from './mailbox-pointer-delivery-contract'
-import type { OrchestrationMailboxPointerSubmitTarget } from './mailbox-pointer-submit'
-import type { OrchestrationDb } from './db'
-import type { RuntimeAgentPromptWriteOptions } from '../runtime-terminal-contracts'
-import type { RuntimeTerminalSend } from '../../../shared/runtime-types'
-import type { OrchestrationMailboxTerminal } from './mailbox-owner'
+import type { OrchestrationMailboxPointerMessage } from './mailbox/terminal-pointer/mailbox-pointer-delivery-contract'
+import type { OrchestrationMailboxPointerSubmitTarget } from './mailbox/terminal-pointer/mailbox-pointer-submit'
+import type { OrchestrationDb } from './db/orchestration-db'
+import type { RuntimeAgentPromptWriteOptions } from '../terminal/input/agent-prompt-write-options'
+import type { RuntimeTerminalSend } from '../../../shared/terminal/runtime/runtime-terminal-send-contract'
+import type { OrchestrationMailboxTerminal } from './mailbox/routing/mailbox-owner'
 
 type PromptWriteFence = { generation: number; inputSequence: number; writes: number }
 

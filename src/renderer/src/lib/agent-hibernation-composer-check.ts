@@ -1,6 +1,9 @@
-import type { RuntimeTerminalRead, RuntimeTerminalResolvePane } from '../../../shared/runtime-types'
-import { callRuntimeRpc } from '@/runtime/runtime-rpc-client'
-import type { AgentHibernationCandidate } from './agent-hibernation-planner'
+import type {
+  RuntimeTerminalRead,
+  RuntimeTerminalResolvePane
+} from '../../../shared/terminal/runtime/runtime-terminal-contracts'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { AgentHibernationCandidate } from './agent-session/hibernation/agent-hibernation-planner'
 
 type ComposerAttestedRead = RuntimeTerminalRead & {
   composerState?: 'empty' | 'draft' | 'unknown'

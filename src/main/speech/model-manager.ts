@@ -1,30 +1,28 @@
-/* eslint-disable max-lines -- Why: Speech model management keeps download, integrity validation, installation, and cleanup for one model lifecycle. */
-import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
-import { rename, rm } from 'node:fs/promises'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
-import type {
-  SpeechModelManifest,
-  SpeechModelState,
-  SpeechModelStatus
-} from '../../shared/speech-types'
+import type { SpeechModelState, SpeechModelStatus } from '../../shared/speech/speech-types'
 import { SPEECH_MODEL_CATALOG, getCatalogModel, isLocalSpeechModel } from './model-catalog'
-import { hasOpenAiSpeechApiKey } from './openai-api-key-store'
+import type { SpeechModelDownload } from './model-download-catalog'
+import { downloadSileroVadInBackground, speechModelDownload } from './speech-vad-model'
+import { hasCloudSpeechCredentials } from './cloud-transcription-target'
+import { getSupportedSpeechModels } from './speech-platform-support'
 import {
   getSpeechModelCacheDirCandidates,
   migrateSpeechModelCacheIfNeeded,
   type SpeechModelCacheDir
 } from './model-cache-path'
 import { SpeechModelDownloadTransport } from './speech-model-download-transport'
+import { hasSpeechModelFiles } from './speech-model-files'
 import * as speechPlatform from './speech-platform-support'
 import type { OpenSpeechDownloadRequest } from './speech-model-download-response'
-import { getAppEnvironment } from '../../shared/app-environment'
-import {
-  removeModelDownloadFiles,
-  removeModelDownloadStaging
-} from './speech-model-download-cleanup'
+import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { removeModelDownloadStaging } from './speech-model-download-cleanup'
+import { previousSpeechModelDir, swapInSpeechModelDir } from './speech-model-dir-swap'
 
 type DownloadHandle = {
   abort: () => void
+  settled: Promise<void>
 }
 
 type ProgressCallback = (modelId: string, progress: number) => void
@@ -40,7 +38,7 @@ export class ModelManager extends SpeechModelDownloadTransport {
   constructor(
     customModelsDir: string | undefined,
     openRequest: OpenSpeechDownloadRequest,
-    private readonly hasOpenAiKey: () => boolean = hasOpenAiSpeechApiKey
+    private readonly hasCloudCredentials = hasCloudSpeechCredentials
   ) {
     super(openRequest)
     const requestedModelsDir =
@@ -84,9 +82,9 @@ export class ModelManager extends SpeechModelDownloadTransport {
     throw lastError instanceof Error ? lastError : new Error(String(lastError))
   }
 
-  async getModelStates(): Promise<SpeechModelState[]> {
+  async getModelStates(os = process.platform, cpu = process.arch): Promise<SpeechModelState[]> {
     const states: SpeechModelState[] = []
-    for (const manifest of SPEECH_MODEL_CATALOG) {
+    for (const manifest of getSupportedSpeechModels(SPEECH_MODEL_CATALOG, os, cpu)) {
       const state = await this.getModelState(manifest.id)
       states.push(state)
     }
@@ -100,23 +98,27 @@ export class ModelManager extends SpeechModelDownloadTransport {
       return cached
     }
 
-    const manifest = getCatalogModel(modelId)
+    const manifest = speechModelDownload(modelId)
     if (!manifest) {
       return { id: modelId, status: 'error', error: 'Unknown model' }
     }
 
-    if (manifest.provider === 'openai') {
-      return { id: modelId, status: this.hasOpenAiKey() ? 'ready' : 'not-downloaded' }
+    if (manifest.provider !== 'local') {
+      const ready = await this.hasCloudCredentials(manifest.provider)
+      return { id: modelId, status: ready ? 'ready' : 'not-downloaded' }
     }
 
     if (!speechPlatform.supportsLocalSpeech()) {
       return { id: modelId, status: 'error', error: speechPlatform.LOCAL_SPEECH_UNAVAILABLE }
     }
     const modelDir = this.getModelDir(modelId)
-    if (existsSync(modelDir) && this.validateModelFiles(manifest, modelDir)) {
+    if (existsSync(modelDir) && hasSpeechModelFiles(manifest.downloadFiles, modelDir)) {
       const state: SpeechModelState = { id: modelId, status: 'ready' }
       this.modelStates.set(modelId, state)
       return state
+    }
+    if (existsSync(modelDir) && hasSpeechModelFiles(manifest.legacyDownloadFiles, modelDir)) {
+      return { id: modelId, status: 'not-downloaded', needsUpdate: true }
     }
 
     return { id: modelId, status: 'not-downloaded' }
@@ -127,7 +129,7 @@ export class ModelManager extends SpeechModelDownloadTransport {
   }
 
   private getSafeModelDir(modelId: string, root: string = this.modelsDir): string {
-    const manifest = getCatalogModel(modelId)
+    const manifest = speechModelDownload(modelId)
     if (!manifest) {
       throw new Error(`Unknown model: ${modelId}`)
     }
@@ -140,30 +142,17 @@ export class ModelManager extends SpeechModelDownloadTransport {
     return modelDir
   }
 
-  private validateModelFiles(manifest: SpeechModelManifest, modelDir: string): boolean {
-    if (!manifest.downloadFiles) {
-      return false
-    }
-    return manifest.downloadFiles.every(({ name, sizeBytes }) => {
-      try {
-        return statSync(join(modelDir, name)).size === sizeBytes
-      } catch {
-        return false
-      }
-    })
-  }
-
   async downloadModel(modelId: string): Promise<void> {
     // Do not await migration: downloads cannot race it, and cancellation needs synchronous setup.
     if (this.activeDownloads.has(modelId)) {
       return
     }
 
-    const manifest = getCatalogModel(modelId)
+    const manifest = speechModelDownload(modelId)
     if (!manifest) {
       throw new Error(`Unknown model: ${modelId}`)
     }
-    if (!isLocalSpeechModel(manifest)) {
+    if (manifest.provider !== 'local') {
       throw new Error(`Model does not support downloads: ${modelId}`)
     }
     speechPlatform.assertLocalSpeechSupported()
@@ -172,7 +161,7 @@ export class ModelManager extends SpeechModelDownloadTransport {
     }
 
     const modelDir = this.getModelDir(modelId)
-    if (existsSync(modelDir) && this.validateModelFiles(manifest, modelDir)) {
+    if (existsSync(modelDir) && hasSpeechModelFiles(manifest.downloadFiles, modelDir)) {
       this.updateState(modelId, 'ready')
       return
     }
@@ -191,13 +180,15 @@ export class ModelManager extends SpeechModelDownloadTransport {
     mkdirSync(stagingDir, { recursive: true })
     let aborted = false
     const abortController = new AbortController()
+    const settled = Promise.withResolvers<void>()
 
     const handle: DownloadHandle = {
       abort: () => {
         aborted = true
         // Abort immediately: stalled HTTPS may never deliver another chunk.
         abortController.abort()
-      }
+      },
+      settled: settled.promise
     }
     this.activeDownloads.set(modelId, handle)
 
@@ -214,22 +205,22 @@ export class ModelManager extends SpeechModelDownloadTransport {
         return
       }
 
-      await rm(modelDir, { recursive: true, force: true })
-      await rename(stagingDir, modelDir)
+      await swapInSpeechModelDir(stagingDir, modelDir)
       this.updateState(modelId, 'ready')
+      if (getCatalogModel(modelId)?.files?.some((file) => file.endsWith('.gguf'))) {
+        downloadSileroVadInBackground(this)
+      }
     } catch (err) {
       if (!aborted) {
         console.error('[speech] Model download failed:', modelId, err)
         this.updateState(modelId, 'error', undefined, String(err))
-      }
-      removeModelDownloadFiles(modelDir, stagingDir, legacyArchivePath)
-      if (!aborted) {
         // Settings awaits real failures; cancellation stays quiet.
         throw err
       }
     } finally {
       this.activeDownloads.delete(modelId)
       removeModelDownloadStaging(stagingDir, legacyArchivePath)
+      settled.resolve()
     }
   }
 
@@ -250,20 +241,21 @@ export class ModelManager extends SpeechModelDownloadTransport {
     if (!manifest || !isLocalSpeechModel(manifest)) {
       throw new Error(`Model does not support deletion: ${modelId}`)
     }
+    const download = this.activeDownloads.get(modelId)
     this.cancelDownload(modelId)
-    const modelDir = this.getModelDir(modelId)
-    if (existsSync(modelDir)) {
-      await rm(modelDir, { recursive: true, force: true })
-    }
-    await rm(`${modelDir}.partial`, { recursive: true, force: true })
-    await rm(join(this.modelsDir, `${modelId}.tar.bz2`), { force: true })
+    // A swap already under way ignores cancel; deleting mid-swap could race its restore.
+    await download?.settled
     // Remove the migration source too or next launch resurrects the model.
+    const modelDirs = [this.getModelDir(modelId)]
     if (this.migrationSourceDir) {
-      const sourceModelDir = this.getSafeModelDir(modelId, this.migrationSourceDir)
-      if (existsSync(sourceModelDir)) {
-        await rm(sourceModelDir, { recursive: true, force: true })
+      modelDirs.push(this.getSafeModelDir(modelId, this.migrationSourceDir))
+    }
+    for (const modelDir of modelDirs) {
+      for (const path of [modelDir, `${modelDir}.partial`, previousSpeechModelDir(modelDir)]) {
+        await rm(path, { recursive: true, force: true })
       }
     }
+    await rm(join(this.modelsDir, `${modelId}.tar.bz2`), { force: true })
     this.modelStates.delete(modelId)
   }
 
@@ -297,7 +289,7 @@ export class ModelManager extends SpeechModelDownloadTransport {
   }
 
   private async downloadModelFiles(
-    manifest: SpeechModelManifest,
+    manifest: SpeechModelDownload,
     stagingDir: string,
     modelId: string,
     isAborted: () => boolean,
@@ -336,7 +328,7 @@ export class ModelManager extends SpeechModelDownloadTransport {
       completedBytes += file.sizeBytes
     }
 
-    if (!this.validateModelFiles(manifest, stagingDir)) {
+    if (!hasSpeechModelFiles(manifest.downloadFiles, stagingDir)) {
       throw new Error('Model files missing after download')
     }
   }

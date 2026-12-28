@@ -1,7 +1,7 @@
 import React, { memo, useCallback } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { SessionGridCard } from './SessionGridCard'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import type { SessionGridCardActions } from './SessionGridSlots'
 import type { SessionGridItem } from '../../../../shared/session-grid-types'
 

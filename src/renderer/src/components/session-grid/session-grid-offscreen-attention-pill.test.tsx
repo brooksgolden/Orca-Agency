@@ -2,7 +2,7 @@
 import {
   makeRepo as makeGridTestRepo,
   makeWorktree as makeGridTestWorktree
-} from '@/components/worktree-jump-palette-test-fixtures'
+} from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
 
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,7 +13,7 @@ import SessionsGridPage from './SessionsGridPage'
 import { livePtyIdsFor } from './session-grid-test-live-ptys'
 import { SESSION_GRID_SCROLL_CONTAINER_ID } from './use-session-grid-scroll'
 import { SESSION_GRID_ROW_GAP_PX } from './session-grid-slot-layout'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 
 vi.mock('@tanstack/react-virtual', async (importOriginal) => ({
   ...(await importOriginal<typeof ReactVirtual>()),
@@ -29,7 +29,7 @@ vi.mock('@tanstack/react-virtual', async (importOriginal) => ({
     measure: () => {}
   })
 }))
-vi.mock('../dashboard-popout/AgentTerminalPreview', () => ({
+vi.mock('../dashboard/terminal-preview/AgentTerminalPreview', () => ({
   AgentTerminalPreview: ({ ptyId }: { ptyId: string }) => <div data-pty-id={ptyId} />
 }))
 

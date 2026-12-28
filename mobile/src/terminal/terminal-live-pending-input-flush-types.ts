@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
-import type { TextInput } from 'react-native'
-import type { TerminalLiveInputSender } from './terminal-live-input-sender'
-import type { TerminalLiveInputFailure } from './terminal-live-pending-flush-state'
+import type { TextInputInstance } from 'react-native'
+import type { TerminalLiveInputSender } from './live-input/terminal-live-input-sender'
+import type { TerminalLiveInputFailure } from './live-input/terminal-live-pending-flush-state'
 
 export type TerminalLivePendingInputFlushOptions<TTabType extends string> = {
   readonly activeHandleRef: RefObject<string | null>
@@ -9,7 +9,7 @@ export type TerminalLivePendingInputFlushOptions<TTabType extends string> = {
   readonly framesLivePaste?: (handle: string) => boolean
   readonly onFieldSessionEnded?: (handle: string) => void
   readonly onSendFailure?: (failure: TerminalLiveInputFailure) => void
-  readonly liveInputRef: RefObject<TextInput | null>
+  readonly liveInputRef: RefObject<TextInputInstance | null>
   readonly liveInputTerminalHandlesRef: RefObject<Set<string>>
   readonly sendLiveTerminalInputRef: RefObject<TerminalLiveInputSender>
   readonly setLiveInputCapture: (text: string) => void

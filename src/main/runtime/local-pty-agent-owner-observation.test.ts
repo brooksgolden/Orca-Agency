@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { observeLocalPtyAgentOwner } from './local-pty-agent-owner-observation'
-import { queryWindowsPaneProcessInventory } from '../providers/windows-foreground-process-rows'
+import { queryWindowsPaneProcessInventory } from '../providers/foreground/windows/process-rows'
 
-vi.mock('../providers/windows-foreground-process-rows', () => ({
+vi.mock('../providers/foreground/windows/process-rows', () => ({
   queryWindowsPaneProcessInventory: vi.fn()
 }))
 const query = vi.mocked(queryWindowsPaneProcessInventory)

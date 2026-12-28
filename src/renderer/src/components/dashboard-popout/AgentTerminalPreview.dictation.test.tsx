@@ -3,18 +3,18 @@
 import { terminalHarness } from './__mocks__/preview-terminal-input'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { AgentTerminalPreview } from './AgentTerminalPreview'
+import { AgentTerminalPreview } from '../dashboard/terminal-preview/AgentTerminalPreview'
 import { captureInsertionTarget, insertText } from '../dictation/dictation-insertion-target'
-import type { TerminalPreviewDataPayload } from '../../../../shared/terminal-preview'
-import { TERMINAL_PASTE_DIRECT_MAX_BYTES } from '../terminal-pane/terminal-paste-limits'
+import type { TerminalPreviewDataPayload } from '../../../../shared/terminal/replay/terminal-preview'
+import { TERMINAL_PASTE_DIRECT_MAX_BYTES } from '../terminal-pane/input/paste/terminal-paste-limits'
 import {
   BRACKETED_PASTE_END,
   BRACKETED_PASTE_START
-} from '../terminal-pane/terminal-bracketed-paste'
-import type { DashboardCardTerminalInput } from '../../../../shared/dashboard-snapshot'
+} from '../../../../shared/terminal/input/terminal-bracketed-paste-text'
+import type { DashboardCardTerminalInput } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 
 const input = vi.fn(async (_ptyId: string, _data: string) => true)
-const connect = vi.fn(async () => ({
+const connect = vi.fn(async (_ptyId: string, _options: { surfaceId?: string }) => ({
   snapshot: { data: '', cols: 80, rows: 24, seq: 1 },
   replay: []
 }))
@@ -84,7 +84,12 @@ it('invalidates a capture during reconnect and permits a fresh capture afterward
   const target = capturePreview(view.container)
   await act(async () => {
     for (const listener of dataListeners) {
-      listener({ type: 'resync', ptyId: 'pty-a' })
+      // The product drops data for a different surface, so echo the surface connect was given.
+      listener({
+        type: 'resync',
+        ptyId: 'pty-a',
+        surfaceId: connect.mock.calls[0]?.[1].surfaceId
+      })
     }
     expect(captureInsertionTarget()).toBeNull()
     insertText('during reconnect', target)

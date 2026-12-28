@@ -1,24 +1,22 @@
-import type { AppState } from '@/store'
-import {
-  buildAgentResumeStartupPlan,
-  buildAgentStartupPlan,
-  resolveStartupShell
-} from '@/lib/tui-agent-startup'
-import { resolveAgentResumeLaunchTarget } from '@/lib/agent-resume-launch-target'
-import { getKnownExecutionHostIdForWorktree } from '@/lib/worktree-runtime-owner'
-import { agentResumeOriginNamesAnotherExecutionHost } from '@/lib/sleeping-record-execution-host-scope'
-import { getLocalProjectExecutionRuntimeContext } from '@/lib/local-preflight-context'
-import { getCachedWindowsTerminalCapabilities } from '@/lib/windows-terminal-capabilities'
-import { isSameCodexRestartNoticeAccount } from '@/store/slices/codex-restart-notice-account-identity'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
+import type { AppState } from '@/store/types'
+import { buildAgentResumeStartupPlan } from '../../../../shared/agent-launch/startup/tui-agent-resume-startup'
+import { buildAgentStartupPlan } from '../../../../shared/agent-launch/startup/tui-agent-startup'
+import { resolveStartupShell } from '../../../../shared/agent-launch/startup/tui-agent-startup-shell'
+import { resolveAgentResumeLaunchTarget } from '@/lib/agent-session/resume/agent-resume-launch-target'
+import { getKnownExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { agentResumeOriginNamesAnotherExecutionHost } from '@/lib/agent-session/resume/sleeping-record-execution-host-scope'
+import { getLocalProjectExecutionRuntimeContext } from '@/runtime/hosts/preflight/local-preflight-context'
+import { getCachedWindowsTerminalCapabilities } from '@/runtime/hosts/capabilities/windows-terminal-capabilities'
+import { isSameCodexRestartNoticeAccount } from '@/store/terminals/pty/codex-restart-notice-account-identity'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { normalizeAgentProviderSession } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
-import { normalizeRuntimePathForComparison } from '../../../../shared/cross-platform-path'
-import { buildAgentResumeLaunchCommand } from '../../../../shared/agent-resume-launch-command'
+import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
+import { buildAgentResumeLaunchCommand } from '../../../../shared/agent-launch/startup/agent-resume-launch-command'
 import {
   resolveTuiAgentLaunchArgs,
   resolveTuiAgentLaunchEnv
-} from '../../../../shared/tui-agent-launch-defaults'
-import type { PtyPaneStartup } from './pty-connection-types'
+} from '../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
+import type { PtyPaneStartup } from './pty-connection/startup/pty-pane-startup'
 import { savedTabResume } from './pty-connection/saved-tab-resume'
 import { savedResumePaths } from './pty-connection/saved-resume-paths'
 import { isRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
@@ -37,8 +35,16 @@ export function codexRestartResumeStartup(
   leafId: string | null,
   cwd?: string,
   ptyId?: string | null
-): NonNullable<PtyPaneStartup> {
-  let fallback: NonNullable<PtyPaneStartup> = {
+): NonNullable<PtyPaneStartup> & {
+  command: string
+  startupCommandDelivery: 'shell-ready'
+  launchAgent: 'codex'
+} {
+  let fallback: NonNullable<PtyPaneStartup> & {
+    command: string
+    startupCommandDelivery: 'shell-ready'
+    launchAgent: 'codex'
+  } = {
     ...CODEX_ACCOUNT_RESTART_STARTUP,
     command: 'codex resume'
   }
@@ -61,7 +67,7 @@ export function codexRestartResumeStartup(
     return fallback
   }
   const hostId = getKnownExecutionHostIdForWorktree(state, worktreeId)
-  const entry = paneKey ? state.agentStatusByPaneKey[paneKey] : undefined
+  const entry = paneKey ? state.agentStatusByPaneKey.get(paneKey) : undefined
   const sleeping = paneKey ? state.sleepingAgentSessionsByPaneKey[paneKey] : undefined
   const saved = savedTabResume(state, worktreeId, tabId, hostId, paneKey)
   const scopedEntry =

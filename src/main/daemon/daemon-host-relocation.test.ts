@@ -16,7 +16,7 @@ import { createRequire } from 'node:module'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { setAppEnvironment, type AppEnvironment } from '../../shared/app-environment'
+import { setAppEnvironment, type AppEnvironment } from '../../shared/app-lifecycle/app-environment'
 
 const hostApp = {
   isPackaged: true,
@@ -37,17 +37,17 @@ function installHostApp(): void {
   } as AppEnvironment)
 }
 
-import { buildDaemonHostManifest } from './daemon-host-manifest'
-import { buildInstallFixture } from './daemon-host-relocation.test-fixture'
+import { buildDaemonHostManifest } from './executable-host/windows/daemon-host-manifest'
+import { buildInstallFixture } from './executable-host/windows/testing/daemon-host-relocation.test-fixture'
+import { collectPinnedDaemonVersions } from './executable-host/windows/daemon-host-pinned-versions'
 import {
-  collectPinnedDaemonVersions,
   getDaemonHostRootDir,
   getRelocatedDaemonHost,
-  materializeRelocatedDaemonHost,
-  pruneOldDaemonHosts
-} from './daemon-host-relocation'
-import { reclaimUnownedDaemonHostDir } from './daemon-host-reclaim'
-import type { ProcessLivenessVerdict } from './daemon-incarnation-evidence-types'
+  materializeRelocatedDaemonHost
+} from './executable-host/windows/daemon-host-relocation'
+import { pruneOldDaemonHosts } from './executable-host/windows/daemon-host-prune'
+import { reclaimUnownedDaemonHostDir } from './executable-host/windows/daemon-host-reclaim'
+import type { ProcessLivenessVerdict } from './endpoint/identity/daemon-incarnation-evidence-types'
 
 let tempDir: string
 let installDir: string
@@ -62,8 +62,8 @@ function setProcessProp(key: string, value: unknown): void {
   Object.defineProperty(process, key, { value, configurable: true, writable: true })
 }
 
-function relocatedHostRoot(): string {
-  const host = getRelocatedDaemonHost()
+async function relocatedHostRoot(): Promise<string> {
+  const host = await getRelocatedDaemonHost()
   if (!host) {
     throw new Error('fixture host was not materialized')
   }
@@ -153,10 +153,10 @@ describe('buildDaemonHostManifest', () => {
 })
 
 describe('materializeRelocatedDaemonHost', () => {
-  it('copies the tree, writes the marker, and returns mirrored fork paths', () => {
-    const result = materializeRelocatedDaemonHost()
+  it('copies the tree, writes the marker, and returns mirrored fork paths', async () => {
+    const result = await materializeRelocatedDaemonHost()
     expect(result).not.toBeNull()
-    const dest = relocatedHostRoot()
+    const dest = await relocatedHostRoot()
     expect(result?.execPath).toBe(join(dest, 'Orca.exe'))
     expect(result?.entryPath).toBe(
       join(dest, 'resources', 'app.asar.unpacked', 'out', 'main', 'daemon-entry.js')
@@ -209,47 +209,47 @@ describe('materializeRelocatedDaemonHost', () => {
     ).toBe(realpathSync(join(processTreeDest, 'lib', 'index.js')))
   })
 
-  it('copies the exe verbatim: same file name and same bytes as the install-dir exe', () => {
-    const result = materializeRelocatedDaemonHost()
+  it('copies the exe verbatim: same file name and same bytes as the install-dir exe', async () => {
+    const result = await materializeRelocatedDaemonHost()
     const sourceExe = join(installDir, 'Orca.exe')
     expect(basename(result!.execPath)).toBe(basename(sourceExe))
     expect(readFileSync(result!.execPath)).toEqual(readFileSync(sourceExe))
   })
 
-  it('tracks a differently-named app exe rather than pinning an image name of its own', () => {
+  it('tracks a differently-named app exe rather than pinning an image name of its own', async () => {
     renameSync(join(installDir, 'Orca.exe'), join(installDir, 'Orca Nightly.exe'))
     setProcessProp('execPath', join(installDir, 'Orca Nightly.exe'))
-    const result = materializeRelocatedDaemonHost()
-    const dest = relocatedHostRoot()
+    const result = await materializeRelocatedDaemonHost()
+    const dest = await relocatedHostRoot()
     expect(result?.execPath).toBe(join(dest, 'Orca Nightly.exe'))
     expect(existsSync(join(dest, 'orca-terminal-daemon.exe'))).toBe(false)
-    expect(getRelocatedDaemonHost()?.execPath).toBe(join(dest, 'Orca Nightly.exe'))
+    expect((await getRelocatedDaemonHost())?.execPath).toBe(join(dest, 'Orca Nightly.exe'))
   })
 
   it.each([
     ['the binary', PROCESS_TREE_ADDON_REL],
     ['package.json', join(PROCESS_TREE_DIR_REL, 'package.json')],
     ['lib/index.js', join(PROCESS_TREE_DIR_REL, 'lib', 'index.js')]
-  ])('refuses a mirror that lost %s', (_label, relativePath) => {
-    materializeRelocatedDaemonHost()
-    const dest = relocatedHostRoot()
-    expect(getRelocatedDaemonHost()).not.toBeNull()
+  ])('refuses a mirror that lost %s', async (_label, relativePath) => {
+    await materializeRelocatedDaemonHost()
+    const dest = await relocatedHostRoot()
+    expect(await getRelocatedDaemonHost()).not.toBeNull()
 
     rmSync(join(dest, relativePath))
 
-    expect(getRelocatedDaemonHost()).toBeNull()
+    expect(await getRelocatedDaemonHost()).toBeNull()
   })
 
-  it('rematerializes a host whose copied addon went missing', () => {
-    materializeRelocatedDaemonHost()
-    const dest = relocatedHostRoot()
+  it('rematerializes a host whose copied addon went missing', async () => {
+    await materializeRelocatedDaemonHost()
+    const dest = await relocatedHostRoot()
     const relocatedAddon = join(dest, PROCESS_TREE_ADDON_REL)
 
     rmSync(relocatedAddon)
     const sentinel = join(dest, 'sentinel.txt')
     writeFileSync(sentinel, 'keep')
 
-    const rebuilt = materializeRelocatedDaemonHost()
+    const rebuilt = await materializeRelocatedDaemonHost()
     expect(rebuilt).not.toBeNull()
     expect(dirname(rebuilt!.execPath)).not.toBe(dest)
     expect(readFileSync(join(dirname(rebuilt!.execPath), PROCESS_TREE_ADDON_REL), 'utf8')).toBe(
@@ -258,9 +258,9 @@ describe('materializeRelocatedDaemonHost', () => {
     expect(existsSync(sentinel)).toBe(true)
   })
 
-  it('keeps a complete host ready when the install dir disappears', () => {
-    materializeRelocatedDaemonHost()
-    const dest = relocatedHostRoot()
+  it('keeps a complete host ready when the install dir disappears', async () => {
+    await materializeRelocatedDaemonHost()
+    const dest = await relocatedHostRoot()
     const sentinel = join(dest, 'sentinel.txt')
     writeFileSync(sentinel, 'keep')
 
@@ -269,7 +269,7 @@ describe('materializeRelocatedDaemonHost', () => {
       force: true
     })
 
-    expect(getRelocatedDaemonHost()).not.toBeNull()
+    expect(await getRelocatedDaemonHost()).not.toBeNull()
     expect(existsSync(sentinel)).toBe(true)
   })
 
@@ -277,57 +277,57 @@ describe('materializeRelocatedDaemonHost', () => {
     ['the binary', PROCESS_TREE_ADDON_REL],
     ['package.json', join(PROCESS_TREE_DIR_REL, 'package.json')],
     ['lib/index.js', join(PROCESS_TREE_DIR_REL, 'lib', 'index.js')]
-  ])('refuses to copy anything when the install lost %s', (_label, relativePath) => {
+  ])('refuses to copy anything when the install lost %s', async (_label, relativePath) => {
     // Validate missing sources before an expensive copy that the mirror check would reject.
     rmSync(join(installDir, relativePath))
 
-    expect(materializeRelocatedDaemonHost()).toBeNull()
+    expect(await materializeRelocatedDaemonHost()).toBeNull()
     expect(existsSync(getDaemonHostRootDir())).toBe(false)
   })
 
-  it('is idempotent: a valid marker short-circuits without recopying', () => {
-    materializeRelocatedDaemonHost()
-    const dest = relocatedHostRoot()
+  it('is idempotent: a valid marker short-circuits without recopying', async () => {
+    await materializeRelocatedDaemonHost()
+    const dest = await relocatedHostRoot()
     const sentinel = join(dest, 'sentinel.txt')
     writeFileSync(sentinel, 'keep')
-    const result = materializeRelocatedDaemonHost()
+    const result = await materializeRelocatedDaemonHost()
     expect(result?.execPath).toBe(join(dest, 'Orca.exe'))
     expect(existsSync(sentinel)).toBe(true)
   })
 
-  it('fails open on a missing required input, leaving no dest or staging dir', () => {
+  it('fails open on a missing required input, leaving no dest or staging dir', async () => {
     rmSync(join(installDir, 'resources', 'node_modules', 'node-pty'), {
       recursive: true,
       force: true
     })
-    const result = materializeRelocatedDaemonHost()
+    const result = await materializeRelocatedDaemonHost()
     expect(result).toBeNull()
     const hostRoot = getDaemonHostRootDir()
     const remaining = existsSync(hostRoot) ? readdirSync(hostRoot) : []
     expect(remaining).toEqual([])
   })
 
-  it('returns null off win32', () => {
+  it('returns null off win32', async () => {
     setProcessProp('platform', 'darwin')
-    expect(materializeRelocatedDaemonHost()).toBeNull()
+    expect(await materializeRelocatedDaemonHost()).toBeNull()
     expect(existsSync(getDaemonHostRootDir())).toBe(false)
   })
 
-  it('does nothing for a packaged host with no asar root (orcad on win32)', () => {
+  it('does nothing for a packaged host with no asar root (orcad on win32)', async () => {
     // orcad is packaged plain Node, without an Electron tree or NSIS updater to escape.
     hostApp.appPath = join(installDir, 'resources', 'app')
     installHostApp()
-    expect(materializeRelocatedDaemonHost()).toBeNull()
-    expect(getRelocatedDaemonHost()).toBeNull()
+    expect(await materializeRelocatedDaemonHost()).toBeNull()
+    expect(await getRelocatedDaemonHost()).toBeNull()
     expect(existsSync(getDaemonHostRootDir())).toBe(false)
   })
 })
 
 describe('getRelocatedDaemonHost', () => {
-  it('materializes a new fork protocol host under a distinct version and keeps a live old host', () => {
+  it('materializes a new fork protocol host under a distinct version and keeps a live old host', async () => {
     hostApp.version = '1.4.999'
     installHostApp()
-    const oldHost = materializeRelocatedDaemonHost()
+    const oldHost = await materializeRelocatedDaemonHost()
     expect(oldHost).not.toBeNull()
     expect(readFileSync(oldHost!.entryPath, 'utf8')).toBe('entry')
 
@@ -339,9 +339,9 @@ describe('getRelocatedDaemonHost', () => {
     )
     hostApp.version = '1.4.1000'
     installHostApp()
-    expect(getRelocatedDaemonHost()).toBeNull()
+    expect(await getRelocatedDaemonHost()).toBeNull()
 
-    const currentHost = materializeRelocatedDaemonHost()
+    const currentHost = await materializeRelocatedDaemonHost()
     expect(currentHost?.entryPath).toBe(
       join(
         localAppDataDir,
@@ -366,13 +366,13 @@ describe('getRelocatedDaemonHost', () => {
     expect(existsSync(currentHost!.execPath)).toBe(true)
   })
 
-  it('returns null when the marker version does not match the current version', () => {
-    materializeRelocatedDaemonHost()
-    const dest = relocatedHostRoot()
+  it('returns null when the marker version does not match the current version', async () => {
+    await materializeRelocatedDaemonHost()
+    const dest = await relocatedHostRoot()
     const markerPath = join(dest, '.materialized.json')
     const marker = JSON.parse(readFileSync(markerPath, 'utf8'))
     writeFileSync(markerPath, JSON.stringify({ ...marker, version: '8.8.8' }))
-    expect(getRelocatedDaemonHost()).toBeNull()
+    expect(await getRelocatedDaemonHost()).toBeNull()
   })
 })
 

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type CSSProperties } from 'react'
-import type { TabGroupLayoutNode } from '../../../../shared/tab-types'
+import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import { useAppStore } from '@/store'
+import { setGroupRatioThroughLayoutOwner } from '../../runtime/workspace-layout/commands/tab-group-layout-owner-commands'
 import type { WorkspaceLayoutNode } from '@/lib/workspace-split-layout'
 import {
   WorkspaceSplitLayoutSlots,
@@ -9,7 +10,7 @@ import {
 import { workspaceTouchesWindowEdge } from '../workspace-split/workspace-window-edges'
 import TabGroupPanel from './TabGroupPanel'
 import { useWorkspaceHeaderDrag } from '../workspace-split/use-workspace-header-drag'
-import type { HoveredTabInsertion } from './useTabDragSplit'
+import type { HoveredTabInsertion } from './drag/tab-insertion'
 
 const dragStripStyle: CSSProperties & { WebkitAppRegion: string } = { WebkitAppRegion: 'no-drag' }
 
@@ -61,7 +62,7 @@ export function TabGroupPositionedPanels({
   const [localRects, setLocalRects] = useState(new Map<string, WorkspacePaneRect>())
   const onRatioChange = useCallback(
     (path: readonly ('first' | 'second')[], ratio: number) => {
-      useAppStore.getState().setTabGroupSplitRatio(worktreeId, path.join('.'), ratio)
+      setGroupRatioThroughLayoutOwner(worktreeId, path.join('.'), ratio)
     },
     [worktreeId]
   )
@@ -114,10 +115,16 @@ export function TabGroupPositionedPanels({
               isVisible={isWorktreeActive}
               isFocused={isWorktreeFocused && groupId === focusedGroupId}
               hasSplitGroups={groupIds.length > 1}
-              touchesRightEdge={Boolean(touches('right'))}
-              touchesLeftEdge={Boolean(touches('left'))}
-              touchesBottomEdge={Boolean(touches('bottom'))}
-              showWorkspacePaneCloseButton={Boolean(touches('top') && touches('right'))}
+              isTopEdge={touches('top')}
+              isShellTopStrip={
+                touches('top') && (reserveLeftWindowChrome || reserveRightWindowChrome)
+              }
+              outerEdges={{
+                top: touches('top'),
+                right: touches('right'),
+                left: touches('left'),
+                bottom: touches('bottom')
+              }}
               reserveClosedExplorerToggleSpace={Boolean(
                 reserveRightWindowChrome && touches('top') && touches('right')
               )}

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPreviewBoxFit } from './preview-terminal-box-fit'
+import { createPreviewBoxFit } from '../dashboard/terminal-preview/geometry/preview-terminal-box-fit'
 import { buildPreviewFitHost, dimension } from './preview-fit-test-host'
 
 function terminalAt(

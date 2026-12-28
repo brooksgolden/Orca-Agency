@@ -3,8 +3,8 @@ import {
   recordAutomationChatOwnership,
   recordAutomationProviderSessionOwnership
 } from './chat-ownership'
-import { createGlobalSettingsFixture } from '../../shared/global-settings-test-fixture'
-import type { GlobalSettings } from '../../shared/global-settings-types'
+import { createGlobalSettingsFixture } from '../../shared/settings/global-settings-test-fixture'
+import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import type { Automation, AutomationRun } from '../../shared/automations-types'
 
 function fixture() {

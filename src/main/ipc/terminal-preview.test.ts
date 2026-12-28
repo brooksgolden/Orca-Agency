@@ -23,7 +23,30 @@ vi.mock('./ui', () => ({
   isTrustedUIRenderer: isTrustedUIRendererMock
 }))
 
-import { registerTerminalPreviewHandlers } from './terminal-preview'
+import { registerTerminalPreviewHandlers as registerPreviewHandlers } from './terminal-views/terminal-preview'
+
+function registerTerminalPreviewHandlers(runtime: Parameters<typeof registerPreviewHandlers>[0]) {
+  registerPreviewHandlers<ReturnType<typeof makeSender>>(
+    runtime,
+    {
+      handle(channel, handler) {
+        handlers.set(channel, handler as (...args: unknown[]) => unknown)
+      }
+    },
+    {
+      isAllowedRenderer: () => isDashboardPopoutRendererMock() || isTrustedUIRendererMock(),
+      watchRendererGone(sender) {
+        const controller = new AbortController()
+        const gone = () => controller.abort()
+        sender.on('destroyed', gone)
+        return {
+          signal: controller.signal,
+          dispose: () => sender.removeListener('destroyed', gone)
+        }
+      }
+    }
+  )
+}
 
 type OutputMeta = { seq?: number; rawLength?: number; transformed?: boolean }
 type Listener = (data: string, meta?: OutputMeta) => void

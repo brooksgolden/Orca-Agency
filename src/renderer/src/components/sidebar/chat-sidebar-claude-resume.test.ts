@@ -1,6 +1,7 @@
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { describe, expect, it } from 'vitest'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
-import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
 import { placeWorkspaceAtEdge } from '@/lib/workspace-split-layout'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
 import { chatSidebarListItems } from './chat-sidebar-groups'
@@ -15,6 +16,7 @@ import {
 import { chatLiveSessionSnapshot } from './chat-sidebar-session-snapshot'
 import { chatSidebarPreferencePatch } from './chat-sidebar-identity'
 import { closedChatSidebarPatch } from '@/lib/chat-sidebar-tab-close'
+import { savedClaudeResume } from './chat-sidebar-claude-resume'
 
 const leafId = '77777777-7777-4777-8777-777777777777'
 
@@ -32,6 +34,38 @@ function statusEntry(key: string, overrides: Partial<AgentStatusEntry> = {}): Ag
 }
 
 describe('Claude background resume in Chats', () => {
+  it('shares the saved launcher index across unrelated pane lookups and refreshes it on replacement', () => {
+    let reads = 0
+    const entry = {
+      worktreeId: chatWorktree.id,
+      get resumeLauncher() {
+        reads += 1
+        return undefined
+      }
+    }
+    const sessions = Object.fromEntries(
+      Array.from({ length: 4_100 }, (_, i) => [`archived-${i}`, entry])
+    )
+    const args = {
+      settings: { sessions },
+      sessions: new Map(),
+      launcher: null,
+      launcherSessionId: 'launcher',
+      launcherTranscriptPath: undefined,
+      hostId: 'local' as const,
+      worktreeId: chatWorktree.id,
+      tabId: 'tab'
+    }
+    for (let i = 0; i < 100; i++) {
+      expect(savedClaudeResume({ ...args, paneKey: `pane-${i}` })).toBeNull()
+    }
+    expect(reads).toBe(4_100)
+    expect(
+      savedClaudeResume({ ...args, settings: { sessions: { ...sessions } }, paneKey: 'pane-0' })
+    ).toBeNull()
+    expect(reads).toBe(8_200)
+  })
+
   it('binds a live Claude /resume launcher only to its exact background transcript', () => {
     const launcherId = '8b1a93a0-1576-43df-88ba-5b3e742e8496'
     const targetId = '170dd324-3d4f-40d8-8e8b-ba261c0ee064'
@@ -279,16 +313,18 @@ describe('Claude background resume in Chats', () => {
     })
     expect(buildChatSidebarRows(state, [launcher, target, collision], 10_000)).toEqual([])
 
-    state.agentStatusByPaneKey = {
-      [livePane]: statusEntry(livePane, {
-        sessionBoundary: true,
-        providerSession: {
-          key: 'session_id',
-          id: launcherId,
-          transcriptPath: 'C:\\other\\8b1a93a0-1576-43df-88ba-5b3e742e8496.jsonl'
-        }
+    state.agentStatusByPaneKey = acceptedAgentStatuses(
+      Object.entries({
+        [livePane]: statusEntry(livePane, {
+          sessionBoundary: true,
+          providerSession: {
+            key: 'session_id',
+            id: launcherId,
+            transcriptPath: 'C:\\other\\8b1a93a0-1576-43df-88ba-5b3e742e8496.jsonl'
+          }
+        })
       })
-    }
+    )
     expect(buildChatSidebarRows(state, [launcher, target], 10_000)).toEqual([])
   })
 })

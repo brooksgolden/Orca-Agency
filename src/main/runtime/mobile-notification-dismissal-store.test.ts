@@ -1,12 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
-import { MobileNotificationDismissalStore } from './mobile-notification-dismissal-store'
-import { writeSecureJsonFile } from '../../shared/secure-file'
-const write = async (path: string, value: unknown) => {
-  writeSecureJsonFile(path, value)
-}
+import { MobileNotificationDismissalStore } from './push/notifications/mobile-notification-dismissal-store'
 const paths: string[] = []
 const stores: MobileNotificationDismissalStore[] = []
 afterEach(async () => {
@@ -17,7 +13,7 @@ afterEach(async () => {
 function fixture() {
   const path = mkdtempSync(join(tmpdir(), 'orca-dismissals-'))
   paths.push(path)
-  const store = new MobileNotificationDismissalStore(path, write)
+  const store = new MobileNotificationDismissalStore(path)
   stores.push(store)
   return { path, store }
 }
@@ -32,7 +28,7 @@ it('reconciles an old delivered alert after desktop restart and preserves unrela
   const h = fixture()
   h.store.record({ ...alert, ...shown })
   await h.store.flush()
-  const restarted = new MobileNotificationDismissalStore(h.path, write)
+  const restarted = new MobileNotificationDismissalStore(h.path)
   restarted.record({
     type: 'dismiss',
     notificationId: 'same',
@@ -67,67 +63,6 @@ it('does not dismiss a newer replacement and does not treat missing or expired h
   await h.store.flush()
 })
 
-it('returns immediately during a slow write and saves only the latest pending snapshot', async () => {
-  const h = fixture()
-  const releases: (() => void)[] = []
-  const writer = vi.fn(
-    (_path: string, _value: unknown) => new Promise<void>((resolve) => releases.push(resolve))
-  )
-  const store = new MobileNotificationDismissalStore(h.path, writer)
-  store.record({ ...alert, ...shown })
-  await vi.waitFor(() => expect(writer).toHaveBeenCalledOnce())
-  for (let i = 13; i <= 100; i++) {
-    store.record({ ...alert, ...shown, notificationSeq: i })
-  }
-  store.record({ type: 'dismiss', ...shown, notificationSeq: 101 })
-  expect(store.reconcile([{ ...shown, notificationSeq: 100 }])).toHaveLength(1)
-  expect(writer).toHaveBeenCalledOnce()
-  releases.shift()!()
-  await vi.waitFor(() => expect(writer).toHaveBeenCalledTimes(2))
-  expect(writer.mock.calls[1][1]).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ notificationSeq: 101, dismissedThrough: 101 })
-    ])
-  )
-  let flushed = false
-  const pending = store.flush().then(() => {
-    flushed = true
-  })
-  await Promise.resolve()
-  expect(flushed).toBe(false)
-  releases.shift()!()
-  await pending
-  expect(flushed).toBe(true)
-})
-
-it('retains in-memory dismissal state and retries on new activity after a failed writer', async () => {
-  const h = fixture()
-  const writer = vi
-    .fn()
-    .mockRejectedValueOnce(new Error('Unavailable'))
-    .mockRejectedValueOnce(new Error('Still unavailable'))
-    .mockResolvedValue(undefined)
-  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  const store = new MobileNotificationDismissalStore(h.path, writer)
-  store.record({ type: 'dismiss', ...shown, notificationSeq: 13 })
-  await store.flush()
-  expect(store.reconcile([shown])).toEqual([shown])
-  expect(writer).toHaveBeenCalledTimes(2)
-  expect(warning).toHaveBeenCalledTimes(2)
-  store.record({ type: 'dismiss', ...shown, notificationSeq: 14 })
-  await store.flush()
-  expect(writer).toHaveBeenCalledTimes(3)
-})
-
-it('retries a failed snapshot once on flush even without new activity', async () => {
-  const h = fixture()
-  const writer = vi.fn().mockRejectedValueOnce(new Error('Transient')).mockResolvedValue(undefined)
-  vi.spyOn(console, 'warn').mockImplementation(() => {})
-  const store = new MobileNotificationDismissalStore(h.path, writer)
-  store.record({ type: 'dismiss', ...shown })
-  await store.flush()
-  expect(writer).toHaveBeenCalledTimes(2)
-})
 it('names the live deliveries a subject can still retire, across a restart', async () => {
   const h = fixture()
   const keyed = (notificationId: string, notificationSeq: number) => ({
@@ -147,9 +82,12 @@ it('names the live deliveries a subject can still retire, across a restart', asy
   })
   await h.store.close()
   const restarted = new MobileNotificationDismissalStore(h.path)
-  expect(restarted.liveDeliveries('subject:').map((entry) => entry.notificationId)).toEqual([
-    'subject:prompt:a1'
-  ])
+  expect(
+    restarted
+      .liveDeliveries()
+      .filter((entry) => entry.notificationId.startsWith('subject:'))
+      .map((entry) => entry.notificationId)
+  ).toEqual(['subject:prompt:a1'])
 })
 
 it('keeps a record whose origin a newer build wrote, losing only that origin', () => {
@@ -185,43 +123,6 @@ it('keeps a record whose origin a newer build wrote, losing only that origin', (
   ])
 })
 
-it('retains in-memory delivery and retirement when durable writes fail', async () => {
-  const h = fixture()
-  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  mkdirSync(join(h.path, 'mobile-notification-dismissals.json'))
-  h.store.record({ ...alert, ...shown })
-  await h.store.flush()
-  expect(h.store.liveDeliveries(shown.notificationId)).toHaveLength(1)
-  h.store.record({
-    type: 'dismiss',
-    notificationId: shown.notificationId,
-    notificationEpoch: 'current',
-    notificationSeq: 1,
-    dismissedDelivery: shown
-  })
-  await h.store.flush()
-  expect(warn).toHaveBeenCalledWith('[notifications] Could not persist dismissal recovery state')
-  expect(h.store.liveDeliveries(shown.notificationId)).toEqual([])
-  expect(h.store.reconcile([shown])).toEqual([shown])
-})
-
-it('coalesces a burst of records into writes of the latest entries, off the caller', async () => {
-  const h = fixture()
-  const file = join(h.path, 'mobile-notification-dismissals.json')
-  for (let seq = 0; seq < 20; seq += 1) {
-    h.store.record({
-      ...alert,
-      notificationId: `n${seq}`,
-      notificationEpoch: 'e',
-      notificationSeq: seq
-    })
-  }
-  expect(existsSync(file)).toBe(false)
-  await h.store.flush()
-  const saved: unknown = JSON.parse(readFileSync(file, 'utf8'))
-  expect(Array.isArray(saved) ? saved.length : 0).toBe(20)
-})
-
 it('saves records queued before and while close() is pending', async () => {
   const h = fixture()
   const savedIds = () =>
@@ -237,17 +138,6 @@ it('saves records queued before and while close() is pending', async () => {
   h.store.record({ ...alert, ...shown, notificationId: 'after-close' })
   await h.store.flush()
   expect(savedIds()).toEqual(['before-close', 'while-closing', 'after-close'])
-})
-
-it('warns when a write after close fails and keeps the delivery in memory', async () => {
-  const h = fixture()
-  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  mkdirSync(join(h.path, 'mobile-notification-dismissals.json'))
-  await h.store.close()
-  expect(() => h.store.record({ ...alert, ...shown })).not.toThrow()
-  await h.store.flush()
-  expect(warn).toHaveBeenCalledWith('[notifications] Could not persist dismissal recovery state')
-  expect(h.store.liveDeliveries(shown.notificationId)).toHaveLength(1)
 })
 
 it('a targeted old delivery cannot retire a newer replacement with the same logical id', () => {

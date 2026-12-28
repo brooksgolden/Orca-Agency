@@ -4,8 +4,8 @@ import { chatFallbackId, chatSessionKey } from '@/components/sidebar/chat-sideba
 import {
   getSettingsFocusedExecutionHostId,
   getWorktreeExecutionHostId
-} from '../../../shared/execution-host'
-import type { AgentStatusEntry } from '../../../shared/agent-status-types'
+} from '../../../shared/execution-host/execution-host'
+import type { AgentStatusEntry } from '../../../shared/agent-status/contracts/agent-status-types'
 
 type ChatIdentities = {
   tabId?: string

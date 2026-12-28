@@ -1,4 +1,4 @@
-import type { TabGroup } from '../../shared/tab-types'
+import type { TabGroup } from '../../shared/workspace-layout/tab-groups/tab-types'
 
 export function rebaseTabGroups(
   groups: readonly TabGroup[],

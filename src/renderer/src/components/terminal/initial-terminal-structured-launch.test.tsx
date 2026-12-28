@@ -2,12 +2,12 @@
 import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useTerminalWatcherEffects } from '../use-terminal-watcher-effects'
-import type { PendingWorktreeCreation } from '@/lib/pending-worktree-creation'
+import { useTerminalWatcherEffects } from './workbench/use-terminal-watcher-effects'
+import type { PendingWorktreeCreation } from '../../lib/workspace/creation/pending-worktree-creation'
 import {
   claimEmptyWorkspaceDefaultSurface,
   releaseEmptyWorkspaceDefaultSurface
-} from '@/lib/empty-workspace-default-surface-claims'
+} from '../../lib/workspace/activation/initial-surface/empty-workspace-default-surface-claims'
 
 const mocks = vi.hoisted(() => {
   const storeTabsByWorktree: Record<string, unknown[]> = {}
@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => {
 vi.mock('@/store', () => {
   const getState = () => ({
     activeWorktreeId: 'wt-1',
+    getKnownWorktreeById: () => undefined,
     tabsByWorktree: mocks.storeTabsByWorktree,
     closedTerminalTabTombstonesByTabId: mocks.storeClosedRecords,
     pendingWorktreeCreations: mocks.storePendingCreations
@@ -34,24 +35,27 @@ vi.mock('@/store', () => {
   return {
     useAppStore: Object.assign(
       (selector: (state: ReturnType<typeof getState>) => unknown) => selector(getState()),
-      { getState }
+      { getState, subscribe: () => () => undefined }
     )
   }
 })
-vi.mock('@/lib/worktree-agent-activation-gate', () => ({
+vi.mock('@/store/terminals/tabs/creation/terminal-tab-create-through-layout-owner', () => ({
+  createInitialTerminalThroughLayoutOwner: () => false
+}))
+vi.mock('../../lib/workspace/activation/worktree-agent-activation-gate', () => ({
   gateWorktreeAgentActivation: mocks.gate
 }))
 vi.mock('@/lib/agent-session/launch/structured-agent-session-launch-status', () => ({
   hasStructuredAgentLaunchInWorktree: (worktreeId: string) =>
     ['claude', 'codex', 'grok'].some((agent) => mocks.launchStatus(worktreeId, agent) !== 'idle')
 }))
-vi.mock('@/lib/resume-sleeping-agent-session', () => ({
+vi.mock('../../lib/agent-session/resume/resume-sleeping-agent-session', () => ({
   resumeSleepingAgentSessionsForWorktree: mocks.resume
 }))
-vi.mock('@/lib/workspace-terminal-host-authority', () => ({
+vi.mock('../../lib/workspace/ownership/workspace-terminal-host-authority', () => ({
   createWorkspaceTerminalHostAuthoritySelector: () => () => mocks.authority
 }))
-vi.mock('../terminal-pane/terminal-parked-tab-watchers', () => ({
+vi.mock('../terminal-pane/parking/output-watchers/terminal-parked-tab-watchers', () => ({
   pruneParkedTerminalWatchers: vi.fn(),
   terminalWatcherLiveWorkspaceIds: () => new Set(),
   syncParkedTerminalTabWatchersForWorkspaces: vi.fn(),
@@ -95,6 +99,19 @@ function Watcher({ restored = true, hydrated = false, worktreeId = 'wt-1' } = {}
     evictionExemptTerminalTabIds: new Set(),
     getEffectiveLayoutForWorktree: () => undefined,
     groupsByWorktree: {},
+    terminalWorktreeHiddenSinceRef: { current: new Map() },
+    measuringTerminalWorktreeIdsRef: { current: new Set() },
+    terminalWorktreeParkCooldownUntilRef: { current: new Map() },
+    terminalWorktreeParkingTimersRef: { current: new Map() },
+    backgroundMountTabIdsByWorktreeRef: { current: new Map() },
+    mountedWorktreeMembershipRevision: 0,
+    activationDeferralPlanRevision: 0,
+    workspaceSurfaceIdSet: new Set([]),
+    terminalRetentionBudgetEnabled: false,
+    folderWorkspaces: [],
+    workspaceSurfaces: [],
+    activeWorktreeDeferralHostId: null,
+    visibleWorkspaceSplitGroup: null,
     measurableBackgroundWorktreeIdsRef: { current: new Set() },
     mountedWorktreeIdsRef: { current: new Set() },
     pairedRuntimeParkingEnvironmentIds: new Set(),
@@ -106,7 +123,8 @@ function Watcher({ restored = true, hydrated = false, worktreeId = 'wt-1' } = {}
     terminalProviderSnapshotCapabilityRevision: 0,
     terminalSshParkingEnabled: false,
     terminalTitleSnapshotAuthorityEnabled: false
-  })
+    // Why: this seeding path never reaches the tab-mutation actions, so the fixture omits them.
+  } as unknown as Parameters<typeof useTerminalWatcherEffects>[0])
   return null
 }
 

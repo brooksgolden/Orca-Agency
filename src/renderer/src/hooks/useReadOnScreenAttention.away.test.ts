@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useReadOnScreenAttention } from './useReadOnScreenAttention'
+import { useReadOnScreenAttention } from '../attention/useReadOnScreenAttention'
 import { useAppStore } from '../store'
-import { makeTab, makeTabGroup, makeUnifiedTab } from '../store/slices/store-session-test-harness'
-import { makePaneKey } from '../../../shared/stable-pane-id'
-import { createNotificationsApi } from '../web/preload-api/web-notifications-api'
+import { makeTab } from '../store/terminals/testing/terminal-tab.test-fixture'
+import { makeTabGroup, makeUnifiedTab } from '../store/slices/tabs/tab-group.test-fixture'
+import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import { createNotificationsApi } from '../web/preload-api/app/web-notifications-api'
 
 const leaf = '11111111-1111-4111-8111-111111111111'
 const group = 'away-group'
@@ -50,8 +52,8 @@ beforeEach(() => {
     terminalLayoutsByTabId: {
       'away-tab': { root: { type: 'leaf', leafId: leaf }, activeLeafId: leaf, expandedLeafId: null }
     },
-    agentStatusByPaneKey: {},
-    retainedAgentsByPaneKey: {},
+    agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({})),
+    agentConversationsByPaneKey: {},
     acknowledgedAgentsByPaneKey: {},
     unreadAgentCompletionPanes: {},
     unreadTerminalTabs: {},
@@ -168,7 +170,10 @@ it('ignores unrelated writes while away but queries for a new completion', async
 })
 
 it('does not query presence for a visible pane without attention', async () => {
-  useAppStore.setState({ agentStatusByPaneKey: {}, unreadAgentCompletionPanes: {} })
+  useAppStore.setState({
+    agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({})),
+    unreadAgentCompletionPanes: {}
+  })
   renderHook(() => useReadOnScreenAttention())
   await act(async () => window.dispatchEvent(new Event('focus')))
   expect(readAway).not.toHaveBeenCalled()
@@ -218,7 +223,7 @@ it.each([false, true])('preserves manual unread across return signals (web=%s)',
   renderHook(() => useReadOnScreenAttention())
   await act(async () => {})
   act(() => useAppStore.getState().unacknowledgeAgents([pane]))
-  const turn = useAppStore.getState().agentStatusByPaneKey[pane]!.stateStartedAt
+  const turn = useAppStore.getState().agentStatusByPaneKey.get(pane)!.stateStartedAt
   dismiss.mockClear()
   await act(async () => window.dispatchEvent(new Event('focus')))
   const input = new Event('pointerdown')
@@ -236,25 +241,33 @@ it('keeps a selected grid card bell unread while away and clears only that card 
     activeSessionGridTabId: 'away-tab',
     sessionsGridFilter: 'all',
     sessionsGridHiddenTabIds: [],
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({})),
     unreadAgentCompletionPanes: {},
     unreadTerminalTabs: { 'away-tab': true, 'other-tab': true }
   })
-  const readOnScreen = vi.spyOn(useAppStore.getState(), 'readOnScreenAttention')
-  renderHook(() => useReadOnScreenAttention())
-  await act(async () => {})
-  expect(readAway).toHaveBeenCalledTimes(1)
-  expect(useAppStore.getState().unreadTerminalTabs['away-tab']).toBe(true)
-  readAway.mockResolvedValue(false)
-  await act(async () => window.dispatchEvent(new Event('focus')))
-  expect(useAppStore.getState().unreadTerminalTabs['away-tab']).toBeUndefined()
-  expect(readOnScreen).toHaveBeenCalledWith(
-    expect.objectContaining({
-      targets: [expect.objectContaining({ worktreeId: 'away-workspace' })]
-    }),
-    expect.anything()
-  )
-  expect(useAppStore.getState().unreadTerminalTabs['other-tab']).toBe(true)
+  const originalReadOnScreen = useAppStore.getState().readOnScreenAttention
+  // Why: useAppStore state is a read-only chunked Proxy, so vi.spyOn cannot redefine the action; the
+  // scan reads store.getState().readOnScreenAttention on every call, so swapping it in with setState reaches the wrapper.
+  const readOnScreen = vi.fn(originalReadOnScreen)
+  useAppStore.setState({ readOnScreenAttention: readOnScreen })
+  try {
+    renderHook(() => useReadOnScreenAttention())
+    await act(async () => {})
+    expect(readAway).toHaveBeenCalledTimes(1)
+    expect(useAppStore.getState().unreadTerminalTabs['away-tab']).toBe(true)
+    readAway.mockResolvedValue(false)
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    expect(useAppStore.getState().unreadTerminalTabs['away-tab']).toBeUndefined()
+    expect(readOnScreen).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targets: [expect.objectContaining({ worktreeId: 'away-workspace' })]
+      }),
+      expect.anything()
+    )
+    expect(useAppStore.getState().unreadTerminalTabs['other-tab']).toBe(true)
+  } finally {
+    useAppStore.setState({ readOnScreenAttention: originalReadOnScreen })
+  }
 })
 
 it('rechecks the selected grid card when a pending presence query resolves', async () => {

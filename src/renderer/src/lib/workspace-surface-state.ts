@@ -1,6 +1,6 @@
 import type { AppState } from '@/store/types'
-import type { TabGroupLayoutNode } from '../../../shared/tab-types'
-import { getEffectiveLayoutForWorktree } from '@/components/terminal/split-group-mount'
+import type { TabGroupLayoutNode } from '../../../shared/workspace-layout/tab-groups/tab-types'
+import { getEffectiveLayoutForWorktree } from '@/components/terminal/workspace-mounting/split-group-mount'
 
 /** Match the mounted renderer, including workspaces with a synthetic single-group layout. */
 export function effectiveWorkspaceLayouts(

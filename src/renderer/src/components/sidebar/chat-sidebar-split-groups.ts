@@ -1,7 +1,7 @@
 import { collectWorkspaceIds, type WorkspaceSplitGroup } from '@/lib/workspace-split-layout'
 import { compareChatSidebarRows } from './chat-sidebar-rows'
 import { chatHasWorkingTurn, type ChatSidebarRow } from './chat-sidebar-types'
-import type { ExecutionHostId } from '../../../../shared/execution-host'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 
 export type FocusedChatWorkspace = {
   worktreeId: string | null

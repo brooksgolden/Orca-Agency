@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createTestStore, makeTab, makeWorktree, seedStore } from './store-test-helpers'
+import { createTestStore, seedStore } from '../testing/app-store-test-fixture'
+import { makeTab } from '@/store/terminals/testing/terminal-tab.test-fixture'
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
 
 afterEach(() => vi.useRealTimers())
 

@@ -1,9 +1,9 @@
-import { collectRuntimePaneLeafIds } from '../../../../shared/runtime-pane-title-leaf-id'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
+import { collectRuntimePaneLeafIds } from '../../../../shared/workspace-layout/terminal-topology/runtime-pane-title-leaf-id'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 import type { Worktree } from '../../../../shared/worktree/types'
-import type { AiVaultSession } from '../../../../shared/ai-vault-types'
-import type { ExecutionHostId } from '../../../../shared/execution-host'
+import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { savedClaudeResume } from './chat-sidebar-claude-resume'
 import { chatLiveSession } from './chat-sidebar-session-snapshot'
 import {
@@ -33,18 +33,20 @@ export function savedClaudeTabRow(args: {
   const matches = collectRuntimePaneLeafIds(state.terminalLayoutsByTabId[tab.id]?.root).flatMap(
     (leafId) => {
       const paneKey = makePaneKey(tab.id, leafId)
-      const live = state.agentStatusByPaneKey[paneKey]
+      const live = state.agentStatusByPaneKey.get(paneKey)
       const saved = state.sleepingAgentSessionsByPaneKey[paneKey]
       const sleeping =
         saved?.worktreeId === worktree.id && (!saved.tabId || saved.tabId === tab.id)
           ? saved
           : undefined
-      const prior = state.retainedAgentsByPaneKey[paneKey]
-      const retained =
-        prior?.worktreeId === worktree.id && prior.tab.id === tab.id ? prior : undefined
+      const retained = state.agentConversationsByPaneKey?.[paneKey]
+      const conversation =
+        retained?.worktreeId === worktree.id && retained.executionHostId === hostId
+          ? retained
+          : undefined
       const reported =
-        live?.providerSession ?? sleeping?.providerSession ?? retained?.entry.providerSession
-      const agent = live?.agentType ?? sleeping?.agent ?? retained?.agentType
+        live?.providerSession ?? sleeping?.providerSession ?? conversation?.providerSession
+      const agent = live?.agentType ?? sleeping?.agent ?? conversation?.agent
       if (
         (agent && agent !== 'claude' && agent !== 'unknown') ||
         (reported && reported.id !== launcherSessionId)
@@ -72,7 +74,12 @@ export function savedClaudeTabRow(args: {
   const key = chatSessionKey(hostId, 'claude', session.sessionId)
   return {
     id: key,
-    aliases: [chatFallbackId(hostId, tab.id), chatFallbackId(hostId, proof.paneKey)],
+    // Why: a name given before the resume was stored under the launcher's session key.
+    aliases: [
+      chatSessionKey(hostId, 'claude', proof.sessionId),
+      chatFallbackId(hostId, tab.id),
+      chatFallbackId(hostId, proof.paneKey)
+    ],
     sessionKey: key,
     agentType: 'claude',
     title: session.title,

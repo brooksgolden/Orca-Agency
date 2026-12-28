@@ -1,3 +1,4 @@
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { describe, expect, it } from 'vitest'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
 import { chatSidebarPreferencePatch } from './chat-sidebar-identity'
@@ -43,7 +44,7 @@ function freshChat(agent: 'claude' | 'codex') {
   })
   return {
     state,
-    entry: state.agentStatusByPaneKey[paneKey],
+    entry: state.agentStatusByPaneKey.get(paneKey)!,
     key: chatSessionKey('local', agent, 'empty-session')
   }
 }
@@ -62,7 +63,7 @@ describe('unprompted agent tabs', () => {
   it('does not treat a title-only idle agent label as a user prompt', () => {
     const { state } = freshChat('claude')
     const leafId = '77777777-7777-4777-8777-777777777777'
-    state.agentStatusByPaneKey = {}
+    state.agentStatusByPaneKey = acceptedAgentStatuses(Object.entries({}))
     state.ptyIdsByTabId = { empty: ['pty-empty'] }
     state.runtimePaneTitlesByTabId = { empty: { 1: 'Claude Code' } }
     state.terminalLayoutsByTabId = {
@@ -73,7 +74,7 @@ describe('unprompted agent tabs', () => {
 
   it('keeps a slept agent conversation from its saved prompt before scanning', () => {
     const { state, entry } = freshChat('claude')
-    state.agentStatusByPaneKey = {}
+    state.agentStatusByPaneKey = acceptedAgentStatuses(Object.entries({}))
     state.sleepingAgentSessionsByPaneKey = {
       [entry.paneKey]: {
         paneKey: entry.paneKey,
@@ -119,7 +120,7 @@ describe('unprompted agent tabs', () => {
       state.settings!.chatSidebar = recorded
       const closing = buildChatSidebarRows(state, [], 4_000)
       state.tabsByWorktree = {}
-      state.agentStatusByPaneKey = {}
+      state.agentStatusByPaneKey = acceptedAgentStatuses(Object.entries({}))
       state.settings!.chatSidebar = {
         ...recorded,
         ...closedChatSidebarPatch(closing, [], recorded, 4_000)

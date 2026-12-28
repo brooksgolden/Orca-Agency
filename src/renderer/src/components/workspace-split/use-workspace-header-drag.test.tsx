@@ -15,7 +15,7 @@ vi.mock('./workspace-pane-pointer-drag', () => ({
   dispatchWorkspacePanePointerDrop: drag.drop,
   dispatchWorkspacePanePointerClear: drag.clear
 }))
-vi.mock('../browser-pane/host-guest/webview-registry', () => ({
+vi.mock('../browser-pane/host-guest/drag/webview-drag-passthrough', () => ({
   acquireWebviewsDragPassthrough: () => drag.release
 }))
 

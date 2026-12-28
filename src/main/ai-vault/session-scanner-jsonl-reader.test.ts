@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { isAiVaultScanCancelledError } from '../../shared/ai-vault-types'
-import { consumeCompleteJsonlLines } from './session-scanner-jsonl-reader'
-import { MAX_SESSION_TRANSCRIPT_RECORD_BYTES } from './session-transcript-record-budget'
+import { isAiVaultScanCancelledError } from '../../shared/ai-vault/contracts/ai-vault-types'
+import { consumeCompleteJsonlLines } from './parsing/session-scanner-jsonl-reader'
+import { MAX_SESSION_TRANSCRIPT_RECORD_BYTES } from './transcripts/session-transcript-record-budget'
 
 type ChunkSource = {
   chunks: Buffer[]
@@ -11,10 +11,13 @@ type ChunkSource = {
   beforeChunk?: (index: number) => void
 }
 
-const source = vi.hoisted(
-  (): ChunkSource => ({ chunks: [], closed: false, opens: 0, signal: null })
-)
-vi.mock('../native-chat/wsl-transcript-fs-access', () => ({
+const source = vi.hoisted((): ChunkSource => ({
+  chunks: [],
+  closed: false,
+  opens: 0,
+  signal: null
+}))
+vi.mock('../native-chat/transcript-filesystem/wsl-transcript-fs-access', () => ({
   openTranscriptReadStream: async function* (
     _path: string,
     _options: unknown,

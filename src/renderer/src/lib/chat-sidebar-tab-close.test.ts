@@ -10,7 +10,7 @@ import {
   chatTab,
   chatWorktree
 } from '@/components/sidebar/chat-sidebar-test-fixtures'
-import { createTestStore } from '@/store/slices/store-test-helpers'
+import { createTestStore } from '@/store/testing/app-store-test-fixture'
 
 describe('closed chat sidebar lifecycle', () => {
   it('marks an idle chat Done only after its tab actually closes', async () => {

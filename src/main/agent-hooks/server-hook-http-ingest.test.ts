@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AgentHookServer, _internals } from './server'
-import { AGENT_STATUS_MAX_FIELD_LENGTH } from '../../shared/agent-status-types'
-import { makePaneKey } from '../../shared/stable-pane-id'
-import { buildBody, PANE, LEAF_2, LEAF_3 } from './server.test-fixtures'
+import { AgentHookServer, _internals } from './server/agent-hook-server'
+import { AGENT_STATUS_MAX_FIELD_LENGTH } from '../../shared/agent-status/contracts/agent-status-field-normalization'
+import { makePaneKey } from '../../shared/workspace-layout/stable-pane-id'
+import { buildBody, PANE, LEAF_2, LEAF_3 } from './server/testing/server.test-fixtures'
 
 const { getCohortAtEmitMock, trackMock } = vi.hoisted(() => ({
   getCohortAtEmitMock: vi.fn(),
@@ -274,7 +274,7 @@ describe('AgentHookServer listener replay', () => {
       })
 
       expect(server.getStatusSnapshot()[0]).toEqual(waiting)
-      expect(server._getStateForTests().claudeRunningNonAgentTaskPaneKeys.has(PANE)).toBe(true)
+      expect(server._getStateForTests().claudeRunningNonAgentTasksByPaneKey.has(PANE)).toBe(true)
       expect(server._getStateForTests().claudeActiveSessionCronPaneKeys.has(PANE)).toBe(true)
     } finally {
       server.stop()

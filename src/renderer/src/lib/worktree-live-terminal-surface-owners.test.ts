@@ -1,10 +1,9 @@
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../shared/layout-owner-switch'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { RuntimeTerminalSummary } from '../../../shared/runtime-types'
+import type { RuntimeTerminalSummary } from '../../../shared/terminal/runtime/runtime-terminal-contracts'
 import {
   indexLiveTerminalSurfaceOwners,
   readWorktreeLiveTerminalSurfaceOwners
-} from './worktree-live-terminal-surface-owners'
+} from './workspace/ownership/worktree-live-terminal-surface-owners'
 
 const WORKTREE_ID = 'repo::/worktree'
 const LEAF_ID = '11111111-1111-4111-8111-111111111111'
@@ -245,7 +244,8 @@ describe('live terminal surface owners', () => {
         requireFreshPtyLiveness: true,
         includeVisualLayouts: false,
         // Layout-owner build: main places the workspace's unshown live terminals first.
-        ...(ORCA_LAYOUT_OWNER_IS_MAIN ? { placeUnshownLiveTerminals: true } : {})
+        includePreview: false,
+        placeUnshownLiveTerminals: true
       }
     })
   })

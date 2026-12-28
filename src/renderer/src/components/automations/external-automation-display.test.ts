@@ -7,7 +7,7 @@ import {
   getExternalProviderLabel,
   getExternalRunStatusLabel,
   getExternalRunStatusVariant
-} from './external-automation-display'
+} from './external/external-automation-display'
 
 function manager(provider: 'hermes' | 'openclaw'): ExternalAutomationManager {
   return {

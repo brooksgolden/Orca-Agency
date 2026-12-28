@@ -1,12 +1,13 @@
 import React from 'react'
 
-import { lastEnteredDoneAt } from '@/components/dashboard/agent-finished-timestamp'
-import { useNow } from '@/hooks/use-now'
-import { formatShortTimeAgo } from '@/lib/short-time-ago'
+import { lastEnteredDoneAt } from '@/components/dashboard/rows/agent-finished-timestamp'
+import { useNow } from '@/lib/window-activity/use-now'
+import { formatShortTimeAgo } from '../../../../shared/time-format/short-time-ago'
 import { getIntlLocale, translate } from '@/i18n/i18n'
-import { projectGroupIdFromRepoId } from '../../../../shared/folder-workspace-worktree'
-import { useWorktreeActivityStatus } from './use-worktree-activity-status'
-import type { WorktreeCardController } from './use-worktree-card-controller'
+import { projectGroupIdFromRepoId } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
+import { useWorktreeActivityStatus } from './workspace-card/activity/use-worktree-activity-status'
+import type { WorktreeCardController } from './workspace-card/controller/use-worktree-card-controller'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 
 /** Project identity and the age of the latest finished agent in Status grouping. */
 export function WorktreeCardStatusContext({
@@ -30,7 +31,10 @@ function VisibleWorktreeCardStatusContext({
 
   const projectGroupId = card.repo?.projectGroupId ?? projectGroupIdFromRepoId(card.worktree.repoId)
   const projectName =
-    card.projectGroups.find((group) => group.id === projectGroupId)?.name ??
+    useAppStoreKey(
+      'projectGroups',
+      (groups) => groups.find((group) => group.id === projectGroupId)?.name
+    ) ??
     card.repo?.displayName ??
     translate('auto.components.sidebar.WorktreeCardStatusContext.unassigned', 'Unassigned')
   const latestCompletionAt = card.statusContextAgents.reduce((latest, agent) => {

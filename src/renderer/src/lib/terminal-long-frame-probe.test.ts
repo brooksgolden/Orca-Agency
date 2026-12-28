@@ -3,10 +3,10 @@ import { installTerminalLongFrameProbe } from './terminal-long-frame-probe'
 
 const recordBreadcrumb = vi.hoisted(() => vi.fn())
 const queuePressure = vi.hoisted(() => vi.fn())
-vi.mock('./crash-breadcrumb-recorder', () => ({
+vi.mock('../diagnostics/crash-reporting/crash-breadcrumb-recorder', () => ({
   recordRendererCrashBreadcrumb: recordBreadcrumb
 }))
-vi.mock('./pane-manager/pane-terminal-output-queue-registry', () => ({
+vi.mock('./pane-manager/terminal-output/pane-terminal-output-queue-registry', () => ({
   getTerminalOutputQueuePressure: queuePressure
 }))
 

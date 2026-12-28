@@ -1,42 +1,45 @@
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import React, { createContext, useContext, useMemo } from 'react'
-import { useShallow } from 'zustand/react/shallow'
-import { useAppStore } from '@/store'
-import { hasAwakeStructuredChat } from '@/store/slices/structured-chat-slept-at'
-import { StateIndicatorTooltip } from '@/components/StateIndicatorTooltip'
-import StatusIndicator from '@/components/sidebar/StatusIndicator'
+import { useShallow } from '@/store/shallow'
+import { useAppStore } from '@/store/index'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
+import { recomputeOn } from '@/lib/recompute-on'
+import { readLiveRuntimePaneTitlesRecord } from '@/store/keyed-subscriptions/live-tab-title-store'
+import { useLiveTabTitlesVersion } from '@/store/keyed-subscriptions/use-keyed-store-hooks'
+import { hasAwakeStructuredChat } from '@/store/slices/agent-status/structured-sessions/structured-chat-slept-at'
+import { StateIndicatorTooltip } from '@/components/agent/status/StateIndicatorTooltip'
+import StatusIndicator from '@/components/sidebar/workspace-card/surface/StatusIndicator'
+import '@/components/sidebar/workspace-card/activity/worktree-card-empty-inputs'
 import {
   buildExplicitEntriesByTabId,
   type TabPaneInputSources
-} from '../../../../shared/sidebar-list/smart-attention'
-import { isExplicitAgentStatusFresh } from '@/lib/agent-status'
-import { getLiveAgentStatusByWorktreeId } from '@/lib/worktree-activity-state'
+} from '../../../../shared/sidebar-list/sorting/smart-attention'
 import {
-  getWorktreeStatus,
-  getWorktreeStatusLabel,
-  type WorktreeStatus
-} from '@/lib/worktree-status'
+  isAgentStatusFresh,
+  AGENT_STATUS_STALE_AFTER_MS
+} from '../../../../shared/agent-status/contracts/agent-status-freshness'
+import { getLiveAgentStatusByWorktreeId } from '@/lib/workspace/activity/worktree-activity-state'
+import type { LiveAgentWorktreeStatus } from '../../../../shared/sidebar-list/feed-facts/workspace-activity-facts'
+import { getWorktreeStatus, getWorktreeStatusLabel } from '@/lib/workspace/activity/worktree-status'
+import { selectPaneForegroundAgentsForWorktree } from '@/components/sidebar/workspace-card/activity/worktree-card-status-inputs'
+import type { WorktreeStatus } from '../../../../shared/worktree/row-display/worktree-status-rollup'
 import {
   resolveRecentWorkspaceTabStatus,
   type RecentWorkspaceTabRow
-} from '@/lib/recent-workspace-tab-rows'
+} from '@/lib/workspace/search/palette/recent-workspace-tab-rows'
 import {
   resolveTerminalTabAttentionBadge,
   terminalTabHasUnreadActivity
-} from '@/components/tab-bar/terminal-tab-activity-status'
-import {
-  TerminalTabAttentionBadgeGlyph,
-  terminalTabAttentionBadgeLabel
-} from '@/components/tab-bar/terminal-tab-attention-badge-glyph'
-import type { LiveAgentWorktreeStatus } from '@/lib/worktree-activity-state'
-import {
-  AGENT_STATUS_STALE_AFTER_MS,
-  type AgentStatusEntry
-} from '../../../../shared/agent-status-types'
-import { parsePaneKey } from '../../../../shared/stable-pane-id'
-import type { BrowserWorkspace } from '../../../../shared/browser-workspace-types'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
+} from '@/components/tab-bar/terminal-tabs/terminal-tab-activity-status'
+import { useTranslate } from '@/i18n/use-translate'
+
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
+import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import type { BrowserWorkspace } from '../../../../shared/browser/workspaces/browser-workspace-types'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
+import { TerminalTabAttentionBadgeGlyph } from '@/components/tab-bar/terminal-tab-attention-badge-glyph'
 import type { Worktree } from '../../../../shared/worktree/types'
-import { useNow } from '@/hooks/use-now'
+import { useNow } from '@/lib/window-activity/use-now'
 
 /** Confines the app's hottest status subscriptions here so only the dots re-render on their churn. */
 type PaletteLiveStatus = {
@@ -59,14 +62,15 @@ export function PaletteLiveStatusProvider({
   active,
   children
 }: {
-  /** Open, or still animating closed — matches the palette's own status-input gate. */
+  /** Open, or still animating closed â€” matches the palette's own status-input gate. */
   active: boolean
   children: React.ReactNode
 }): React.JSX.Element {
   const now = useNow(30_000, active)
+  const liveTitlesVersion = useLiveTabTitlesVersion(active)
   const {
     agentStatusByPaneKey,
-    runtimePaneTitlesByTabId,
+    runtimePaneTitlesByTabId: baselineRuntimePaneTitlesByTabId,
     ptyIdsByTabId,
     terminalLayoutsByTabId,
     tabsByWorktree,
@@ -74,7 +78,18 @@ export function PaletteLiveStatusProvider({
     migrationUnsupportedByPtyId,
     unreadTerminalTabs,
     unreadAgentCompletionPanes
-  } = useAppStore(
+  } = useAppStoreFields(
+    [
+      'agentStatusByPaneKey',
+      'runtimePaneTitlesByTabId',
+      'ptyIdsByTabId',
+      'terminalLayoutsByTabId',
+      'tabsByWorktree',
+      'browserTabsByWorktree',
+      'migrationUnsupportedByPtyId',
+      'unreadTerminalTabs',
+      'unreadAgentCompletionPanes'
+    ],
     useShallow((s) =>
       active
         ? {
@@ -91,7 +106,18 @@ export function PaletteLiveStatusProvider({
         : EMPTY_LIVE_INPUTS
     )
   )
-  const statusEpoch = useAppStore((s) => (active ? s.agentStatusEpoch : 0))
+  const runtimePaneTitlesByTabId = useMemo(
+    () =>
+      recomputeOn([liveTitlesVersion], () =>
+        active
+          ? readLiveRuntimePaneTitlesRecord(baselineRuntimePaneTitlesByTabId)
+          : baselineRuntimePaneTitlesByTabId
+      ),
+    [active, baselineRuntimePaneTitlesByTabId, liveTitlesVersion]
+  )
+  const statusEpoch = useAppStoreKey('agentStatusEpoch', (agentStatusEpoch) =>
+    active ? agentStatusEpoch : 0
+  )
 
   const value = useMemo<PaletteLiveStatus>(() => {
     // Share one freshness tick so worktree state and its done dot cannot expire at different times.
@@ -160,7 +186,7 @@ function buildLiveAgentStatusPaneIdsByTabId(
       }
       if (
         entry.restoredUnconfirmed !== true &&
-        !isExplicitAgentStatusFresh(entry, now, AGENT_STATUS_STALE_AFTER_MS)
+        !isAgentStatusFresh(entry, now, AGENT_STATUS_STALE_AFTER_MS)
       ) {
         stalePaneIds.add(paneId)
         continue
@@ -178,7 +204,7 @@ function buildLiveAgentStatusPaneIdsByTabId(
 }
 
 const EMPTY_LIVE_INPUTS = Object.freeze({
-  agentStatusByPaneKey: {},
+  agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({})),
   runtimePaneTitlesByTabId: {},
   ptyIdsByTabId: {},
   terminalLayoutsByTabId: {},
@@ -200,8 +226,13 @@ export function PaletteWorktreeStatusDot({
   worktree: Pick<Worktree, 'id'>
 }): React.JSX.Element | null {
   const live = useLiveStatus()
-  const hasStructuredChat = useAppStore((s) =>
-    hasAwakeStructuredChat(s.unifiedTabsByWorktree[worktree.id], s.structuredChatSleptAtByPaneKey)
+  const hasStructuredChat = useAppStoreFields(
+    ['unifiedTabsByWorktree', 'structuredChatSleptAtByPaneKey'],
+    (s) =>
+      hasAwakeStructuredChat(s.unifiedTabsByWorktree[worktree.id], s.structuredChatSleptAtByPaneKey)
+  )
+  const paneForegroundAgentByPaneKey = useAppStore((s) =>
+    selectPaneForegroundAgentsForWorktree(s, worktree.id)
   )
   if (!live) {
     return null
@@ -216,7 +247,8 @@ export function PaletteWorktreeStatusDot({
       hasStructuredChat,
       agentStatusPaneIdsByTabId: live.agentStatusPaneIdsByTabId,
       stalePaneIdsByTabId: live.stalePaneIdsByTabId,
-      terminalLayoutsByTabId: live.paneSources.terminalLayoutsByTabId
+      terminalLayoutsByTabId: live.paneSources.terminalLayoutsByTabId,
+      paneForegroundAgentByPaneKey
     }
   )
   return (
@@ -227,7 +259,7 @@ export function PaletteWorktreeStatusDot({
   )
 }
 
-/** Share the tab strip’s attention ladder for recent chat/terminal rows. */
+/** Share the tab stripâ€™s attention ladder for recent chat/terminal rows. */
 export function PaletteRecentTabStatusDot({
   row,
   fallback
@@ -235,6 +267,7 @@ export function PaletteRecentTabStatusDot({
   row: RecentWorkspaceTabRow | null
   fallback: React.ReactNode
 }): React.JSX.Element {
+  const t = useTranslate()
   const live = useLiveStatus()
   const terminalTabId = row?.terminalTab?.id
   const status: WorktreeStatus | null =
@@ -253,7 +286,11 @@ export function PaletteRecentTabStatusDot({
   if (badge == null) {
     return <>{fallback}</>
   }
-  const statusLabel = terminalTabAttentionBadgeLabel(badge)
+  const statusLabel =
+    badge === 'unread'
+      ? // Reuse the translated tab-bar label for the same unread signal.
+        t('auto.components.tab.bar.TerminalTabLeadingIcon.7ab2964bea', 'Unread agent completion')
+      : getWorktreeStatusLabel(badge)
   // Why: the outer hit target owns the tooltip because the overlaid pip ignores pointer events.
   return (
     <StateIndicatorTooltip label={statusLabel}>

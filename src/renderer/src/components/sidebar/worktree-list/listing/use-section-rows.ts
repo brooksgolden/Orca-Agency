@@ -1,133 +1,76 @@
-import { selectWslHostsServing } from '../../use-wsl-hosts-enabled'
 import { useCallback, useMemo, useState } from 'react'
-import { shallow } from 'zustand/shallow'
-import { persistedUIValuesEqual } from '../../../../../../shared/persisted-ui-equality'
-import { useShallow } from 'zustand/react/shallow'
-import { useAppStore } from '@/store'
-import { useNow } from '@/hooks/use-now'
-import type { AppState } from '@/store/types'
-import type { Repo } from '../../../../../../shared/repo-types'
+import { useShallow } from '@/store/shallow'
+import { useAppStore } from '@/store/index'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
+import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
+import { selectSidebarLineageParentIdentities } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
+import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import {
   getLocalExecutionHostLabel,
   type ExecutionHostId
-} from '../../../../../../shared/execution-host'
-import { getHostDisplayLabelOverrides } from '../../../../../../shared/host-setting-overrides'
+} from '../../../../../../shared/execution-host/execution-host'
+import { getHostDisplayLabelOverrides } from '../../../../../../shared/execution-host/host-setting-overrides'
 import { planSidebarRows } from '../../../../../../shared/sidebar-list/sidebar-row-plan'
-import { createHostScopedRepoOf } from '../../../../../../shared/sidebar-list/sidebar-feed-index'
+import {
+  indexHiddenProjects,
+  NO_HIDDEN_PROJECTS
+} from '../../../../../../shared/project/catalog/hidden-projects'
+import { createHostScopedRepoOf } from '../../../../../../shared/sidebar-list/feed/sidebar-feed-index'
 import { createSidebarPRGroupReader } from '../grouping/pr-group-key'
 import { useEffectiveCollapsedGroups } from './use-collapsed-groups'
 import type { Row } from '../../../../../../shared/sidebar-list/row-types'
 import type { SectionRowsArgs } from './sidebar-list-model'
-import { getLogicalRepoOrderRankById } from '../../../../../../shared/project-section-order'
-import { getEmptyProjectPlaceholderRepoIds } from '../../../../../../shared/sidebar-list/empty-project-placeholder-repos'
+import { getLogicalRepoOrderRankById } from '../../../../../../shared/sidebar-list/sections/project-section-order'
+import { useEmptyProjectPlaceholderRepoIds } from './use-empty-project-placeholders'
 import {
   deferHostSectionCollapse,
   scopeHostSectionCollapse
-} from '../../../../../../shared/sidebar-list/host-section-collapse'
-import { addHostSectionRows } from '../../../../../../shared/sidebar-list/host-section-rows'
-import { collectRenderedSidebarRowKeys } from './rendered-row-keys'
+} from '../../../../../../shared/sidebar-list/hosts/host-section-collapse'
+import { addHostSectionRows } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
+import { mayDrawHostSections } from '../../../../../../shared/sidebar-list/hosts/host-filtering'
 import {
   mergeDraggedHostSectionOrder,
   orderHostSectionOptions
-} from '../../../../../../shared/sidebar-list/host-section-order'
-import type { ExecutionHostRegistryEntry } from '../../../../../../shared/execution-host-registry'
+} from '../../../../../../shared/sidebar-list/hosts/host-section-order'
+import type { ExecutionHostRegistryEntry } from '../../../../../../shared/execution-host/execution-host-registry-entry'
+import { createSidebarHostLabelsSelector } from '../controls/sidebar-host-options'
 import {
-  type SidebarHostOption,
-  buildSidebarHostOptions,
-  sidebarHostSemantics,
-  createSidebarHostLabelsSelector
-} from '../../sidebar-host-options'
-import { selectPendingWorktreeCreationKeys } from './pending-worktree-creation-keys'
-import { buildWorktreeComparator } from '../../../../../../shared/sidebar-list/smart-sort'
-import { selectWorktreesByRepo } from '@/store/workspace-record-selectors'
+  selectPendingWorktreeCreationKeys,
+  toPendingCreationRefs
+} from './pending-worktree-creation-keys'
+import { buildLaneRankComparator } from './sidebar-workspace-ranking'
 
-function createSidebarHostOptionsSelector() {
-  let inputs: readonly unknown[] = []
-  let result: SidebarHostOption[] = []
-  return (
-    state: AppState,
-    repos: readonly Repo[],
-    settings: AppState['settings'],
-    hostLabelOverrides: Parameters<typeof buildSidebarHostOptions>[0]['hostLabelOverrides']
-  ): SidebarHostOption[] => {
-    const nextInputs = [
-      repos,
-      state.sshTargetLabels,
-      state.sshConnectionStates,
-      settings,
-      state.runtimeStatusByEnvironmentId,
-      state.runtimeEnvironments,
-      hostLabelOverrides,
-      state.wslHostStatuses,
-      selectWslHostsServing(state),
-      state.wslHostServerFiles === 'missing'
-    ]
-    if (shallow(inputs, nextInputs)) {
-      return result
-    }
-    inputs = nextInputs
-    const next = buildSidebarHostOptions({
-      repos,
-      sshTargetLabels: state.sshTargetLabels,
-      sshConnectionStates: state.sshConnectionStates,
-      settings,
-      runtimeEnvironments: state.runtimeEnvironments,
-      runtimeStatusByEnvironmentId: state.runtimeStatusByEnvironmentId,
-      hostLabelOverrides,
-      wslHostStatuses: state.wslHostStatuses,
-      wslHostsEnabled: selectWslHostsServing(state),
-      wslHostServerFilesMissing: state.wslHostServerFiles === 'missing'
-    })
-    if (!persistedUIValuesEqual(result.map(sidebarHostSemantics), next.map(sidebarHostSemantics))) {
-      result = next
-    }
-    return result
-  }
-}
+const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
+const EMPTY_WORKSPACE_STATUSES: SectionRowsArgs['workspaceStatuses'] = []
+import { foldEveryLineageGroup } from '../../../../../../shared/sidebar-list/lineage/fold-lineage-groups'
+import { isOpenChatBranchesEnabled } from '../../workspace-card/activity/worktree-open-chat-branches'
+import { createSidebarHostOptionsSelector } from './use-section-rows-host-options'
 
 export function useSidebarSectionRows(args: SectionRowsArgs) {
   const { repos, worktrees, repoMap, defaultHostId } = args
-  const recentSortNow = useNow(
-    60_000,
-    args.groupBy === 'workspace-status' &&
-      args.sortBy === 'recent' &&
-      args.visibleFolderWorkspacesForRows.length > 0
-  )
-  const worktreesByRepo = useAppStore((s) => selectWorktreesByRepo(s))
-  const workspaceHostOrder = useAppStore((s) => s.workspaceHostOrder)
-  const setWorkspaceHostOrder = useAppStore((s) => s.setWorkspaceHostOrder)
+  const lineageParentIdentities = useAppStoreWithHostStatuses(selectSidebarLineageParentIdentities)
+  const workspaceHostOrder = useAppStoreKey('workspaceHostOrder')
+  const { setWorkspaceHostOrder } = getAppStoreState()
 
   // Why: manual header order is bound to state.repos; Recent/Smart derive order from the sorted worktree stream.
-  const repoOrder = useMemo(
-    () => getLogicalRepoOrderRankById(repos.map((repo) => repo.id)),
-    [repos]
-  )
   const allRepoIds = useMemo(() => repos.map((r) => r.id), [repos])
-  const placeholderRepoIds = useMemo(
-    () =>
-      getEmptyProjectPlaceholderRepoIds({
-        groupBy: args.groupBy,
-        repos: args.visibleReposForRows,
-        worktreesByRepo,
-        visibleWorktrees: worktrees,
-        filterRepoIds: args.filterRepoIds
-      }),
-    [args.filterRepoIds, args.groupBy, args.visibleReposForRows, worktrees, worktreesByRepo]
-  )
+  const repoOrder = useMemo(() => getLogicalRepoOrderRankById(allRepoIds), [allRepoIds])
+  const placeholderRepoIds = useEmptyProjectPlaceholderRepoIds({
+    groupBy: args.groupBy,
+    repos,
+    visibleRepos: args.visibleReposForRows,
+    visibleWorktrees: worktrees,
+    filterRepoIds: args.filterRepoIds,
+    defaultHostId
+  })
 
   // Why: subscribe on a flat key array (useShallow) so progress ticks don't rebuild the whole row model.
-  const pendingCreationKeys = useAppStore(
+  const pendingCreationKeys = useAppStoreFields(
+    ['pendingWorktreeCreations'],
     useShallow((s) => selectPendingWorktreeCreationKeys(s.pendingWorktreeCreations))
   )
   const pendingCreations = useMemo(
-    () =>
-      pendingCreationKeys.map((key) => {
-        const separator = key.indexOf(' ')
-        return {
-          creationId: key.slice(0, separator),
-          repoId: key.slice(separator + 1)
-        }
-      }),
+    () => toPendingCreationRefs(pendingCreationKeys),
     [pendingCreationKeys]
   )
   const hostLabelOverrides = useMemo(
@@ -136,30 +79,40 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
   )
   const selectHostOptions = useMemo(() => createSidebarHostOptionsSelector(), [])
   const selectHostLabels = useMemo(() => createSidebarHostLabelsSelector(), [])
-  const hostOptions = useAppStore((state) =>
-    selectHostOptions(state, repos, args.settings, hostLabelOverrides)
+  useUiLanguageRevision()
+  const hostOptions = useAppStoreWithHostStatuses((state, statuses) =>
+    selectHostOptions(state, statuses, repos, args.settings, hostLabelOverrides)
   )
-  const hostLabelById = useMemo(
-    () => selectHostLabels(hostOptions),
-    [hostOptions, selectHostLabels]
-  )
+  const hostLabelById = selectHostLabels(hostOptions)
 
   const hostScopedGroups =
     args.workspaceHostScope !== 'all' || args.visibleWorkspaceHostIds !== null
   // Same-id registrations on two hosts: each row and project header needs its own host's.
   const repoOfWorktree = useMemo(() => createHostScopedRepoOf(repos, repoMap), [repos, repoMap])
+  // PR cache and workspace statuses only affect grouping in their respective modes.
+  const prCacheForPlan = args.groupBy === 'pr-status' ? args.prCache : null
+  const workspaceStatusesForPlan =
+    args.groupBy === 'workspace-status' ? args.workspaceStatuses : EMPTY_WORKSPACE_STATUSES
+  // Why: lanes sort folder workspaces among worktrees by the same rank the list uses; rebuilt only when that order changes.
+  const laneComparator = useMemo(
+    () => buildLaneRankComparator(args.rankedIds, args.sortBy),
+    [args.rankedIds, args.sortBy]
+  )
   const rowPlan = useMemo(
     () =>
       planSidebarRows({
         groupBy: args.groupBy,
+        sortBy: args.sortBy,
         worktrees,
         repoMap,
+        repos,
         repoOfWorktree,
-        prGroupOf: createSidebarPRGroupReader(repoMap, args.prCache),
+        prGroupOf: createSidebarPRGroupReader(repoMap, prCacheForPlan),
         repoOrder,
-        workspaceStatuses: args.workspaceStatuses,
+        workspaceStatuses: workspaceStatusesForPlan,
         projectOrderBy: args.projectOrderBy,
         lineageById: args.worktreeLineageById,
+        lineageParentIdentities,
         worktreeMap: args.worktreeMap,
         nestLineage: true,
         projectGroups: args.visibleProjectGroupsForRows,
@@ -172,25 +125,27 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
         hostLabelById,
         defaultHostId,
         pinnedDisplayPolicy: args.pinnedDisplayPolicy,
-        statusLaneComparator:
-          args.groupBy === 'workspace-status' && args.sortBy === 'recent'
-            ? buildWorktreeComparator('recent', repoMap, recentSortNow, new Map())
-            : undefined,
-        filterRepoIds: args.filterRepoIds
+        laneComparator,
+        filterRepoIds: args.filterRepoIds,
+        hiddenProjects: args.ignoreHiddenProjects
+          ? NO_HIDDEN_PROJECTS
+          : indexHiddenProjects(repos, defaultHostId)
       }),
     [
       args.groupBy,
       args.sortBy,
-      recentSortNow,
+      laneComparator,
       worktrees,
+      repos,
       repoMap,
       repoOfWorktree,
-      args.prCache,
+      prCacheForPlan,
       defaultHostId,
       repoOrder,
-      args.workspaceStatuses,
+      workspaceStatusesForPlan,
       args.projectOrderBy,
       args.worktreeLineageById,
+      lineageParentIdentities,
       args.worktreeMap,
       args.projectGrouping,
       args.visibleProjectGroupsForRows,
@@ -201,7 +156,8 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
       pendingCreations,
       hostLabelById,
       args.pinnedDisplayPolicy,
-      args.filterRepoIds
+      args.filterRepoIds,
+      args.ignoreHiddenProjects
     ]
   )
   const effectiveCollapsedGroups = useEffectiveCollapsedGroups({
@@ -217,20 +173,35 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
     repoMap,
     worktreeMap: args.worktreeMap,
     worktreeLineageById: args.worktreeLineageById,
-    prCache: args.prCache,
-    workspaceStatuses: args.workspaceStatuses,
+    prCache: prCacheForPlan,
+    workspaceStatuses: workspaceStatusesForPlan,
     projectGroups: args.visibleProjectGroupsForRows,
     projectGrouping: args.projectGrouping,
     folderWorkspaces: args.visibleFolderWorkspacesForRows,
     defaultHostId
   })
-  const rowCollapsedGroups = useMemo(
-    () =>
-      hostScopedGroups
-        ? deferHostSectionCollapse(effectiveCollapsedGroups)
-        : effectiveCollapsedGroups,
-    [effectiveCollapsedGroups, hostScopedGroups]
-  )
+  // Why a boolean: host status updates rebuild hostOptions and must not re-render the plan.
+  const hostSectionsMayDraw = mayDrawHostSections({
+    hostOptions,
+    workspaceHostScope: args.workspaceHostScope,
+    visibleWorkspaceHostIds: args.visibleWorkspaceHostIds
+  })
+  // Open chats as branches folds every lineage group; the store's collapsed set stays as it was.
+  const openChatsAsBranches = isOpenChatBranchesEnabled(args.settings)
+  const rowCollapsedGroups = useMemo(() => {
+    const collapsed = hostScopedGroups
+      ? deferHostSectionCollapse(effectiveCollapsedGroups, hostSectionsMayDraw)
+      : effectiveCollapsedGroups
+    return openChatsAsBranches
+      ? foldEveryLineageGroup(rowPlan.occurrencePlan, collapsed)
+      : collapsed
+  }, [
+    effectiveCollapsedGroups,
+    hostScopedGroups,
+    hostSectionsMayDraw,
+    openChatsAsBranches,
+    rowPlan.occurrencePlan
+  ])
   const rows: Row[] = useMemo(
     () => rowPlan.render(rowCollapsedGroups),
     [rowPlan, rowCollapsedGroups]
@@ -262,11 +233,13 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
       collapsedHostKeys: effectiveCollapsedGroups,
       forceCollapseHosts: hostDragActive,
       // Why: projects/workspaces are the primary sidebar object; host sections are only an explicit host-filter view.
-      preferProjectGrouping: true
+      preferProjectGrouping: true,
+      getProjectGroupHostIds: rowPlan.getProjectGroupHostIds
     })
     return hostScopedGroups
       ? scopeHostSectionCollapse({
           rows: sectioned,
+          plannedRows: rows,
           collapsedGroups: effectiveCollapsedGroups
         })
       : sectioned
@@ -278,13 +251,9 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
     hostDragActive,
     hostScopedGroups,
     orderedHostOptions,
+    rowPlan.getProjectGroupHostIds,
     rows
   ])
-  const renderedSidebarRowKeys = useMemo(
-    () => collectRenderedSidebarRowKeys(sectionRows),
-    [sectionRows]
-  )
-
   const headerHostOptions: readonly ExecutionHostRegistryEntry[] = hostOptions
   return {
     occurrencePlan: rowPlan.occurrencePlan,
@@ -292,7 +261,6 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
     effectiveCollapsedGroups,
     rows,
     sectionRows,
-    renderedSidebarRowKeys,
     allRepoIds,
     placeholderRepoIds,
     handleReorderHostSections,

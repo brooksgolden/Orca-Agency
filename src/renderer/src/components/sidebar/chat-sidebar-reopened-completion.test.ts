@@ -1,5 +1,6 @@
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { describe, expect, it } from 'vitest'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { placeWorkspaceAtEdge } from '@/lib/workspace-split-layout'
 import { closedChatSidebarPatch } from '@/lib/chat-sidebar-tab-close'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
@@ -7,9 +8,9 @@ import { chatSidebarListItems } from './chat-sidebar-groups'
 import { chatSidebarPreferencePatch, chatCompletionEdit } from './chat-sidebar-identity'
 import { chatCompletionActivityTime } from './chat-sidebar-completion'
 import { chatSessionKey } from './chat-sidebar-types'
-import { resolveAgentStatusLiveEntryStateHistory } from '../../../../shared/agent-status-live-entry-state-history'
-import { normalizeAgentStatusEvent } from '@/hooks/ipc-events/normalize-agent-status-event'
-import { createTestStore } from '@/store/slices/store-test-helpers'
+import { resolveAgentStatusLiveEntryStateHistory } from '../../../../shared/agent-status/lifecycle/agent-status-live-entry-state-history'
+import { normalizeAgentStatusEvent } from '@/hooks/ipc-events/agent-status/normalize-agent-status-event'
+import { createTestStore } from '@/store/testing/app-store-test-fixture'
 import {
   chatRow,
   chatSession,
@@ -83,8 +84,8 @@ function restoredWorkingState() {
     throw new Error('Saved hook payload was rejected')
   }
   // Hydration marks non-Done rows unconfirmed; IPC carries this outside the parsed hook payload.
-  Object.assign(state.agentStatusByPaneKey[paneKey], payload, { restoredUnconfirmed: true })
-  expect(state.agentStatusByPaneKey[paneKey].sessionBoundary).toBeUndefined()
+  Object.assign(state.agentStatusByPaneKey.get(paneKey)!, payload, { restoredUnconfirmed: true })
+  expect(state.agentStatusByPaneKey.get(paneKey)!.sessionBoundary).toBeUndefined()
   return state
 }
 
@@ -97,7 +98,7 @@ describe('resuming a chat previously completed by tab close', () => {
   })
   it('does not turn a boot snapshot into prompt history on the next transition', () => {
     const state = restoredWorkingState()
-    const entry = state.agentStatusByPaneKey[paneKey]
+    const entry = state.agentStatusByPaneKey.get(paneKey)!
     const next = resolveAgentStatusLiveEntryStateHistory(
       entry,
       {
@@ -129,7 +130,7 @@ describe('resuming a chat previously completed by tab close', () => {
 
   it('clears Done when a real prompt confirms a restored working state with the same state clock', () => {
     const state = restoredWorkingState()
-    state.agentStatusByPaneKey[paneKey].stateStartedAt = 1_000
+    state.agentStatusByPaneKey.get(paneKey)!.stateStartedAt = 1_000
     const store = createTestStore()
     store.setState(state)
     store
@@ -140,7 +141,7 @@ describe('resuming a chat previously completed by tab close', () => {
         undefined,
         { updatedAt: 12_000, stateStartedAt: 1_000, turnStartedAt: 12_000 }
       )
-    expect(store.getState().agentStatusByPaneKey[paneKey]).toMatchObject({
+    expect(store.getState().agentStatusByPaneKey.get(paneKey)!).toMatchObject({
       stateHistory: [],
       stateObservedAt: 12_000,
       turnStartedAt: 12_000
@@ -224,7 +225,7 @@ describe('resuming a chat previously completed by tab close', () => {
     state.settings!.chatSidebar!.completed = {
       [sessionKey]: { done: true, at: 10_000, activityAt: 2_000 }
     }
-    const entry = state.agentStatusByPaneKey[paneKey]
+    const entry = state.agentStatusByPaneKey.get(paneKey)!
     Object.assign(entry, {
       state: 'working',
       sessionBoundary: false,
@@ -285,7 +286,7 @@ describe('resuming a chat previously completed by tab close', () => {
         aiVaultTitle: { agent: 'claude', sessionId, title: session.title }
       })
     ]
-    state.agentStatusByPaneKey = {}
+    state.agentStatusByPaneKey = acceptedAgentStatuses(Object.entries({}))
     expect(buildChatSidebarRows(state, [session], 13_000)[0]).toMatchObject({
       completed: true,
       timestamp: 2_000
@@ -352,7 +353,7 @@ describe('resuming a chat previously completed by tab close', () => {
 
   it('uses a real transcript prompt before hooks reconnect to the replacement tab', () => {
     const state = reopenedState()
-    state.agentStatusByPaneKey = {}
+    state.agentStatusByPaneKey = acceptedAgentStatuses(Object.entries({}))
     const prompted = {
       ...session,
       lastHumanTurnAt: new Date(12_000).toISOString(),

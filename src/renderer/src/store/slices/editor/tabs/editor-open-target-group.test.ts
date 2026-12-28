@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AppState } from '../../../types'
-import {
-  findTerminalOriginGroupId,
-  resolveTerminalOriginGroupId
-} from './editor-open-target-group'
+import { findTerminalOriginGroupId, resolveTerminalOriginGroupId } from './editor-open-target-group'
 
 type TargetState = Pick<
   AppState,

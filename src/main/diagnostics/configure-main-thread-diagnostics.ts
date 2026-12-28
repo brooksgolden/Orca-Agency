@@ -17,9 +17,9 @@ import { settledDiffCache } from '../git/source-control/git-read-cache-invalidat
 import {
   setTerminalLatencyCapture,
   setTerminalProducerFlowCapture
-} from '../ipc/crash-reporting-renderer-breadcrumbs'
+} from '../ipc/crash-reporting/crash-reporting-renderer-breadcrumbs'
 import { listRegisteredPtys } from '../memory/pty-registry'
-import { getSystemMemoryDetails } from '../crash-reporting/system-memory-details'
+import { getSystemMemoryDetails } from '../crash-reporting/memory/system-memory-details'
 
 function readMainThreadFocusContext(): {
   focusedWindowAtReport: boolean | null

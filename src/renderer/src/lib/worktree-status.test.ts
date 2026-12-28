@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { TerminalLayoutSnapshot } from '../../../shared/terminal-tab-types'
-import { getWorktreeStatus, getWorktreeStatusLabel, resolveWorktreeStatus } from './worktree-status'
+import type { TerminalLayoutSnapshot } from '../../../shared/workspace-layout/terminal-tab-types'
+import {
+  getWorktreeStatus,
+  getWorktreeStatusLabel,
+  resolveWorktreeStatus
+} from './workspace/activity/worktree-status'
 
 const LEAF_ID_1 = '11111111-1111-4111-8111-111111111111'
 const LEAF_ID_2 = '22222222-2222-4222-8222-222222222222'
@@ -163,22 +167,20 @@ describe('resolveWorktreeStatus', () => {
       ptyIdsByTabId: { 'tab-1': [] },
       hasPermission: false,
       hasLiveWorking: false,
-      hasLiveDone: false,
-      hasRetainedDone: false
+      hasLiveDone: false
     })
 
     expect(status).toBe('inactive')
   })
 
-  it('promotes to done when a retained done row is visible, even without a live pty', () => {
+  it('promotes to done when an explicit done row is visible, even without a live pty', () => {
     const status = resolveWorktreeStatus({
       tabs: [{ id: 'tab-1', title: 'bash' }],
       browserTabs: [],
       ptyIdsByTabId: { 'tab-1': [] },
       hasPermission: false,
       hasLiveWorking: false,
-      hasLiveDone: false,
-      hasRetainedDone: true
+      hasLiveDone: true
     })
 
     expect(status).toBe('done')
@@ -191,8 +193,7 @@ describe('resolveWorktreeStatus', () => {
       ptyIdsByTabId: {},
       hasPermission: false,
       hasLiveWorking: false,
-      hasLiveDone: false,
-      hasRetainedDone: false
+      hasLiveDone: false
     })
 
     expect(status).toBe('inactive')
@@ -205,8 +206,7 @@ describe('resolveWorktreeStatus', () => {
       ptyIdsByTabId: { 'web-terminal-host-tab-1': ['pty-1'] },
       hasPermission: false,
       hasLiveWorking: false,
-      hasLiveDone: false,
-      hasRetainedDone: false
+      hasLiveDone: false
     })
 
     expect(status).toBe('active')
@@ -219,8 +219,7 @@ describe('resolveWorktreeStatus', () => {
       ptyIdsByTabId: {},
       hasPermission: false,
       hasLiveWorking: false,
-      hasLiveDone: false,
-      hasRetainedDone: false
+      hasLiveDone: false
     })
 
     expect(status).toBe('active')
@@ -233,8 +232,7 @@ describe('resolveWorktreeStatus', () => {
       ptyIdsByTabId: { 'tab-1': [] },
       hasPermission: true,
       hasLiveWorking: false,
-      hasLiveDone: false,
-      hasRetainedDone: false
+      hasLiveDone: false
     })
 
     expect(status).toBe('permission')
@@ -247,8 +245,7 @@ describe('resolveWorktreeStatus', () => {
       ptyIdsByTabId: livePtyMap('tab-1'),
       hasPermission: true,
       hasLiveWorking: false,
-      hasLiveDone: false,
-      hasRetainedDone: false
+      hasLiveDone: false
     })
 
     expect(status).toBe('permission')
@@ -261,8 +258,7 @@ describe('resolveWorktreeStatus', () => {
       ptyIdsByTabId: livePtyMap('tab-1'),
       hasPermission: false,
       hasLiveWorking: true,
-      hasLiveDone: false,
-      hasRetainedDone: false
+      hasLiveDone: false
     })
 
     expect(status).toBe('working')
@@ -273,8 +269,7 @@ describe('resolveWorktreeStatus', () => {
       tabs: [{ id: 'tab-1', title: 'bash' }],
       browserTabs: [],
       ptyIdsByTabId: livePtyMap('tab-1'),
-      hasLiveDone: false,
-      hasRetainedDone: false
+      hasLiveDone: false
     }
 
     expect(
@@ -310,8 +305,7 @@ describe('resolveWorktreeStatus', () => {
       ptyIdsByTabId: livePtyMap('tab-1'),
       hasPermission: false,
       hasLiveWorking: false,
-      hasLiveDone: true,
-      hasRetainedDone: false
+      hasLiveDone: true
     })
 
     expect(status).toBe('working')
@@ -336,8 +330,7 @@ describe('resolveWorktreeStatus', () => {
       },
       hasPermission: false,
       hasLiveWorking: false,
-      hasLiveDone: true,
-      hasRetainedDone: false
+      hasLiveDone: true
     })
 
     expect(status).toBe('done')
@@ -358,8 +351,7 @@ describe('resolveWorktreeStatus', () => {
       },
       hasPermission: false,
       hasLiveWorking: false,
-      hasLiveDone: true,
-      hasRetainedDone: false
+      hasLiveDone: true
     })
 
     expect(status).toBe('done')
@@ -384,8 +376,7 @@ describe('resolveWorktreeStatus', () => {
       },
       hasPermission: false,
       hasLiveWorking: false,
-      hasLiveDone: true,
-      hasRetainedDone: false
+      hasLiveDone: true
     })
 
     expect(status).toBe('working')
@@ -399,22 +390,20 @@ describe('resolveWorktreeStatus', () => {
       ptyIdsByTabId: livePtyMap('tab-1'),
       hasPermission: false,
       hasLiveWorking: false,
-      hasLiveDone: true,
-      hasRetainedDone: false
+      hasLiveDone: true
     })
 
     expect(status).toBe('permission')
   })
 
-  it('promotes to done when live and hasRetainedDone (no working heuristic)', () => {
+  it('promotes to done when live and hasLiveDone (no working heuristic)', () => {
     const status = resolveWorktreeStatus({
       tabs: [{ id: 'tab-1', title: 'bash' }],
       browserTabs: [],
       ptyIdsByTabId: livePtyMap('tab-1'),
       hasPermission: false,
       hasLiveWorking: false,
-      hasLiveDone: false,
-      hasRetainedDone: true
+      hasLiveDone: true
     })
 
     expect(status).toBe('done')
@@ -428,8 +417,7 @@ describe('resolveWorktreeStatus', () => {
       ptyIdsByTabId: livePtyMap('tab-1'),
       hasPermission: false,
       hasLiveWorking: true,
-      hasLiveDone: false,
-      hasRetainedDone: false
+      hasLiveDone: false
     })
 
     expect(status).toBe('working')
@@ -442,8 +430,7 @@ describe('resolveWorktreeStatus', () => {
       ptyIdsByTabId: livePtyMap('tab-1'),
       hasPermission: false,
       hasLiveWorking: false,
-      hasLiveDone: false,
-      hasRetainedDone: false
+      hasLiveDone: false
     })
 
     expect(status).toBe('active')
@@ -456,8 +443,7 @@ describe('resolveWorktreeStatus', () => {
       ptyIdsByTabId: livePtyMap('tab-1'),
       hasPermission: false,
       hasLiveWorking: false,
-      hasLiveDone: false,
-      hasRetainedDone: false
+      hasLiveDone: false
     })
 
     expect(status).toBe('active')

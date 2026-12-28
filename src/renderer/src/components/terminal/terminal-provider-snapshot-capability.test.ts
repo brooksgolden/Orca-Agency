@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearTerminalProviderSnapshotCapabilities,
-  collectTerminalProviderSnapshotPtyIds,
   refreshTerminalProviderSnapshotCapabilities,
   synchronizeTerminalProviderSnapshotCapabilities,
   terminalProviderHasAuthoritativeSnapshot
-} from './terminal-provider-snapshot-capability'
+} from './provider-snapshots/terminal-provider-snapshot-capability'
+import { collectTerminalProviderSnapshotPtyIds } from './provider-snapshots/terminal-provider-snapshot-pty-inventory'
 
 describe('terminal provider snapshot capabilities', () => {
   beforeEach(() => clearTerminalProviderSnapshotCapabilities())

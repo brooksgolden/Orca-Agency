@@ -1,4 +1,4 @@
-import type { TuiAgentConfig } from './tui-agent-config-types'
+import type { TuiAgentConfig } from './agent-launch/catalog/tui-agent-config-types'
 
 export function getTuiAgentLaunchCommand(
   config: TuiAgentConfig,

@@ -1,8 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { expect, test } from './helpers/orca-app'
-import { waitForSessionReady } from './helpers/store'
-import { retryTransientMainEvaluate } from './helpers/electron-main-evaluate-retry'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { waitForSessionReady } from './desktop/renderer-probes/store'
+import { retryTransientMainEvaluate } from './desktop/electron-fixtures/electron-main-evaluate-retry'
 
 async function dragTo(
   page: Parameters<typeof waitForSessionReady>[0],

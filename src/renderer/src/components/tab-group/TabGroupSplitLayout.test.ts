@@ -2,7 +2,7 @@
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
-import type { TabGroupLayoutNode } from '../../../../shared/tab-types'
+import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 
 const doubles = vi.hoisted(() => ({
   ratio: vi.fn(),
@@ -100,13 +100,11 @@ describe('TabGroupSplitLayout', () => {
     mount(pair)
     expect(doubles.panels.get('left-group')).toMatchObject({
       reserveClosedExplorerToggleSpace: false,
-      reserveCollapsedSidebarHeaderSpace: true,
-      showWorkspacePaneCloseButton: false
+      reserveCollapsedSidebarHeaderSpace: true
     })
     expect(doubles.panels.get('right-group')).toMatchObject({
       reserveClosedExplorerToggleSpace: true,
-      reserveCollapsedSidebarHeaderSpace: false,
-      showWorkspacePaneCloseButton: true
+      reserveCollapsedSidebarHeaderSpace: false
     })
   })
   it('records resizing when the actual divider gesture starts', () => {

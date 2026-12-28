@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { takeAllPendingBackgroundTerminalWorktreeMounts } from '@/components/terminal/background-terminal-worktree-mount'
+import { takeAllPendingBackgroundTerminalWorktreeMounts } from '@/components/terminal/workspace-mounting/background-terminal-worktree-mount'
 import { useSessionGridCardRestore } from './use-session-grid-card-restore'
 
 afterEach(() => {

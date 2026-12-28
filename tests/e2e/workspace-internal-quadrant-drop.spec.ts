@@ -1,6 +1,7 @@
-import { expect, test } from './helpers/orca-app'
-import { waitForSessionReady } from './helpers/store'
-import { retryTransientMainEvaluate } from './helpers/electron-main-evaluate-retry'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { waitForSessionReady } from './desktop/renderer-probes/store'
+import { retryTransientMainEvaluate } from './desktop/electron-fixtures/electron-main-evaluate-retry'
 
 test('blue tab-group preview creates a bottom-right quadrant without moving the workspace', async ({
   orcaPage,

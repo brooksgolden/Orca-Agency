@@ -6,7 +6,7 @@ import {
   createRejectedNativeFileDropPayload,
   hasNativeFileDragTypes,
   validateNativeFileDropPaths
-} from './native-file-drop'
+} from './file-import/native-file-drop'
 
 describe('hasNativeFileDragTypes', () => {
   it('accepts native OS file drags', () => {

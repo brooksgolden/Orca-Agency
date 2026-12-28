@@ -3,22 +3,20 @@ import {
   makeProjectGroup,
   makeRepo as makeGridTestRepo,
   makeWorktree as makeGridTestWorktree
-} from '@/components/worktree-jump-palette-test-fixtures'
-import {
-  makeTerminalTab as makeGridTestTerminalTab,
-  makeFolderWorkspace as makeGridTestFolderWorkspace
-} from '@/store/slices/worktrees-slice-test-fixtures'
+} from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
+import { makeTab as makeGridTestTerminalTab } from '@/store/terminals/testing/terminal-tab.test-fixture'
+import { makeFolderWorkspace as makeGridTestFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
 
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ReactVirtual from '@tanstack/react-virtual'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useAppStore } from '@/store'
-import { readStoreListenerCount } from '@/store/store-listener-census'
+import { readStoreListenerCount } from '@/store/diagnostics/store-listener-census'
 import SessionsGridPage from './SessionsGridPage'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 import type { Worktree } from '../../../../shared/worktree/types'
-import type { Repo } from '../../../../shared/repo-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
 import { livePtyIdsFor } from './session-grid-test-live-ptys'
 
 // happy-dom lays nothing out, so the virtualizer would report an empty range.
@@ -45,7 +43,7 @@ const backgroundMountHarness = vi.hoisted(() => ({
   request: vi.fn()
 }))
 
-vi.mock('../dashboard-popout/AgentTerminalPreview', () => ({
+vi.mock('../dashboard/terminal-preview/AgentTerminalPreview', () => ({
   AgentTerminalPreview: ({ ptyId, onPtyGone }: { ptyId: string; onPtyGone?: () => void }) => {
     if (onPtyGone) {
       previewHarness.ptyGoneByPtyId.set(ptyId, onPtyGone)
@@ -53,7 +51,7 @@ vi.mock('../dashboard-popout/AgentTerminalPreview', () => ({
     return <div data-testid="mock-terminal-preview" data-pty-id={ptyId} />
   }
 }))
-vi.mock('@/components/terminal/background-terminal-worktree-mount', () => ({
+vi.mock('../terminal/workspace-mounting/background-terminal-worktree-mount', () => ({
   requestBackgroundTerminalWorktreeMount: backgroundMountHarness.request
 }))
 
@@ -605,14 +603,30 @@ describe('SessionsGridPage', () => {
       tabsByWorktree
     })
 
-    render(<SessionsGridPage />)
+    // The maximize handler reaches window.api during the click; stub only that path, then restore it.
+    const hadApi = Object.hasOwn(window, 'api')
+    const previousApi = (window as { api?: unknown }).api
+    Object.defineProperty(window, 'api', { value: { gh: {} }, configurable: true, writable: true })
+    try {
+      render(<SessionsGridPage />)
 
-    const maxBtn = screen.getByRole('button', { name: /maximize to tabs view/i })
-    fireEvent.click(maxBtn)
+      const maxBtn = screen.getByRole('button', { name: /maximize to tabs view/i })
+      fireEvent.click(maxBtn)
 
-    const state = useAppStore.getState()
-    expect(state.activeView).toBe('terminal')
-    expect(state.activeWorktreeId).toBe('wt-1')
-    expect(state.activeTabId).toBe('tab-1')
+      const state = useAppStore.getState()
+      expect(state.activeView).toBe('terminal')
+      expect(state.activeWorktreeId).toBe('wt-1')
+      expect(state.activeTabId).toBe('tab-1')
+    } finally {
+      if (hadApi) {
+        Object.defineProperty(window, 'api', {
+          value: previousApi,
+          configurable: true,
+          writable: true
+        })
+      } else {
+        delete (window as { api?: unknown }).api
+      }
+    }
   })
 })

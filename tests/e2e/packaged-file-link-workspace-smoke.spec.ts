@@ -1,13 +1,17 @@
+import { packagedSmokeProfile } from '../layout-owner-e2e/helpers/packaged-smoke-profile'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { _electron as electron, expect, test, type Page } from '@stablyai/playwright-test'
 import { Terminal } from '@xterm/headless'
-import { getE2ECompletedOnboardingProfile } from './helpers/e2e-completed-onboarding-profile'
-import { createElectronHomeIsolation } from './helpers/electron-home-isolation'
-import { cleanupE2EDaemons, closeElectronAppForE2E } from './helpers/electron-process-shutdown'
-import { assertPackagedExecutableIdentity } from './helpers/packaged-executable-identity'
-import { retryTransientMainEvaluate } from './helpers/electron-main-evaluate-retry'
-import { captureHiddenRendererScreenshot } from './helpers/hidden-renderer-screenshot'
+import { getE2ECompletedOnboardingProfile } from './desktop/electron-fixtures/e2e-completed-onboarding-profile'
+import { createElectronHomeIsolation } from './desktop/electron-fixtures/electron-home-isolation'
+import {
+  cleanupE2EDaemons,
+  closeElectronAppForE2E
+} from './desktop/electron-fixtures/electron-process-shutdown'
+import { assertPackagedExecutableIdentity } from '../layout-owner-e2e/helpers/packaged-executable-identity'
+import { retryTransientMainEvaluate } from './desktop/electron-fixtures/electron-main-evaluate-retry'
+import { captureHiddenRendererScreenshot } from '../layout-owner-e2e/helpers/hidden-renderer-screenshot'
 
 async function clickPrintedFileLink(
   page: Page,
@@ -74,7 +78,7 @@ test('packaged file links and folder workspace splits retain their workspace', a
   const executablePath = process.env.ORCA_SMOKE_EXECUTABLE
   test.skip(!executablePath, 'Set ORCA_SMOKE_EXECUTABLE to the packaged Orca executable')
   test.setTimeout(240_000)
-  const userDataDir = testInfo.outputPath('profile')
+  const userDataDir = packagedSmokeProfile(testInfo)
   const folders = ['a', 'b'].map((name) => path.join(userDataDir, name))
   folders.forEach((folder) => mkdirSync(folder, { recursive: true }))
   writeFileSync(path.join(folders[0], 'linked.md'), '# File link smoke\n')
@@ -122,7 +126,7 @@ test('packaged file links and folder workspace splits retain their workspace', a
       })
       const ids: string[] = []
       for (const [index, folderPath] of folderPaths.entries()) {
-        const folder = await window.api.folderWorkspaces.create({
+        const { folderWorkspace: folder } = await window.api.folderWorkspaces.create({
           projectGroupId: group.id,
           folderPath,
           name: `Link project ${index + 1}`
@@ -150,7 +154,7 @@ test('packaged file links and folder workspace splits retain their workspace', a
     await expect(page.locator('.editor-header-path').first()).toContainText('linked.md')
     await expect(row(ids[0])).toHaveAttribute('aria-current', 'page')
     await app.evaluate(({ ipcMain }) => {
-      // Capture the app's clipboard boundary without overwriting Example User's clipboard.
+      // Capture the app's clipboard boundary without overwriting Brooks's clipboard.
       ipcMain.removeHandler('clipboard:writeText')
       ipcMain.handle('clipboard:writeText', (_event, text: string) => {
         Reflect.set(globalThis, 'copiedFilePathSmoke', text)
@@ -225,7 +229,7 @@ test('packaged file links and folder workspace splits retain their workspace', a
       .locator('[data-worktree-card-surface]')
       .dragTo(surface(ids[0]), {
         sourcePosition: { x: 80, y: 16 },
-        targetPosition: { x: 8, y: Math.floor(bounds!.height / 2) }
+        targetPosition: { x: 24, y: Math.floor(bounds!.height / 2) }
       })
     await expect(page.locator('[data-workspace-split="true"]')).toBeVisible()
     await expect(surface(ids[0]).locator('[data-tab-group-body-id]')).toBeVisible()
@@ -239,7 +243,7 @@ test('packaged file links and folder workspace splits retain their workspace', a
       .locator('[data-worktree-card-surface]')
       .dragTo(surface(ids[0]), {
         sourcePosition: { x: 80, y: 16 },
-        targetPosition: { x: 8, y: Math.floor(bounds!.height / 2) }
+        targetPosition: { x: 24, y: Math.floor(bounds!.height / 2) }
       })
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 })
     await page.waitForFunction(() => Boolean(window.api))
@@ -252,6 +256,7 @@ test('packaged file links and folder workspace splits retain their workspace', a
     await expect(closingPane.locator('[data-tab-id]').filter({ hasText: 'linked.md' })).toHaveCount(
       1
     )
+    await closingPane.locator('[data-tab-id]').filter({ hasNotText: 'linked.md' }).first().hover()
     await closingPane
       .locator('[data-tab-id]')
       .filter({ hasNotText: 'linked.md' })

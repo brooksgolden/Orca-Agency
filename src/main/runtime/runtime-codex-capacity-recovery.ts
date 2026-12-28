@@ -1,13 +1,14 @@
-import type { AgentStatus } from '../../shared/agent-detection'
-import type { RuntimeStore } from './runtime-store-contract'
-import type { RuntimePtyWorktreeRecord } from './runtime-terminal-state-records'
+import type { AgentStatus } from '../../shared/agent-status/title/agent-title-core'
+import type { RuntimeStore } from './construction/runtime-store-contract'
+import type { RuntimePtyWorktreeRecord } from './terminal/records/runtime-terminal-state-records'
 import type { OrcaRuntimeService } from './orca-runtime'
 import { CodexCapacityRecovery } from './codex-capacity-recovery'
 import { startSpan } from '../observability/tracer'
 import { createCodexCapacityGoalSubmitGuard } from './codex-capacity-goal-submit'
 import { isCodexCapacitySafeChrome } from './codex-capacity-screen'
-import type { AgentStatusState } from '../../shared/agent-status-types'
-import type { AgentTurnOutcome } from '../../shared/agent-turn-outcome'
+import type { AgentStatusState } from '../../shared/agent-status/contracts/agent-status-types'
+import type { AgentTurnOutcome } from '../../shared/agent-status/lifecycle/agent-turn-outcome'
+import { capacityGoalFooterState, isCodexCapacityFooterHint } from './codex-capacity-goal'
 import {
   detectCodexCapacityFailure,
   type CodexCapacityFailureKind
@@ -22,7 +23,7 @@ type CapacityRecoveryRuntime = Pick<
   | 'terminalRunFacts'
 > & {
   store: RuntimeStore | null
-  ptysById: Map<string, RuntimePtyWorktreeRecord>
+  ptysById: ReadonlyMap<string, RuntimePtyWorktreeRecord>
   agentPromptLifecycleByPtyId: Map<string, { status: AgentStatus | null; workingSequence: number }>
   getPtyLifecycleGeneration(ptyId: string): number
   issuePtyHandle(pty: RuntimePtyWorktreeRecord): string
@@ -146,10 +147,13 @@ function recentFailureHistoryWithRecap(lines: string[], ownedDraft?: string): st
 }
 
 function renderedEmptyCodexComposer(lines: string[]): boolean {
-  const nonempty = lines.filter((line) => line.trim())
+  const nonempty = lines.filter((line) => line.trim() && !isCodexCapacityFooterHint(line))
   const prompt = nonempty.at(-2) ?? ''
   const footer = nonempty.at(-1) ?? ''
-  return /^\s*[\u203a>]\s*Ask Codex to do anything\s*$/.test(prompt) && isCodexFooter(footer)
+  return (
+    isEmptyComposer(prompt) &&
+    (isCodexFooter(footer) || capacityGoalFooterState(footer) !== 'unknown')
+  )
 }
 
 function mergeWithoutDuplicateRows(history: string[], visible: string[]): string[] {
@@ -166,9 +170,17 @@ export async function readCapacityRecoveryScreen(
   runtime: CapacityRecoveryRuntime,
   handle: string
 ): Promise<Awaited<ReturnType<CapacityRecoveryRuntime['readTerminal']>>> {
-  const visible = await runtime.readTerminal(handle, { screen: true, limit: 80 })
+  let visible = await runtime.readTerminal(handle, { screen: true, limit: 80 })
   if (visible.source !== 'screen') {
     return visible
+  }
+  // Prove the current composer even when the stream no longer retains this error.
+  if (
+    visible.composerState === 'unknown' &&
+    !visible.draft &&
+    renderedEmptyCodexComposer(visible.tail)
+  ) {
+    visible = { ...visible, composerState: 'empty' }
   }
   const history = await runtime.readTerminal(handle, { limit: 240 })
   if (history.source !== 'stream' || history.tail.length === 0) {
@@ -183,18 +195,8 @@ export async function readCapacityRecoveryScreen(
   if (failureHistory.length === 0) {
     return visible
   }
-  // Keep visible composer proof authoritative. A short pane can hide the recap
-  // header and cursor metadata while still showing the exact empty placeholder
-  // and footer, so recover that state without accepting an arbitrary draft.
-  const composerState =
-    visible.composerState === 'unknown' &&
-    !visible.draft &&
-    renderedEmptyCodexComposer(visible.tail)
-      ? 'empty'
-      : visible.composerState
   return {
     ...visible,
-    composerState,
     tail: mergeWithoutDuplicateRows(failureHistory, visible.tail)
   }
 }

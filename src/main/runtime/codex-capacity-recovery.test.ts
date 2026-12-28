@@ -7,9 +7,9 @@ import {
   type CodexCapacityState
 } from './codex-capacity-recovery'
 import type { RuntimeTerminalRead } from '../../shared/runtime-terminal-read'
-import { TerminalRunFactsRegister } from './terminal-run-facts'
-import { normalizeTerminalChunk } from './terminal-ansi-normalization'
-import { HeadlessEmulator } from '../daemon/headless-emulator'
+import { TerminalRunFactsRegister } from './terminal/lifecycle/terminal-run-facts'
+import { normalizeTerminalChunk } from './terminal/output/terminal-ansi-normalization'
+import { HeadlessEmulator } from '../daemon/emulation/headless-emulator'
 import {
   canRecoverCodexCapacity,
   readCapacityRecoveryScreen
@@ -88,6 +88,32 @@ afterEach(() => {
 })
 
 describe('Codex capacity recovery', () => {
+  it.each([
+    ['Pursuing goal (4m)', '/goal resume'],
+    ['Goal paused (/goal resume)', 'Continue']
+  ])('recovers %s with the separate agent shortcut footer', async (goal, command) => {
+    const h = harness()
+    const active = [
+      `GPT-6.1-Sol medium \u00b7 fixture ${goal}`,
+      '\u2190 for agents \u00b7 ? for shortcuts'
+    ]
+    h.recovery.observe('pty', active.join('\n'))?.(active)
+    h.state().status = 'idle'
+    const bad = '\u25a0 {"detail":"Bad Request"}'
+    h.read.mockResolvedValue({
+      ...screen(),
+      tail: [
+        bad,
+        '\u203a Ask Codex to do anything',
+        'GPT-6.1-Sol medium \u00b7 fixture Goal stalled (/goal resume)',
+        '\u2190 for agents \u00b7 ? for shortcuts'
+      ]
+    })
+    h.recovery.observe('pty', bad)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(h.send).toHaveBeenCalledWith('pty', expect.any(Function), command)
+  })
+
   it('retries an exact Bad Request after a working turn', async () => {
     const h = harness()
     h.recovery.observe('pty', 'working')
@@ -367,7 +393,7 @@ describe('Codex capacity recovery', () => {
     }
   )
   it('continues after captured helper completions and the narrow stalled-goal footer', async () => {
-    // Captured with terminal read --screen on 2026-10-23, matching Example User's mobile report.
+    // Captured with terminal read --screen on 2026-10-23, matching Brooks's mobile report.
     const tail = readFileSync(
       join(import.meta.dirname, '__fixtures__', 'codex-capacity-completed-screen.txt'),
       'utf8'

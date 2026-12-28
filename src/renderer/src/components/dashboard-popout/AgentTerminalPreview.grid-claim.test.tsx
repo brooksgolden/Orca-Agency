@@ -6,6 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 type PreviewTerminal = {
   writeCallbacks: (() => void)[]
   write: ReturnType<typeof vi.fn>
+  resize: ReturnType<typeof vi.fn>
+}
+
+// The grid the last applied snapshot was sized to. The product sizes the terminal from the
+// snapshot on replacement (AgentTerminalPreview.tsx resize before reset) and no longer
+// mirrors it onto a dataset attribute.
+function snapshotGrid(terminal: PreviewTerminal): string | undefined {
+  const last = terminal.resize.mock.calls.at(-1)
+  return last ? `${last[0]}x${last[1]}` : undefined
 }
 
 const terminalHarness = vi.hoisted(() => ({ instances: new Array<PreviewTerminal>() }))
@@ -21,6 +30,7 @@ vi.mock('@xterm/xterm', () => ({
     buffer = { active: { cursorY: 0, viewportY: 0, baseY: 0 } }
     writeCallbacks: (() => void)[] = []
     element = document.createElement('div')
+    options: Record<string, unknown> = {}
     modes = { bracketedPasteMode: false, mouseTrackingMode: 'none' }
     unicode = { activeVersion: '6', versions: ['6', '11'], register: vi.fn() }
     write = vi.fn((_data: string, callback?: () => void) => {
@@ -53,27 +63,28 @@ vi.mock(import('@/lib/pane-manager/pane-terminal-options'), async (importOrigina
   ...(await importOriginal()),
   buildDefaultTerminalOptions: () => ({})
 }))
-vi.mock('@/components/terminal-pane/terminal-user-input-signal', () => ({
+vi.mock('../terminal-pane/input/terminal-user-input-signal', () => ({
   subscribeToTerminalUserInput: () => ({ dispose: vi.fn() })
 }))
-vi.mock('@/components/terminal-pane/use-system-prefers-dark', () => ({
+vi.mock('../../hooks/theme/use-system-prefers-dark', () => ({
   useSystemPrefersDark: () => false
 }))
-vi.mock('@/lib/shortcut-platform', () => ({ getShortcutPlatform: () => 'linux' }))
-vi.mock('@/components/terminal-pane/terminal-ime-native-text-forwarder', () => ({
+vi.mock('../../lib/keyboard/shortcut-platform', () => ({ getShortcutPlatform: () => 'linux' }))
+vi.mock('../terminal-pane/input/ime/terminal-ime-native-text-forwarder', () => ({
   installTerminalImeNativeTextForwarder: () => ({ claimKeyEvent: () => false, dispose: vi.fn() })
 }))
-vi.mock('@/components/terminal-pane/terminal-ime-composition-tracker', () => ({
+vi.mock('../terminal-pane/input/ime/terminal-ime-composition-tracker', () => ({
   installTerminalImeCompositionTracker: () => ({ isActive: () => false, dispose: vi.fn() })
 }))
 vi.mock('@/store', () => {
   const useAppStore = (selector: (state: typeof storeState) => unknown): unknown =>
     selector(storeState)
   useAppStore.getState = (): typeof storeState => storeState
+  useAppStore.subscribe = () => () => undefined
   return { useAppStore }
 })
 
-import { AgentTerminalPreview } from './AgentTerminalPreview'
+import { AgentTerminalPreview } from '../dashboard/terminal-preview/AgentTerminalPreview'
 
 const SURFACE = expect.any(String)
 
@@ -141,13 +152,20 @@ describe('AgentTerminalPreview grid claim', () => {
     vi.useRealTimers()
   })
 
+  // The product drops data whose surfaceId differs from the preview's claim surface, so the
+  // resync must carry the surface the claim used (the fourth argument of fit).
+  const emitResync = (): void => {
+    const surfaceId = fit.mock.calls[0]?.[3]
+    emitData?.({ type: 'resync', ptyId: 'pty-1', surfaceId })
+  }
+
   const claimThenResync = async (terminal: PreviewTerminal): Promise<void> => {
     act(() => terminal.writeCallbacks.splice(0).forEach((cb) => cb()))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)
     })
     expect(fit).toHaveBeenCalledWith('pty-1', 90, 30, SURFACE)
-    act(() => emitData?.({ type: 'resync', ptyId: 'pty-1' }))
+    act(() => emitResync())
     await vi.waitFor(() => expect(connect).toHaveBeenCalledTimes(2))
   }
 
@@ -159,13 +177,13 @@ describe('AgentTerminalPreview grid claim', () => {
       // fallback answered with the parked pane's 80x24.
       .mockResolvedValueOnce(snapshot('b', 80, 24))
       .mockResolvedValueOnce(snapshot('c', 90, 30))
-    const { host, terminal } = await mountMeasurable()
+    const { terminal } = await mountMeasurable()
 
     await claimThenResync(terminal)
     await act(async () => {
       terminal.writeCallbacks.splice(0).forEach((cb) => cb())
     })
-    expect(host.dataset.snapshotGrid).toBe('80x24')
+    expect(snapshotGrid(terminal)).toBe('80x24')
 
     // Bounded retry, not a loop: one more ask lands the granted grid.
     await act(async () => {
@@ -176,7 +194,7 @@ describe('AgentTerminalPreview grid claim', () => {
       terminal.writeCallbacks.splice(0).forEach((cb) => cb())
       await vi.advanceTimersByTimeAsync(1_000)
     })
-    expect(host.dataset.snapshotGrid).toBe('90x30')
+    expect(snapshotGrid(terminal)).toBe('90x30')
     expect(connect).toHaveBeenCalledTimes(3)
   })
 
@@ -194,7 +212,7 @@ describe('AgentTerminalPreview grid claim', () => {
       await vi.advanceTimersByTimeAsync(1_000)
     })
 
-    expect(host.dataset.snapshotGrid).toBe('120x40')
+    expect(snapshotGrid(terminal)).toBe('120x40')
     expect(host.dataset.claimApplied).toBe('120x40')
     expect(connect).toHaveBeenCalledTimes(2)
   })
@@ -229,7 +247,7 @@ describe('AgentTerminalPreview grid claim', () => {
 
     // A reconnect (e.g. the host reclaiming the grid) computes the same
     // target — no repeat claim, so no resize tug-of-war with the host.
-    act(() => emitData?.({ type: 'resync', ptyId: 'pty-1' }))
+    act(() => emitResync())
     await vi.waitFor(() => expect(connect).toHaveBeenCalledTimes(2))
     await vi.advanceTimersByTimeAsync(400)
     expect(fit).toHaveBeenCalledTimes(1)

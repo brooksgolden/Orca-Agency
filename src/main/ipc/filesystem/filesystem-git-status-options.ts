@@ -1,4 +1,4 @@
-import type { GitAdmissionTier } from '../../git/command-runner/git-exec-options'
+import type { GitAdmissionTier } from '../../../shared/rpc-contract/source-control/git-admission-tier-params'
 
 export type FilesystemGitStatusRequest = {
   worktreePath: string

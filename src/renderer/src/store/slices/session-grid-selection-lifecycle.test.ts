@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createUIStore, makePersistedUI } from './ui-slice-test-harness'
+import { createUIStore, makePersistedUI } from './ui/ui-slice-test-harness'
 
 /**
  * The grid's selected card is what `useAutoAckViewedAgent` treats as "the user is looking at

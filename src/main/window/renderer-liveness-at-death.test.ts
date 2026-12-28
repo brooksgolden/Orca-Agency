@@ -2,23 +2,28 @@ import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const recordCoalescedDurableCrashBreadcrumb = vi.fn()
-vi.mock('../crash-reporting/durable-crash-breadcrumb', () => ({
+vi.mock('../crash-reporting/breadcrumbs/durable-crash-breadcrumb', () => ({
   recordCoalescedDurableCrashBreadcrumb: (...args: unknown[]) =>
     recordCoalescedDurableCrashBreadcrumb(...args)
 }))
 
-import { trackRendererLivenessAtDeath } from './renderer-liveness-at-death'
+import { trackRendererLivenessAtDeath } from './renderer-recovery/renderer-liveness-at-death'
 
-function createWindow(state: { minimized?: boolean; visible?: boolean; destroyed?: boolean } = {}) {
-  const contents = new EventEmitter()
+function createWindow(
+  state: { minimized?: boolean; visible?: boolean; destroyed?: boolean; focused?: boolean } = {}
+) {
+  const contents = Object.assign(new EventEmitter(), {
+    isDestroyed: () => state.destroyed === true,
+    invalidate: vi.fn()
+  })
   const window = Object.assign(new EventEmitter(), {
     webContents: contents,
     isDestroyed: () => state.destroyed === true,
     isMinimized: () => state.minimized === true,
     isVisible: () => state.visible !== false,
-    isFocused: () => false
+    isFocused: () => state.focused === true
   })
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the tracker only reads the emitter API and the four getters stubbed above.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the tracker only uses the stubbed window and contents methods above.
   return { window: window as unknown as Electron.BrowserWindow, contents }
 }
 
@@ -65,6 +70,44 @@ describe('trackRendererLivenessAtDeath', () => {
     contents.emit('did-start-navigation', MAIN_FRAME_NAVIGATION)
 
     expect(tracker.takeAtRendererGone().rendererUnresponsiveForMs).toBeUndefined()
+  })
+
+  it('requests one fresh frame for each Windows foreground hang', () => {
+    const { window, contents } = createWindow({ focused: true })
+    trackRendererLivenessAtDeath(window, () => now, 'win32')
+    contents.emit('did-finish-load')
+    window.emit('unresponsive')
+    window.emit('unresponsive')
+    window.emit('focus')
+    expect(contents.invalidate).toHaveBeenCalledTimes(1)
+
+    window.emit('responsive')
+    expect(recordCoalescedDurableCrashBreadcrumb).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        name: 'renderer_responsive',
+        data: { hungForMs: 0, hangRepaintRequested: true }
+      })
+    )
+    window.emit('unresponsive')
+    expect(contents.invalidate).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits for Windows foreground focus and skips recovery after navigation', () => {
+    const state = { focused: false }
+    const { window, contents } = createWindow(state)
+    trackRendererLivenessAtDeath(window, () => now, 'win32')
+    contents.emit('did-finish-load')
+    window.emit('unresponsive')
+    expect(contents.invalidate).not.toHaveBeenCalled()
+
+    state.focused = true
+    window.emit('focus')
+    expect(contents.invalidate).toHaveBeenCalledTimes(1)
+
+    contents.emit('did-start-navigation', MAIN_FRAME_NAVIGATION)
+    window.emit('unresponsive')
+    window.emit('focus')
+    expect(contents.invalidate).toHaveBeenCalledTimes(1)
   })
 
   it('reports a failed main-frame load as not loaded, though did-finish-load follows it', () => {

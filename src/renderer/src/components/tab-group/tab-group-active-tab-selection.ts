@@ -1,4 +1,4 @@
-import type { Tab } from '../../../../shared/tab-types'
+import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { TabBarProps } from '../tab-bar/tab-bar-props'
 
 type ActiveTabSelection = Pick<

@@ -1,18 +1,18 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AppState } from '../types'
-import type { GitHubWorkItem } from '../../../../shared/github/work-item-types'
+import type { GitHubWorkItem } from '../../../../shared/github/work-items/work-item-types'
 import type { JiraIssue } from '../../../../shared/jira/jira-types'
 import type { Worktree } from '../../../../shared/worktree/types'
-import type { GitLabWorkItem } from '../../../../shared/gitlab-types'
-import type { TaskSourceContext } from '../../../../shared/task-source-context'
+import type { GitLabWorkItem } from '../../../../shared/gitlab/gitlab-types'
+import type { TaskSourceContext } from '../../../../shared/work-items/task-source-context'
 import {
   createWorktreeNavHistorySlice,
   findPrevLiveWorktreeHistoryIndex,
   setWorktreeNavActivator,
   setWorktreeNavViewActivator,
   type WorktreeNavHistorySimpleViewEntry
-} from './worktree-nav-history'
+} from './ui/workspace-navigation-history'
 
 type MinimalState = Pick<
   AppState,

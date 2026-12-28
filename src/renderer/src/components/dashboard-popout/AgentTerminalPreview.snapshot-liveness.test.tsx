@@ -24,6 +24,7 @@ vi.mock('@xterm/xterm', () => ({
     buffer = { active: { cursorY: 0, viewportY: 0, baseY: 0 } }
     writeCallbacks: (() => void)[] = []
     element = document.createElement('div')
+    options: Record<string, unknown> = {}
     modes = { bracketedPasteMode: false, mouseTrackingMode: 'none' }
     unicode = { activeVersion: '6', versions: ['6', '11'], register: vi.fn() }
     write = vi.fn((_data: string, callback?: () => void) => {
@@ -56,27 +57,28 @@ vi.mock(import('@/lib/pane-manager/pane-terminal-options'), async (importOrigina
   ...(await importOriginal()),
   buildDefaultTerminalOptions: () => ({})
 }))
-vi.mock('@/components/terminal-pane/terminal-user-input-signal', () => ({
+vi.mock('../terminal-pane/input/terminal-user-input-signal', () => ({
   subscribeToTerminalUserInput: () => ({ dispose: vi.fn() })
 }))
-vi.mock('@/components/terminal-pane/use-system-prefers-dark', () => ({
+vi.mock('../../hooks/theme/use-system-prefers-dark', () => ({
   useSystemPrefersDark: () => false
 }))
-vi.mock('@/lib/shortcut-platform', () => ({ getShortcutPlatform: () => 'linux' }))
-vi.mock('@/components/terminal-pane/terminal-ime-native-text-forwarder', () => ({
+vi.mock('../../lib/keyboard/shortcut-platform', () => ({ getShortcutPlatform: () => 'linux' }))
+vi.mock('../terminal-pane/input/ime/terminal-ime-native-text-forwarder', () => ({
   installTerminalImeNativeTextForwarder: () => ({ claimKeyEvent: () => false, dispose: vi.fn() })
 }))
-vi.mock('@/components/terminal-pane/terminal-ime-composition-tracker', () => ({
+vi.mock('../terminal-pane/input/ime/terminal-ime-composition-tracker', () => ({
   installTerminalImeCompositionTracker: () => ({ isActive: () => false, dispose: vi.fn() })
 }))
 vi.mock('@/store', () => {
   const useAppStore = (selector: (state: typeof storeState) => unknown): unknown =>
     selector(storeState)
   useAppStore.getState = (): typeof storeState => storeState
+  useAppStore.subscribe = () => () => undefined
   return { useAppStore }
 })
 
-import { AgentTerminalPreview } from './AgentTerminalPreview'
+import { AgentTerminalPreview } from '../dashboard/terminal-preview/AgentTerminalPreview'
 
 /** A snapshot that is missing is not a verdict: the preview keeps its frame and asks again. */
 describe('AgentTerminalPreview snapshot liveness', () => {
@@ -153,7 +155,12 @@ describe('AgentTerminalPreview snapshot liveness', () => {
     })
     const terminal = terminalHarness.instances[0]!
     await act(async () => {
-      emitData({ type: 'resync', ptyId: 'pty-1' })
+      // The product drops data for a different surface, so echo the surface connect was given.
+      emitData({
+        type: 'resync',
+        ptyId: 'pty-1',
+        surfaceId: connect.mock.calls[0]?.[1]?.surfaceId
+      })
     })
     expect(terminal.dispose).not.toHaveBeenCalled()
     expect(onPtyGone).not.toHaveBeenCalled()

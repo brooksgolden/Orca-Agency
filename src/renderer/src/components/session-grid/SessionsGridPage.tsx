@@ -10,10 +10,11 @@ import {
   type DragStartEvent
 } from '@dnd-kit/core'
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import { buildSessionGridDragOrder } from '@/store/slices/session-grid-tab-order'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { closeTerminalTab } from '../terminal/terminal-tab-actions'
+import { closeTerminalTab } from '../terminal/tab-lifecycle/terminal-tab-actions'
 import { useSessionsGridItems } from './use-sessions-grid-items'
 import { maximizeSessionGridCard } from './session-grid-card-maximize'
 import { SessionGridOffscreenAttentionPill } from './SessionGridOffscreenAttentionPill'
@@ -49,23 +50,23 @@ export default function SessionsGridPage(): React.JSX.Element {
     hiddenCount,
     worktreeCatalog
   } = useSessionsGridItems({ revealHidden })
-  const sessionsGridPreset = useAppStore((s) => s.sessionsGridPreset)
-  const sessionsGridShowEmpty = useAppStore((s) => s.sessionsGridShowEmpty)
-  const sessionsGridScrollMode = useAppStore((s) => s.sessionsGridScrollMode)
-  const sessionsGridWheelTarget = useAppStore((s) => s.sessionsGridWheelTarget)
-  const activeSessionGridTabId = useAppStore((s) => s.activeSessionGridTabId)
-  const activeSessionGridWorktreeId = useAppStore((s) => s.activeSessionGridWorktreeId)
-  const setActiveSessionGridTabId = useAppStore((s) => s.setActiveSessionGridTabId)
-  const closeSessionsPage = useAppStore((s) => s.closeSessionsPage)
-  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
-  const setSessionsGridTabOrder = useAppStore((s) => s.setSessionsGridTabOrder)
+  const sessionsGridPreset = useAppStoreKey('sessionsGridPreset')
+  const sessionsGridShowEmpty = useAppStoreKey('sessionsGridShowEmpty')
+  const sessionsGridScrollMode = useAppStoreKey('sessionsGridScrollMode')
+  const sessionsGridWheelTarget = useAppStoreKey('sessionsGridWheelTarget')
+  const activeSessionGridTabId = useAppStoreKey('activeSessionGridTabId')
+  const activeSessionGridWorktreeId = useAppStoreKey('activeSessionGridWorktreeId')
+  const setActiveSessionGridTabId = appStoreActions.setActiveSessionGridTabId
+  const closeSessionsPage = appStoreActions.closeSessionsPage
+  const activeWorktreeId = useAppStoreKey('activeWorktreeId')
+  const setSessionsGridTabOrder = appStoreActions.setSessionsGridTabOrder
   // Read once here, not once per card: the per-card listener budget is pinned by test.
-  const toggleSessionsGridHiddenTab = useAppStore((s) => s.toggleSessionsGridHiddenTab)
+  const toggleSessionsGridHiddenTab = appStoreActions.toggleSessionsGridHiddenTab
 
   const [activeDragId, setActiveDragId] = useState<string | null>(null)
   const toggleReveal = useCallback(() => setRevealHidden((on) => !on), [])
-  const setSessionsGridFilter = useAppStore((s) => s.setSessionsGridFilter)
-  const setSessionsGridStateFilter = useAppStore((s) => s.setSessionsGridStateFilter)
+  const setSessionsGridFilter = appStoreActions.setSessionsGridFilter
+  const setSessionsGridStateFilter = appStoreActions.setSessionsGridStateFilter
   // Both axes the empty state can blame, cleared together: offering to clear "filters" and
   // leaving one of them armed is the same dead end this screen exists to remove.
   const clearFilters = useCallback(() => {
@@ -146,7 +147,7 @@ export default function SessionsGridPage(): React.JSX.Element {
     () => ({
       onFocus: setActiveSessionGridTabId,
       onMaximize: maximizeSessionGridCard,
-      onClose: closeTerminalTab,
+      onClose: (tabId) => closeTerminalTab(tabId, { reason: 'user' }),
       onToggleHidden: toggleSessionsGridHiddenTab
     }),
     [setActiveSessionGridTabId, toggleSessionsGridHiddenTab]

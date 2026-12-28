@@ -1,14 +1,18 @@
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { expect, vi, type Mock } from 'vitest'
 import { useAppStore } from '@/store'
 import { resetStructuredAgentLaunchRegistryForTests } from '@/lib/agent-session/launch/structured-agent-session-launch-registry'
 import { resetStructuredAgentLaunchPersistenceForTests } from '@/lib/agent-session/launch/structured-agent-session-launch-persistence'
 import { stopStructuredLaunchSlotTracking } from '@/lib/agent-session/launch/structured-agent-session-launch-surface'
-import { resetLocalStructuredSessionVersionForTests } from '@/runtime/local-structured-session-tabs-sync/inventory-generation-fence'
-import { resetWebSessionTabsSnapshotFreshnessForTests } from '@/runtime/web-session-tabs-sync/tracking-lifecycle'
-import { resetWebSessionFocusIntentForTests } from '@/runtime/web-session-focus-intent'
+import {
+  localStructuredSessionVersionByWorktree,
+  localStructuredSessionEpochHistoryByWorktree
+} from '@/runtime/local-structured-session-tabs-sync/inventory-generation-fence'
+import { resetWebSessionTabsSnapshotFreshnessForTests } from '@/runtime/web-session-tabs-sync/tracking/tracking-lifecycle'
+import { resetWebSessionFocusIntentForTests } from '@/runtime/web-session-tabs-sync/navigation/web-session-focus-intent'
 import type { AgentSessionWireRefusal } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
-import type { StructuredAgentSessionCreateParams } from '../../../../shared/agent-session/structured-agent-session-create'
-import type { CliChatResumeSource } from './cli-chat-resume-source'
+import type { StructuredAgentSessionCreateParams } from '../../../../shared/agent-session/lifecycle/operations/structured-agent-session-create'
+import type { CliChatResumeSource } from './session-actions/cli-chat-resume-source'
 
 export type CliChatResumeRunMocks = {
   source: CliChatResumeSource | null
@@ -74,13 +78,16 @@ export const row = (paneKey: string, extra: Record<string, unknown> = {}) => ({
 })
 export const showAgentInSource = () =>
   useAppStore.setState({
-    agentStatusByPaneKey: { [SOURCE.paneKey]: row(SOURCE.paneKey, { tabId: 'tab-1' }) }
+    agentStatusByPaneKey: acceptedAgentStatuses([
+      [SOURCE.paneKey, row(SOURCE.paneKey, { tabId: 'tab-1' })]
+    ])
   })
 
 /** Every test starts with one terminal pane whose shell still runs its agent, on a host that can't close it. */
 export function resetCliChatResumeRun(mocks: CliChatResumeRunMocks): void {
   vi.clearAllMocks()
-  resetLocalStructuredSessionVersionForTests()
+  localStructuredSessionVersionByWorktree.clear()
+  localStructuredSessionEpochHistoryByWorktree.clear()
   resetWebSessionTabsSnapshotFreshnessForTests()
   stopStructuredLaunchSlotTracking()
   localStorage.clear()

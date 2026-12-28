@@ -1,7 +1,7 @@
 import {
   readWorkspaceDragData,
   WORKSPACE_STATUS_DRAG_TYPE
-} from '../sidebar/workspace-status-drag-data'
+} from '../sidebar/workspace-status/presentation/workspace-status-drag-data'
 
 /** Chromium protects getData during dragover; dragstart still exposes the source. */
 export function captureNativeWorkspaceDragSource() {

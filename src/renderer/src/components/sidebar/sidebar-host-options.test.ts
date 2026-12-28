@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getExecutionHostLabel } from '../../../../shared/execution-host'
+import { getExecutionHostLabel } from '../../../../shared/execution-host/execution-host'
 import {
   buildSidebarHostOptions,
   buildSidebarHostScopeOptions,
@@ -7,12 +7,12 @@ import {
   getSidebarHostHealthLabel,
   shouldShowHostScopeControls,
   type SidebarHostOption
-} from './sidebar-host-options'
+} from './worktree-list/controls/sidebar-host-options'
 import { toggleVisibleHostRow } from '../../../../shared/workspace-view/workspace-host-visibility'
-import { filterFolderWorkspacesForVisibleHosts } from '../../../../shared/sidebar-list/host-filtering'
-import type { FolderWorkspace } from '../../../../shared/folder-workspace-types'
-import type { ProjectGroup } from '../../../../shared/project-group-types'
-import type { SshConnectionState } from '../../../../shared/ssh-types'
+import { filterFolderWorkspacesForVisibleHosts } from '../../../../shared/sidebar-list/hosts/host-filtering'
+import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
+import type { SshConnectionState } from '../../../../shared/remote-runtime/ssh/ssh-types'
 
 const LOCAL_HOST_LABEL = getExecutionHostLabel('local')
 

@@ -1,14 +1,18 @@
+import { packagedSmokeProfile } from '../layout-owner-e2e/helpers/packaged-smoke-profile'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { _electron as electron, expect, test, type Page } from '@stablyai/playwright-test'
 import { Terminal } from '@xterm/headless'
-import { getE2ECompletedOnboardingProfile } from './helpers/e2e-completed-onboarding-profile'
-import { createElectronHomeIsolation } from './helpers/electron-home-isolation'
-import { cleanupE2EDaemons, closeElectronAppForE2E } from './helpers/electron-process-shutdown'
-import { assertPackagedExecutableIdentity } from './helpers/packaged-executable-identity'
-import { retryTransientMainEvaluate } from './helpers/electron-main-evaluate-retry'
-import { captureHiddenRendererScreenshot } from './helpers/hidden-renderer-screenshot'
+import { getE2ECompletedOnboardingProfile } from './desktop/electron-fixtures/e2e-completed-onboarding-profile'
+import { createElectronHomeIsolation } from './desktop/electron-fixtures/electron-home-isolation'
+import {
+  cleanupE2EDaemons,
+  closeElectronAppForE2E
+} from './desktop/electron-fixtures/electron-process-shutdown'
+import { assertPackagedExecutableIdentity } from '../layout-owner-e2e/helpers/packaged-executable-identity'
+import { retryTransientMainEvaluate } from './desktop/electron-fixtures/electron-main-evaluate-retry'
+import { captureHiddenRendererScreenshot } from '../layout-owner-e2e/helpers/hidden-renderer-screenshot'
 
 // Why: reproduces the November 2 report. A file opened from a chat must become a tab in the
 // pane it was acted from, in this window, beside the chat. Modelled on
@@ -78,7 +82,7 @@ test('a file opened from a chat or the plus menu lands in the acting pane', asyn
   test.skip(!executablePath, 'Set ORCA_SMOKE_EXECUTABLE to the packaged Orca executable')
   // Why: packaged startup plus two terminal-to-editor placement flows need more than the default.
   test.setTimeout(240_000)
-  const userDataDir = testInfo.outputPath('profile')
+  const userDataDir = packagedSmokeProfile(testInfo)
   const workspaceFolder = path.join(userDataDir, 'audit-workspace')
   // Keep the absolute link short enough to occupy one terminal row while retaining spaces, which
   // are the important regression condition for the absolute-path resolver.
@@ -124,7 +128,7 @@ test('a file opened from a chat or the plus menu lands in the acting pane', asyn
         name: 'Acting pane smoke',
         parentPath: folderPath
       })
-      const folder = await window.api.folderWorkspaces.create({
+      const { folderWorkspace: folder } = await window.api.folderWorkspaces.create({
         projectGroupId: group.id,
         folderPath,
         name: 'Audit workspace'

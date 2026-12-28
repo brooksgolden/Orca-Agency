@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { chatSidebarPreferencePatch, isChatCompleted } from './chat-sidebar-identity'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
 import { activeChatTarget, isChatRowSelected } from './chat-sidebar-selection'
@@ -13,6 +13,28 @@ const leafA = '77777777-7777-4777-8777-777777777777'
 const leafB = '88888888-8888-4888-8888-888888888888'
 
 describe('chat sidebar preferences', () => {
+  it('visits saved launcher metadata only once per pass, even with thousands of chats', () => {
+    let reads = 0
+    const archived = {
+      worktreeId: chatWorktree.id,
+      get resumeLauncher() {
+        reads += 1
+        return undefined
+      }
+    }
+    const sessions = Object.fromEntries(
+      Array.from({ length: 4_100 }, (_, i) => [`archived-${i}`, archived])
+    )
+    const rows = Array.from({ length: 100 }, (_, i) => {
+      const id = `resident-${i}`
+      const sessionKey = chatSessionKey('local', 'codex', id)
+      sessions[sessionKey] = { worktreeId: chatWorktree.id, resumeLauncher: undefined }
+      return chatRow({ id: sessionKey, sessionKey, tabId: id, paneKey: makePaneKey(id, leafA) })
+    })
+    expect(chatSidebarPreferencePatch(rows, { sessions }, 10)).toBeNull()
+    expect(reads).toBe(4_100)
+  })
+
   it('preserves original creation time when a chat closes and resumes in a new tab', () => {
     const first = chatSidebarPreferencePatch([chatRow({ createdAt: 100 })], {}, 200)
     expect(first?.sessions?.[key].createdAt).toBe(100)

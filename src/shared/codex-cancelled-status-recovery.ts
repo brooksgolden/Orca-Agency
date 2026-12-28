@@ -1,4 +1,5 @@
-import type { AgentMainAgentStatus, AgentStatusState } from './agent-status-types'
+import type { AgentMainAgentStatus } from './agent-status/lifecycle/main-agent-status'
+import type { AgentStatusState } from './agent-status/contracts/agent-status-types'
 
 /** A cancellation is provisional when the same Codex process continues emitting native Working. */
 export function isCancelledCodexStatus(row: {

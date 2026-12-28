@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   detectTerminalComposerDraft,
   hasTerminalComposerPlaceholder
-} from './terminal-composer-draft'
+} from './terminal/input/terminal-composer-draft'
 
 describe('detectTerminalComposerDraft', () => {
   it('separates a cursor-right suggestion from the composer line', () => {

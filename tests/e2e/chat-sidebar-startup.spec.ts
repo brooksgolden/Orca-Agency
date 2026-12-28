@@ -1,4 +1,5 @@
-import { expect, test } from './helpers/orca-app'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
 
 test('startup preserves saved statuses before terminal tabs and live activity reconnect', async ({
   orcaPage,

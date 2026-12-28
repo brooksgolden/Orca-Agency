@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   openTabEntryWithOperations,
-  getTabEntryAbsolutePathRemoteBlockedMessage,
   type TabEntryOperations
-} from './tab-create-entry-action'
+} from './create-entry/tab-create-entry-action'
+import { getTabEntryAbsolutePathRemoteBlockedMessage } from './create-entry/tab-create-entry-classifier'
 
 const readyFiles = (files: string[]) => ({ files, loading: false, loadError: null })
 
@@ -299,7 +299,7 @@ describe('openTabEntryWithOperations', () => {
 
   it('opens a Markdown file from a split pane into that pane, not the workspace active group', async () => {
     const operations = makeOperations()
-    const filePath = '/Users/example-user/dev/claude/Example Capital/plan.md'
+    const filePath = '/Users/demo/dev/projects/Example Studio/plan.md'
 
     await openTabEntryWithOperations({
       ...baseArgs,

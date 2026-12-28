@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { RemoteRuntimeMultiplexedTerminalCallbacks } from '@/runtime/remote-runtime-terminal-multiplexer-types'
-import type { TerminalPreviewDataPayload } from '../../../../shared/terminal-preview'
+import type { RemoteRuntimeMultiplexedTerminalCallbacks } from '@/runtime/hosted-terminals/streams/remote-terminal-stream-contracts'
+import type { TerminalPreviewDataPayload } from '../../../../shared/terminal/replay/terminal-preview'
 
 type Subscription = {
   environmentId: string
@@ -20,45 +20,46 @@ const harness = vi.hoisted(() => {
   return { subscriptions }
 })
 
-vi.mock('@/runtime/remote-runtime-terminal-multiplexer', () => ({
-  getRemoteRuntimeTerminalMultiplexer: (environmentId: string) => ({
-    subscribeTerminal: async (args: {
-      terminal: string
-      client: { id: string }
-      callbacks: RemoteRuntimeMultiplexedTerminalCallbacks
-    }) => {
-      const stream = {
-        sendInput: vi.fn(() => true),
-        claimViewport: vi.fn(() => true),
-        serializeBufferOutcome: vi.fn(),
-        close: vi.fn()
+vi.mock(
+  '@/runtime/hosted-terminals/streams/registry/remote-runtime-terminal-multiplexer-registry',
+  () => ({
+    getRemoteRuntimeTerminalMultiplexer: (environmentId: string) => ({
+      subscribeTerminal: async (args: {
+        terminal: string
+        client: { id: string }
+        callbacks: RemoteRuntimeMultiplexedTerminalCallbacks
+      }) => {
+        const stream = {
+          sendInput: vi.fn(() => true),
+          claimViewport: vi.fn(() => true),
+          serializeBufferOutcome: vi.fn(),
+          close: vi.fn()
+        }
+        harness.subscriptions.push({
+          environmentId,
+          terminal: args.terminal,
+          clientId: args.client.id,
+          callbacks: args.callbacks,
+          stream
+        })
+        return stream
       }
-      harness.subscriptions.push({
-        environmentId,
-        terminal: args.terminal,
-        clientId: args.client.id,
-        callbacks: args.callbacks,
-        stream
-      })
-      return stream
-    }
+    })
   })
-}))
+)
 
-import { deliverTerminalDataWithDeferredCredit } from '@/lib/pane-manager/terminal-delivery-credit'
-import {
-  remoteRuntimeTerminalPreviewApi as api,
-  resetRemoteRuntimeTerminalPreviewSessionsForTests
-} from './remote-runtime-terminal-preview-api'
+import { deliverTerminalDataWithDeferredCredit } from '../../lib/pane-manager/terminal-output/terminal-delivery-credit'
+import { remoteRuntimeTerminalPreviewApi as api } from '../dashboard/terminal-preview/transport/remote-runtime-terminal-preview-api'
 
 const PTY = 'remote:env-a@@term-1'
+const unsubscribeCallbacks: (() => void)[] = []
 
 async function openPreview(): Promise<{
   sub: Subscription
   payloads: TerminalPreviewDataPayload[]
 }> {
   const payloads: TerminalPreviewDataPayload[] = []
-  api.onData((payload) => payloads.push(payload))
+  unsubscribeCallbacks.push(api.onData((payload) => payloads.push(payload)))
   const connecting = api.connect(PTY, { scrollbackRows: 24 })
   await vi.waitFor(() => expect(harness.subscriptions).toHaveLength(1))
   const sub = harness.subscriptions[0]!
@@ -71,8 +72,13 @@ async function openPreview(): Promise<{
 }
 
 describe('remoteRuntimeTerminalPreviewApi', () => {
-  afterEach(() => {
-    resetRemoteRuntimeTerminalPreviewSessionsForTests()
+  afterEach(async () => {
+    await api.detach(
+      harness.subscriptions.map((sub) => `remote:${sub.environmentId}@@${sub.terminal}`)
+    )
+    for (const unsubscribe of unsubscribeCallbacks.splice(0)) {
+      unsubscribe()
+    }
     harness.subscriptions.length = 0
   })
 

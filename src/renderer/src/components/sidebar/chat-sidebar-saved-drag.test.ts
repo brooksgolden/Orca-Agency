@@ -25,8 +25,10 @@ vi.mock('./chat-sidebar-detach', () => ({
 vi.mock('../workspace-split/workspace-tab-edge-drop', () => ({
   dropTabAtWorkspaceEdge: mocks.dropEdge
 }))
-vi.mock('@/lib/ai-vault-resume-command', () => ({ buildAiVaultResumeStartupForWorktree: vi.fn() }))
-vi.mock('@/lib/activate-ai-vault-structured-session', () => ({
+vi.mock('../../lib/agent-session/resume/history/ai-vault-resume-command', () => ({
+  buildAiVaultResumeStartupForWorktree: vi.fn()
+}))
+vi.mock('../../lib/agent-session/open/activate-ai-vault-structured-session', () => ({
   activateAiVaultStructuredSession: vi.fn()
 }))
 
@@ -124,18 +126,23 @@ describe('saved chat sidebar drop', () => {
       ]
       if (forked) {
         const paneKey = 'live:77777777-7777-4777-8777-777777777777'
-        state.agentStatusByPaneKey[paneKey] = {
-          paneKey,
-          tabId: 'live',
-          worktreeId: chatWorktree.id,
-          agentType: 'codex',
-          state: 'done',
-          stateStartedAt: 2000,
-          updatedAt: 2000,
-          stateHistory: [],
-          prompt: 'A forked chat',
-          providerSession: { key: 'session_id', id: 'different-fork' }
-        }
+        state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([
+          [
+            paneKey,
+            {
+              paneKey,
+              tabId: 'live',
+              worktreeId: chatWorktree.id,
+              agentType: 'codex',
+              state: 'done',
+              stateStartedAt: 2000,
+              updatedAt: 2000,
+              stateHistory: [],
+              prompt: 'A forked chat',
+              providerSession: { key: 'session_id', id: 'different-fork' }
+            }
+          ]
+        ])
       }
       await resumeSavedChatAtDrop(row, target, resume)
       if (forked) {

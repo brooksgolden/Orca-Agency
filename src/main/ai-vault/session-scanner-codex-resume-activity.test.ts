@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createCodexSessionResumeState,
   parseCodexSessionContent
-} from './session-scanner-codex-parser'
+} from './scanners/codex/session-scanner-codex-parser'
 
 const before = '2026-09-20T05:47:31.884Z'
 const reopened = '2026-10-01T07:26:12.417Z'

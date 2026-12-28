@@ -1,30 +1,33 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Automation } from '../../../../shared/automations/automation-definition'
 import type {
-  Automation,
   ExternalAutomationJob,
   ExternalAutomationManager
-} from '../../../../shared/automations-types'
-import type { OrcaHooks } from '../../../../shared/orca-yaml-hook-types'
+} from '../../../../shared/automations/external/external-automation'
+import type { OrcaHooks } from '../../../../shared/workspace-setup/orca-yaml-hook-types'
 import { useContextualTour } from '@/components/contextual-tours/use-contextual-tour'
-import type { AutomationCreateTarget, AutomationDraft } from './AutomationEditorDialog'
-import { AUTOMATION_DEFAULT_TIME } from './automation-draft-model'
-import type { AutomationActionNotice } from './automation-row-action-dispatch'
-import type { AutomationHostCatalogEntry } from './automation-host-catalog-types'
-import type { AutomationCreateDestination } from './automation-create-destination'
-import type { AutomationListRow } from './automation-list-row-identity'
+import { useAppStore } from '@/store/index'
+import type { AutomationCreateTarget, AutomationDraft } from './authoring/AutomationEditorDialog'
+import { AUTOMATION_DEFAULT_TIME } from './authoring/automation-draft-model'
+import type { AutomationActionNotice } from './hosts/automation-row-action-dispatch'
+import type { AutomationHostCatalogEntry } from './hosts/automation-host-catalog-types'
+import type { AutomationCreateDestination } from './authoring/automation-create-destination'
+import type { AutomationListRow } from './listing/automation-list-row-identity'
 import {
-  EMPTY_AUTOMATION_LIST_FILTER,
+  botListFilter,
   type AutomationListFilter,
   type AutomationListSort
-} from './automation-list-view'
+} from './listing/automation-list-view'
 import type {
   AutomationPaneTab,
+  AutomationRunNotFound,
+  AutomationRunNowPendingByRow,
   AutomationRunPageOrigin,
   AutomationsPageView,
   SelectedExternalRunPage
 } from './automation-page-state'
-import type { ExternalAutomationScope } from './external-automation-scope-client'
-import type { SelectedAutomationRunHistoryOutcome } from './use-selected-automation-run-history'
+import type { ExternalAutomationScope } from './external/external-automation-scope-client'
+import type { SelectedAutomationRunHistoryOutcome } from './runs/use-selected-automation-run-history'
 import type { AutomationsPageStoreState } from './use-automations-page-store-state'
 
 /** React-owned values for the page; host/catalog state remains in dedicated hooks. */
@@ -59,9 +62,14 @@ export function useAutomationsPageLocalState(store: AutomationsPageStoreState) {
     () => new Set()
   )
   const [isLoading, setIsLoading] = useState(true)
+  // Set once the first listing settles, success or failure, so only that load shows the skeleton.
+  const [hasCompletedInitialLoad, setHasCompletedInitialLoad] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [listSearchQuery, setListSearchQuery] = useState('')
-  const [listFilter, setListFilter] = useState<AutomationListFilter>(EMPTY_AUTOMATION_LIST_FILTER)
+  // Why: a bot's "All N automations" opens the list already narrowed, with no unfiltered frame.
+  const [listFilter, setListFilter] = useState<AutomationListFilter>(() =>
+    botListFilter(useAppStore.getState().automationsPageBotFilterRequest)
+  )
   const [listSort, setListSort] = useState<AutomationListSort | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [createTarget, setCreateTarget] = useState<AutomationCreateTarget>('orca')
@@ -76,6 +84,8 @@ export function useAutomationsPageLocalState(store: AutomationsPageStoreState) {
   const [relativeNow, setRelativeNow] = useState(() => Date.now())
   const [pageView, setPageView] = useState<AutomationsPageView>('automations')
   const [runPageOrigin, setRunPageOrigin] = useState<AutomationRunPageOrigin>('runs')
+  const [runNotFound, setRunNotFound] = useState<AutomationRunNotFound | null>(null)
+  const [runNowPending, setRunNowPending] = useState<AutomationRunNowPendingByRow>({})
   const [activePaneTab, setActivePaneTab] = useState<AutomationPaneTab>('overview')
   const [selectedAutomationRunPageId, setSelectedAutomationRunPageId] = useState<string | null>(
     null
@@ -141,6 +151,7 @@ export function useAutomationsPageLocalState(store: AutomationsPageStoreState) {
     prompt: '',
     agentId: defaultAgent,
     extraAgentArgs: '',
+    bot: null,
     projectId: '',
     workspaceMode: 'existing',
     workspaceId: '',
@@ -187,6 +198,8 @@ export function useAutomationsPageLocalState(store: AutomationsPageStoreState) {
     setRerunRunIdsInFlight,
     isLoading,
     setIsLoading,
+    hasCompletedInitialLoad,
+    setHasCompletedInitialLoad,
     isSaving,
     setIsSaving,
     listSearchQuery,
@@ -214,6 +227,10 @@ export function useAutomationsPageLocalState(store: AutomationsPageStoreState) {
     setPageView,
     runPageOrigin,
     setRunPageOrigin,
+    runNotFound,
+    setRunNotFound,
+    runNowPending,
+    setRunNowPending,
     activePaneTab,
     setActivePaneTab,
     selectedAutomationRunPageId,

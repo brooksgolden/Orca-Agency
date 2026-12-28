@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { release } from 'node:os'
 import type * as pty from 'node-pty'
-import { spawnShellWithFallback, type WindowsShellSpawnAttempt } from './local-pty-utils'
+import {
+  spawnShellWithFallback,
+  type WindowsShellSpawnAttempt
+} from './local-pty/local-pty-executable-spawn'
 import { selectWindowsConptyBackend } from './windows-conpty-backend'
 
 function setPlatform(platform: NodeJS.Platform): () => void {

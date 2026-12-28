@@ -1,6 +1,6 @@
 import React, { useCallback, useLayoutEffect, useMemo } from 'react'
 import { useVirtualizer, type Range } from '@tanstack/react-virtual'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import { useStagedMountPerFrame } from '@/lib/use-staged-mount-per-frame'
 import { extractVirtualRangeWithFocusedIndex } from '../sidebar/virtual-range-with-focused-index'
 import { SessionGridSlots, type SessionGridLayoutProps } from './SessionGridSlots'

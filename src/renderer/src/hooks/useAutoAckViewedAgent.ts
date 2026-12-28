@@ -1,4 +1,4 @@
-import { useReadOnScreenAttention } from './useReadOnScreenAttention'
+import { useReadOnScreenAttention } from '../attention/useReadOnScreenAttention'
 
 /**
  * Thin adapter kept for the Agency session-grid and away tests. The viewed-agent ack scan

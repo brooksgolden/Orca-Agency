@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cloneDefaultWorkspaceStatuses } from '../../../../shared/workspace-statuses'
+import { cloneDefaultWorkspaceStatuses } from '../../../../shared/workspace/status/workspace-statuses'
 import { canMarkWorkspaceDone } from './worktree-card-mark-done'
 
 describe('canMarkWorkspaceDone', () => {

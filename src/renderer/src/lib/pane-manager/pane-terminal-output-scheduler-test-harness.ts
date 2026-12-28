@@ -63,5 +63,7 @@ export function createForegroundTerminal(): ForegroundSchedulerTestTerminal {
 
 export async function loadScheduler() {
   vi.resetModules()
-  return import('./pane-terminal-output-scheduler')
+  const scheduler = await import('./terminal-output/pane-terminal-output-scheduler')
+  const registry = await import('./terminal-output/pane-terminal-output-queue-registry')
+  return { ...scheduler, ...registry }
 }

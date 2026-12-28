@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getDefaultWorkspaceSession } from '../../shared/constants'
-import { makePaneKey } from '../../shared/stable-pane-id'
+import { getDefaultWorkspaceSession } from '../../shared/orca-profiles/constants'
+import { makePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 import { OrcaRuntimeService } from './orca-runtime'
-import type { ResolvedWorktree } from './runtime-worktree-path-identity'
+import type { ResolvedWorktree } from './workspaces/catalog/runtime-worktree-path-identity'
 import { registerPty, unregisterPty, reassignRegisteredPtyWorkspace } from '../memory/pty-registry'
-import { sweepProviderByPrefix } from './worktree-pty-surface-sweeps'
+import { sweepProviderByPrefix } from './workspaces/removal/worktree-pty-surface-sweeps'
 
 const OLD = 'folder:original',
   NEW = 'folder:separate',

@@ -6,37 +6,39 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SyncDatabase from '../sqlite/sync-database'
-import type { AiVaultSession } from '../../shared/ai-vault-types'
+import type { AiVaultSession } from '../../shared/ai-vault/contracts/ai-vault-types'
 import {
   configureSessionParseCachePersistence,
   flushSessionParseCachePersist,
   getSessionParseCachePersistenceOptions,
   initSessionParseCachePersistence,
   resetSessionParseCachePersistenceForTests
-} from './session-parse-cache-persistence'
+} from './parse-cache/session-parse-cache-persistence'
 import {
   SESSION_PARSE_CACHE_SCHEMA_VERSION,
   SessionParseCacheDatabase
-} from './session-parse-cache-database'
+} from './parse-cache/session-parse-cache-database'
 import { scanAiVaultSessions } from './session-scanner'
 import {
   createSessionParseStats,
-  invalidateSessionParseCacheEntry,
   parseAgentSessionFileCached,
-  resetSessionParseCacheForTests,
   type SessionParseStats
-} from './session-scanner-parse-cache'
-import type * as ParseCacheModule from './session-scanner-parse-cache'
+} from './parse-cache/session-scanner-parse-cache'
+import {
+  invalidateSessionParseCacheEntry,
+  resetSessionParseCacheForTests
+} from './parse-cache/session-parse-cache-store'
+import type * as ParseCacheModule from './parse-cache/session-scanner-parse-cache'
 import {
   getSessionParseCacheEntry,
   storeSessionParseCacheEntry,
   storeSessionScopeCwd,
   type PersistedSessionParseCacheEntry,
   type SessionScopeCwdStamp
-} from './session-parse-cache-store'
-import type { SessionSidecarObservation } from './session-sidecar-stat'
-import { isolatedScanRoots } from './session-scanner-test-fixtures'
-import { parseClaudeSessionFile } from './session-scanner-primary-parsers'
+} from './parse-cache/session-parse-cache-store'
+import type { SessionSidecarObservation } from './parse-cache/session-sidecar-stat'
+import { isolatedScanRoots } from './scanner-fixtures/session-scanner-test-fixtures'
+import { parseClaudeSessionFile } from './scanners/claude/session-scanner-primary-parsers'
 import type { FileWithMtime, SessionFileCandidate } from './session-scanner-types'
 
 const hooks = vi.hoisted(() => {
@@ -46,13 +48,15 @@ const hooks = vi.hoisted(() => {
 
 // Preserve real I/O while measuring whether an uninitialized cache touches disk.
 vi.mock('node:fs/promises', { spy: true })
-vi.mock('./session-scanner-parse-cache', async (importOriginal) => {
+vi.mock('./parse-cache/session-scanner-parse-cache', async (importOriginal) => {
   const actual = await importOriginal<typeof ParseCacheModule>()
   return {
     ...actual,
-    parseListedSessionFile: async (...args: Parameters<typeof actual.parseListedSessionFile>) => {
+    parseAgentSessionFileCachedWithKey: async (
+      ...args: Parameters<typeof actual.parseAgentSessionFileCachedWithKey>
+    ) => {
       await hooks.beforeParse?.()
-      return actual.parseListedSessionFile(...args)
+      return actual.parseAgentSessionFileCachedWithKey(...args)
     }
   }
 })
@@ -247,6 +251,8 @@ const CACHED_SESSION_FIELDS = {
   resumeCommand: true,
   subagent: true,
   structuredSession: true,
+  antigravityArtifactPath: true,
+  titleKind: true,
   hostPairingRevision: true
 } satisfies Record<keyof AiVaultSession, true>
 

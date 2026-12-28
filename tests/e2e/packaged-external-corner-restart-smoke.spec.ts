@@ -1,3 +1,4 @@
+import { packagedSmokeProfile } from '../layout-owner-e2e/helpers/packaged-smoke-profile'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import {
@@ -7,12 +8,15 @@ import {
   type Page,
   type ElectronApplication
 } from '@stablyai/playwright-test'
-import { getE2ECompletedOnboardingProfile } from './helpers/e2e-completed-onboarding-profile'
-import { createElectronHomeIsolation } from './helpers/electron-home-isolation'
-import { cleanupE2EDaemons, closeElectronAppForE2E } from './helpers/electron-process-shutdown'
-import { assertPackagedExecutableIdentity } from './helpers/packaged-executable-identity'
-import { retryTransientMainEvaluate } from './helpers/electron-main-evaluate-retry'
-import { captureHiddenRendererScreenshot } from './helpers/hidden-renderer-screenshot'
+import { getE2ECompletedOnboardingProfile } from './desktop/electron-fixtures/e2e-completed-onboarding-profile'
+import { createElectronHomeIsolation } from './desktop/electron-fixtures/electron-home-isolation'
+import {
+  cleanupE2EDaemons,
+  closeElectronAppForE2E
+} from './desktop/electron-fixtures/electron-process-shutdown'
+import { assertPackagedExecutableIdentity } from '../layout-owner-e2e/helpers/packaged-executable-identity'
+import { retryTransientMainEvaluate } from './desktop/electron-fixtures/electron-main-evaluate-retry'
+import { captureHiddenRendererScreenshot } from '../layout-owner-e2e/helpers/hidden-renderer-screenshot'
 
 async function dragTo(page: Page, start: { x: number; y: number }, end: { x: number; y: number }) {
   await page.mouse.move(start.x, start.y)
@@ -52,7 +56,7 @@ test('packaged external fourth corner survives a desktop restart', async (// oxl
   const executablePath = process.env.ORCA_SMOKE_EXECUTABLE
   test.skip(!executablePath, 'Set ORCA_SMOKE_EXECUTABLE to the reviewed package')
   test.setTimeout(480_000)
-  const profilePath = testInfo.outputPath('profile')
+  const profilePath = packagedSmokeProfile(testInfo)
   mkdirSync(profilePath, { recursive: true })
   const profile = getE2ECompletedOnboardingProfile()
   writeFileSync(
@@ -102,7 +106,7 @@ test('packaged external fourth corner survives a desktop restart', async (// oxl
       })
       const ids: string[] = []
       for (const [index, folderPath] of paths.entries()) {
-        const workspace = await window.api.folderWorkspaces.create({
+        const { folderWorkspace: workspace } = await window.api.folderWorkspaces.create({
           projectGroupId: group.id,
           folderPath,
           name: `Drag ${index}`
@@ -130,10 +134,10 @@ test('packaged external fourth corner survives a desktop restart', async (// oxl
       .click()
     const rejectedPane = page.locator(`[data-workspace-surface-id="${ids[2]}"]:visible`)
     await rejectedPane.getByRole('button', { name: 'New tab', exact: true }).click()
-    await page.getByRole('menuitem', { name: /New Terminal: PowerShell/ }).dispatchEvent('click')
+    await page.getByRole('button', { name: /New Terminal: PowerShell/ }).dispatchEvent('click')
     await expect(rejectedPane.locator('[data-tab-id]')).toHaveCount(2)
     await rejectedPane.getByRole('button', { name: 'New tab', exact: true }).click()
-    await page.getByRole('menuitem', { name: /New Terminal: PowerShell/ }).dispatchEvent('click')
+    await page.getByRole('button', { name: /New Terminal: PowerShell/ }).dispatchEvent('click')
     await expect(rejectedPane.locator('[data-tab-id]')).toHaveCount(3)
     await expect
       .poll(async () => (await page.evaluate(() => window.api.pty.listSessions())).length, {
@@ -160,7 +164,7 @@ test('packaged external fourth corner survives a desktop restart', async (// oxl
     const pane = (id: string) =>
       page
         .locator(
-          `[data-workspace-surface-id="${id}"][aria-hidden="false"] [data-workspace-tab-group-id]:has([data-tab-group-strip-id][data-worktree-id="${id}"]):visible`
+          `[data-workspace-surface-id="${id}"][aria-hidden="false"] div:has(> [data-tab-group-body-id][data-worktree-id="${id}"]):visible`
         )
         .first()
     // An external fourth workspace must stack beneath the two right columns only.
@@ -262,7 +266,7 @@ test('packaged external fourth corner survives a desktop restart', async (// oxl
     const restoredPane = (id: string) =>
       restored
         .locator(
-          `[data-workspace-surface-id="${id}"][aria-hidden="false"] [data-workspace-tab-group-id]:has([data-tab-group-strip-id][data-worktree-id="${id}"]):visible`
+          `[data-workspace-surface-id="${id}"][aria-hidden="false"] div:has(> [data-tab-group-body-id][data-worktree-id="${id}"]):visible`
         )
         .first()
     for (const id of ids) {

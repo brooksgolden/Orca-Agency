@@ -1,15 +1,13 @@
 import type { IDisposable } from '@xterm/xterm'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  installFilePathLinkClickFallback,
-  openFilePathLinkAtBufferPosition
-} from './terminal-link-handlers'
-import { installHttpLinkClickFallback } from './terminal-url-link-hit-testing'
-import { activateAndRevealWorktree } from '@/lib/worktree-activation'
+import { installFilePathLinkClickFallback } from './links/files/terminal-link-handlers'
+import { openFilePathLinkAtBufferPosition } from './links/files/terminal-file-link-hit-testing'
+import { installHttpLinkClickFallback } from './links/http/terminal-url-link-hit-testing'
+import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import {
   writeTerminalPathExistence,
   type TerminalPathExistsCache
-} from './terminal-path-exists-cache'
+} from './links/files/terminal-path-exists-cache'
 import { createTerminalLinkTestDoubles } from './terminal-link-handlers-test-fixtures'
 import {
   getRegisteredBubbleMouseUpHandler,
@@ -44,16 +42,16 @@ vi.mock('@/store', () => ({
   }
 }))
 
-vi.mock('@/lib/language-detect', () => ({
+vi.mock('../../../../shared/editor-language/editor-language-detect', () => ({
   detectLanguage: (filePath: string) => (filePath.endsWith('.md') ? 'markdown' : 'plaintext')
 }))
 
-vi.mock('@/lib/worktree-activation', () => ({
+vi.mock('@/lib/workspace/activation/worktree-activation', () => ({
   activateAndRevealWorkspace: vi.fn(),
   activateAndRevealWorktree: vi.fn()
 }))
 
-vi.mock('@/lib/connection-context', () => ({
+vi.mock('@/lib/workspace/ownership/connection-context', () => ({
   getConnectionId: vi.fn(() => null)
 }))
 
@@ -273,7 +271,7 @@ describe('createFilePathLinkProvider range bounds', () => {
     await flushAsyncWork()
 
     expect(opened).toBe(true)
-    expect(openFilePathMock).toHaveBeenCalledWith('/tmp/package.json', 'local')
+    expect(openFilePathMock).toHaveBeenCalledWith('/tmp/package.json', 'local', undefined)
     expect(openFileMock).not.toHaveBeenCalled()
   })
 
@@ -385,7 +383,7 @@ describe('createFilePathLinkProvider range bounds', () => {
     expect(openFilePathMock).not.toHaveBeenCalled()
   })
 
-  it('does not open an unknown trailing-slash directory from direct fallback', async () => {
+  it('opens a cached trailing-slash path from direct fallback', async () => {
     setPlatform('Macintosh')
 
     const opened = openFilePathLinkAtBufferPosition(
@@ -402,9 +400,12 @@ describe('createFilePathLinkProvider range bounds', () => {
     )
     await flushAsyncWork()
 
-    expect(opened).toBe(false)
+    expect(opened).toBe(true)
     expect(openFilePathMock).not.toHaveBeenCalled()
-    expect(openFileMock).not.toHaveBeenCalled()
+    expect(openFileMock).toHaveBeenCalledWith(
+      expect.objectContaining({ filePath: '/repo/unknown-dir' }),
+      expect.anything()
+    )
   })
 
   it('retries a direct file click when a cached missing path expires', async () => {
@@ -449,15 +450,20 @@ describe('createFilePathLinkProvider range bounds', () => {
       makeBufferLine('twowayaudio/ExpoTwoWayAudioLifeCycleListener.kt')
     ]
     const { terminal, element } = makeFallbackTerminal(rows)
-    const disposable = installFilePathLinkClickFallback(1, terminal, {
-      startupCwd: '/private/tmp/orca-setup-e2e.hOW01f/workspaces/test-wt-5',
-      worktreeId: 'wt-1',
-      worktreePath: '/private/tmp/orca-setup-e2e.hOW01f/workspaces/test-wt-5',
-      runtimeEnvironmentId: null,
-      managerRef: { current: null },
-      linkProviderDisposablesRef: { current: new Map<number, IDisposable>() },
-      pathExistsCache: makeExistsCache()
-    })
+    const disposable = installFilePathLinkClickFallback(
+      1,
+      terminal,
+      {
+        startupCwd: '/private/tmp/orca-setup-e2e.hOW01f/workspaces/test-wt-5',
+        worktreeId: 'wt-1',
+        worktreePath: '/private/tmp/orca-setup-e2e.hOW01f/workspaces/test-wt-5',
+        runtimeEnvironmentId: null,
+        managerRef: { current: null },
+        linkProviderDisposablesRef: { current: new Map<number, IDisposable>() },
+        pathExistsCache: makeExistsCache()
+      },
+      () => []
+    )
     const mouseUp = getRegisteredMouseUpHandler(element)
     const preventDefault = vi.fn()
     const stopPropagation = vi.fn()
@@ -476,7 +482,8 @@ describe('createFilePathLinkProvider range bounds', () => {
 
     expect(openFilePathMock).toHaveBeenCalledWith(
       '/private/tmp/orca-setup-e2e.hOW01f/workspaces/test-wt-5/mobile/packages/expo-two-way-audio/android/src/main/java/expo/modules/twowayaudio/ExpoTwoWayAudioLifeCycleListener.kt',
-      'local'
+      'local',
+      undefined
     )
     expect(preventDefault).toHaveBeenCalled()
     expect(stopPropagation).toHaveBeenCalled()
@@ -492,15 +499,20 @@ describe('createFilePathLinkProvider range bounds', () => {
       makeBufferLine('PR opened: https://github.com/stablyai/orca-marketing-website/pull/82')
     ]
     const { terminal, element } = makeFallbackTerminal(rows)
-    const disposable = installFilePathLinkClickFallback(1, terminal, {
-      startupCwd: '/tmp',
-      worktreeId: 'wt-1',
-      worktreePath: '/tmp',
-      runtimeEnvironmentId: null,
-      managerRef: { current: null },
-      linkProviderDisposablesRef: { current: new Map<number, IDisposable>() },
-      pathExistsCache: makeExistsCache()
-    })
+    const disposable = installFilePathLinkClickFallback(
+      1,
+      terminal,
+      {
+        startupCwd: '/tmp',
+        worktreeId: 'wt-1',
+        worktreePath: '/tmp',
+        runtimeEnvironmentId: null,
+        managerRef: { current: null },
+        linkProviderDisposablesRef: { current: new Map<number, IDisposable>() },
+        pathExistsCache: makeExistsCache()
+      },
+      () => []
+    )
     const mouseUp = getRegisteredMouseUpHandler(element)
     const preventDefault = vi.fn()
     const stopPropagation = vi.fn()
@@ -722,7 +734,8 @@ describe('createFilePathLinkProvider range bounds', () => {
     expect(opened).toBe(true)
     expect(openFilePathMock).toHaveBeenCalledWith(
       '/private/tmp/orca-setup-e2e.hOW01f/workspaces/test-wt-5/mobile/packages/expo-two-way-audio/android/src/main/java/expo/modules/twowayaudio/ExpoTwoWayAudioLifeCycleListener.kt',
-      'local'
+      'local',
+      undefined
     )
   })
 

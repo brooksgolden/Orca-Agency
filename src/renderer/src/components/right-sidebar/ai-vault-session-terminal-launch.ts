@@ -1,17 +1,17 @@
 import { toast } from 'sonner'
-import { launchAiVaultSessionInNewTab } from '@/lib/launch-ai-vault-session'
+import { launchAiVaultSessionInNewTab } from '@/lib/agent-session/resume/history/launch-ai-vault-session'
 import { useAppStore } from '@/store'
-import type { AiVaultSession } from '../../../../shared/ai-vault-types'
-import { isAiVaultTitleAgent } from '../../../../shared/ai-vault-session-title'
+import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
+import { isAiVaultTitleAgent } from '../../../../shared/ai-vault/contracts/ai-vault-session-title'
 import { translate } from '@/i18n/i18n'
-import { agentLabel } from './ai-vault-session-filters'
-import type { AiVaultResumeStartup } from '@/lib/ai-vault-resume-command'
-import type { TabSplitDirection } from '@/store/slices/tabs'
-import { activateAiVaultResumeWorkspace } from './ai-vault-session-resume-in-chat-launch'
+import { agentLabel } from '../../../../shared/ai-vault/session-display/ai-vault-session-filters'
+import type { AiVaultResumeStartup } from '../../../../shared/ai-vault/resume/ai-vault-resume-startup'
+import type { TabSplitDirection } from '@/store/slices/tabs/tabs-slice-contract'
+import { activateAiVaultResumeWorkspace } from './ai-vault/session-actions/ai-vault-session-resume-in-chat-launch'
 import {
   aiVaultResumeUnsupportedMessage,
   resolveAiVaultSessionLaunchTarget
-} from './ai-vault-session-launch-target'
+} from './ai-vault/session-actions/ai-vault-session-launch-target'
 
 export type AiVaultResumePlacement = {
   targetGroupId?: string

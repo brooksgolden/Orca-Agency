@@ -3,8 +3,8 @@ import type {
   ExternalAutomationRunsPage
 } from '../../shared/automations-types'
 import { SshHostNotServedError } from '../providers/ssh-host-not-served-error'
-import { mapHermesJobs } from './external-job-mappers'
-import { assertExternalAutomationJobId } from './external-manager-job-id'
+import { mapHermesJobs } from './external-managers/openclaw-job-records'
+import { assertExternalAutomationJobId } from './external-managers/external-manager-job-id'
 import { readHermesCronOutputRunsPage } from './hermes-cron-output'
 
 /** Read local Hermes run history only. SSH history is intentionally not relayed. */

@@ -1,5 +1,5 @@
-import type { DashboardCardTerminalInput } from '../../../../shared/dashboard-snapshot'
-import type { PreviewBoxFitAxis } from './preview-terminal-box-fit'
+import type { DashboardCardTerminalInput } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
+import type { PreviewBoxFitAxis } from '../dashboard/terminal-preview/geometry/preview-terminal-box-fit'
 import type { SessionGridItem } from '../../../../shared/session-grid-types'
 
 export type PreviewTerminalWorkspace = Pick<

@@ -1,10 +1,14 @@
-import type { AppState } from '@/store'
-import { getKnownExecutionHostIdForWorktree } from '@/lib/worktree-runtime-owner'
-import type { ExecutionHostId } from '../../../../../shared/execution-host'
-import type { AiVaultSessionTitle } from '../../../../../shared/ai-vault-session-title'
-import { normalizeRuntimePathForComparison } from '../../../../../shared/cross-platform-path'
-import { isTerminalLeafId, makePaneKey, parsePaneKey } from '../../../../../shared/stable-pane-id'
-import { collectLeafIdsInOrder } from '../terminal-layout-leaf-ids'
+import type { AppState } from '@/store/types'
+import { getKnownExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import type { AiVaultSessionTitle } from '../../../../../shared/ai-vault/contracts/ai-vault-session-title'
+import { normalizeRuntimePathForComparison } from '../../../../../shared/file-access/cross-platform-path'
+import {
+  isTerminalLeafId,
+  makePaneKey,
+  parsePaneKey
+} from '../../../../../shared/workspace-layout/stable-pane-id'
+import { collectLayoutLeafIdsInOrder as collectLeafIdsInOrder } from '../../../../../shared/workspace-layout/terminal-topology/terminal-pane-tree'
 import type {
   ChatSidebarResumeLauncher,
   ChatSidebarSessionSnapshot
@@ -75,7 +79,7 @@ export function savedTabResume(
         return false
       }
       const siblingKey = makePaneKey(tabId, leafId)
-      const status = state.agentStatusByPaneKey[siblingKey]
+      const status = state.agentStatusByPaneKey.get(siblingKey)
       const sleeping = state.sleepingAgentSessionsByPaneKey[siblingKey]
       return Boolean(
         (status &&
@@ -94,7 +98,7 @@ export function savedTabResume(
     })
   }
   if (paneKey) {
-    const status = state.agentStatusByPaneKey[paneKey]
+    const status = state.agentStatusByPaneKey.get(paneKey)
     const sleeping = state.sleepingAgentSessionsByPaneKey[paneKey]
     let proofForPane = false
     const proved = Object.entries(state.settings?.chatSidebar?.sessions ?? {}).flatMap(

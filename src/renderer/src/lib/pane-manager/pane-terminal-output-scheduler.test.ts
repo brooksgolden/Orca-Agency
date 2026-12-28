@@ -6,7 +6,7 @@ import {
   loadScheduler
 } from './pane-terminal-output-scheduler-test-harness'
 
-vi.mock('@/lib/e2e-config', () => ({
+vi.mock('@/app-shell/startup/e2e-config', () => ({
   e2eConfig: { exposeStore: true }
 }))
 
@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   recordRendererCrashBreadcrumb: vi.fn()
 }))
 
-vi.mock('@/lib/crash-breadcrumb-recorder', () => ({
+vi.mock('@/diagnostics/crash-reporting/crash-breadcrumb-recorder', () => ({
   recordRendererCrashBreadcrumb: mocks.recordRendererCrashBreadcrumb
 }))
 

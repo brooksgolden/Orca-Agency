@@ -1,5 +1,5 @@
 import { parentPort } from 'node:worker_threads'
-import { writeSecureJsonFile } from '../../shared/secure-file'
+import { writeSecureJsonFile } from '../../shared/secure-storage/secure-file'
 import type {
   NotificationDismissalWriteRequest,
   NotificationDismissalWriteResponse

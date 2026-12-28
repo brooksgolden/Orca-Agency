@@ -5,15 +5,15 @@ import {
   AI_VAULT_SESSION_DRAG_START_EVENT,
   writeAiVaultSessionDragData,
   type AiVaultSessionDropPlacement
-} from '@/lib/ai-vault-session-drag'
-import { buildAiVaultResumeStartupForWorktree } from '@/lib/ai-vault-resume-command'
+} from '@/lib/agent-session/resume/history/ai-vault-session-drag'
+import { buildAiVaultResumeStartupForWorktree } from '@/lib/agent-session/resume/history/ai-vault-resume-command'
 import { findWorkspaceSplitGroup, MAX_WORKSPACE_PANES } from '@/lib/workspace-split-layout'
 import { chatResumeSession } from './chat-sidebar-resume'
 import { buildChatSidebarRows, chatSidebarWorktrees } from './chat-sidebar-rows'
 import { chatSessionKey } from './chat-sidebar-types'
-import { activateAiVaultStructuredSession } from '@/lib/activate-ai-vault-structured-session'
+import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
 import type { ChatSidebarRow } from './chat-sidebar-types'
-import type { useAiVaultSessionLaunchActions } from '../right-sidebar/ai-vault-session-launch-actions'
+import type { useAiVaultSessionLaunchActions } from '../right-sidebar/ai-vault/session-actions/ai-vault-session-launch-actions'
 import { createSeparateChatWorkspace, discardEmptyChatWorkspace } from './chat-sidebar-detach'
 import { collectWorkspacePanes, placeWorkspaceSurface } from '@/lib/workspace-group-layout'
 import { effectiveWorkspaceLayouts } from '@/lib/workspace-surface-state'

@@ -1,13 +1,10 @@
 import { useAppStore } from '@/store'
-import { getExecutionHostIdForWorktree } from '@/lib/worktree-runtime-owner'
-import { httpLinkActionDestinationsFor } from '@/lib/http-link-destinations'
-import type { HttpLinkSourceOwner } from '@/lib/http-link-routing'
-import {
-  canOpenWorkspaceBrowserTabOnRuntime,
-  canOpenWorkspaceBrowserTabOnSsh
-} from '@/lib/workspace-browser-tab-open'
-import { resolvePaneWslDistro } from '../terminal-pane/terminal-pane-wsl-distro'
-import { parseExecutionHostId } from '../../../../shared/execution-host'
+import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { httpLinkActionDestinationsFor } from '@/lib/browser/navigation/http-link-destinations'
+import type { HttpLinkSourceOwner } from '@/lib/browser/navigation/http-link-routing'
+import { canOpenRemoteLinkInWorkspaceBrowser } from '@/lib/browser/workspace/workspace-browser-route-eligibility'
+import { resolvePaneWslDistro } from '../terminal-pane/host-state/terminal-pane-wsl-distro'
+import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PreviewTerminalWorkspace } from './agent-terminal-preview-props'
 
 export function createPreviewTerminalLinkContext(
@@ -43,15 +40,11 @@ export function createPreviewTerminalLinkContext(
         workspace.executionHostId,
     getActionDestinations: () => {
       const current = useAppStore.getState()
-      const canOpenOwnedBrowser =
-        sourceOwner.kind === 'runtime'
-          ? canOpenWorkspaceBrowserTabOnRuntime(
-              current,
-              workspace.worktreeId,
-              sourceOwner.runtimeEnvironmentId
-            )
-          : sourceOwner.kind === 'ssh' &&
-            canOpenWorkspaceBrowserTabOnSsh(current, workspace.worktreeId, sourceOwner.connectionId)
+      const canOpenOwnedBrowser = canOpenRemoteLinkInWorkspaceBrowser(
+        current,
+        workspace.worktreeId,
+        sourceOwner
+      )
       return httpLinkActionDestinationsFor(current.settings, sourceOwner, canOpenOwnedBrowser)
     }
   }

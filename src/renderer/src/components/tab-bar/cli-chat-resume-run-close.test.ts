@@ -1,7 +1,17 @@
+import { AcceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CliChatResumeSource } from './cli-chat-resume-source'
-import type * as FrameDrawnChatTabPlacementModule from '@/lib/frame-drawn-chat-tab-placement'
+import type { CliChatResumeSource } from './session-actions/cli-chat-resume-source'
+import { CLI_CONVERSATION_ADOPTING_AGENTS } from '../../../../shared/agent-session/view/structured-agent-cli-conversation-adoption'
+import type * as FrameDrawnChatTabPlacementModule from '@/store/workspace-layout/frames/frame-drawn-chat-tab-placement'
+import type * as CloseTerminalModule from './session-actions/cli-chat-resume-close-terminal'
+import type * as ResumeSourceModule from './session-actions/cli-chat-resume-source'
+import type * as PtyProbeModule from '../terminal/tab-lifecycle/pty-running-work-probe'
+import type * as HostSupportModule from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-support'
+import type * as SessionCallModule from '@/runtime/native-chat/requests/structured-agent-session-call'
+import type * as TabInventoryModule from '../../runtime/native-chat/tab-inventory/structured-session-tab-inventory'
+import type * as CreateHydrationModule from '@/lib/agent-session/launch/structured-agent-session-create-hydration'
+import type * as ActivateModule from '../../lib/agent-session/open/activate-ai-vault-structured-session'
 
 const mocks = vi.hoisted(() => {
   const state: { source: CliChatResumeSource | null } = { source: null }
@@ -18,55 +28,95 @@ const mocks = vi.hoisted(() => {
     frameDrawn: false
   }
 })
-vi.mock('./cli-chat-resume-close-terminal', () => ({
+vi.mock('./session-actions/cli-chat-resume-close-terminal', async (importOriginal) => ({
+  ...(await importOriginal<typeof CloseTerminalModule>()),
   closeCliChatResumeTerminal: mocks.closeTerminal
 }))
-vi.mock('./cli-chat-resume-source', () => ({ resolveCliChatResumeSource: () => mocks.source }))
-vi.mock('../terminal/pty-running-work-probe', () => ({ probePtyRunningWork: mocks.probe }))
-vi.mock('@/runtime/structured-agent-session-client', () => ({
-  structuredAgentSessionHostSupports: mocks.closeCapability,
-  supportsStructuredAgentSessionCliSource: mocks.sourceCapability,
-  supportsStructuredAgentSessionCreateMessage: mocks.createCapability,
+vi.mock('./session-actions/cli-chat-resume-source', async (importOriginal) => ({
+  ...(await importOriginal<typeof ResumeSourceModule>()),
+  resolveCliChatResumeSource: () => mocks.source,
+  // The run now asks the source module whether the pane still matches; answer from the same mocked source.
+  isCliChatResumeSourceCurrent: (source: CliChatResumeSource) => {
+    const current = mocks.source
+    return (
+      !!current &&
+      current.executionHostId === source.executionHostId &&
+      current.providerSessionId === source.providerSessionId &&
+      CLI_CONVERSATION_ADOPTING_AGENTS[current.agent] ===
+        CLI_CONVERSATION_ADOPTING_AGENTS[source.agent]
+    )
+  }
+}))
+vi.mock('../terminal/tab-lifecycle/pty-running-work-probe', async (importOriginal) => ({
+  ...(await importOriginal<typeof PtyProbeModule>()),
+  probePtyRunningWork: mocks.probe
+}))
+vi.mock(
+  '@/runtime/native-chat/host-capabilities/structured-agent-session-host-support',
+  async (importOriginal) => ({
+    ...(await importOriginal<typeof HostSupportModule>()),
+    structuredAgentSessionHostSupports: mocks.closeCapability,
+    supportsStructuredAgentSessionCliSource: mocks.sourceCapability,
+    supportsStructuredAgentSessionCreateMessage: mocks.createCapability
+  })
+)
+vi.mock('@/runtime/native-chat/requests/structured-agent-session-call', async (importOriginal) => ({
+  ...(await importOriginal<typeof SessionCallModule>()),
   callStructuredAgentSession: (...args: unknown[]) =>
     args[1] === 'agentSession.createSupport'
       ? Promise.resolve({ supported: true })
       : mocks.call(...args)
 }))
-vi.mock('@/runtime/structured-session-tab-inventory', () => ({
-  readStructuredSessionTabInventory: async () => {
-    throw new Error('Reply unavailable')
-  }
-}))
-vi.mock('@/lib/agent-session/launch/structured-agent-session-create-hydration', () => ({
-  publishStructuredAgentSessionCreateHydration: vi.fn()
-}))
+vi.mock(
+  '../../runtime/native-chat/tab-inventory/structured-session-tab-inventory',
+  async (importOriginal) => ({
+    ...(await importOriginal<typeof TabInventoryModule>()),
+    readStructuredSessionTabInventory: async () => {
+      throw new Error('Reply unavailable')
+    }
+  })
+)
+vi.mock(
+  '@/lib/agent-session/launch/structured-agent-session-create-hydration',
+  async (importOriginal) => ({
+    ...(await importOriginal<typeof CreateHydrationModule>()),
+    publishStructuredAgentSessionCreateHydration: vi.fn()
+  })
+)
 vi.mock('sonner', () => ({ toast: { error: mocks.toast } }))
 // A frame-drawn server workspace's create carries the tab's place, read as it is sent.
-vi.mock('@/lib/frame-drawn-chat-tab-placement', async (importOriginal) => {
-  const actual = await importOriginal<typeof FrameDrawnChatTabPlacementModule>()
-  return {
-    ...actual,
-    withFrameDrawnChatTabPlacement: (
-      intent: Parameters<typeof actual.withFrameDrawnChatTabPlacement>[0]
-    ) =>
-      mocks.frameDrawn
-        ? { ...intent.params, tabPlacement: { groupId: 'g-1' } }
-        : actual.withFrameDrawnChatTabPlacement(intent)
+vi.mock(
+  '../../store/workspace-layout/frames/frame-drawn-chat-tab-placement',
+  async (importOriginal) => {
+    const actual = await importOriginal<typeof FrameDrawnChatTabPlacementModule>()
+    return {
+      ...actual,
+      withFrameDrawnChatTabPlacement: (
+        intent: Parameters<typeof actual.withFrameDrawnChatTabPlacement>[0]
+      ) =>
+        mocks.frameDrawn
+          ? { ...intent.params, tabPlacement: { groupId: 'g-1' } }
+          : actual.withFrameDrawnChatTabPlacement(intent)
+    }
   }
-})
-vi.mock('@/lib/activate-ai-vault-structured-session', () => ({
-  activateAiVaultStructuredSession: mocks.activate
-}))
+)
+vi.mock(
+  '../../lib/agent-session/open/activate-ai-vault-structured-session',
+  async (importOriginal) => ({
+    ...(await importOriginal<typeof ActivateModule>()),
+    activateAiVaultStructuredSession: mocks.activate
+  })
+)
 // Switch-on, main opens the chat's tab and its frame draws it.
-vi.mock('@/runtime/runtime-rpc-client', async (importOriginal) => ({
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', async (importOriginal) => ({
   ...(
-    await import('@/runtime/layout-apply-test-transport.test-fixture')
+    await import('@/runtime/workspace-layout/testing/layout-apply-test-transport.test-fixture')
   ).runtimeRpcClientWithLayoutApply(await importOriginal()),
   runtimeEnvironmentSupportsCapability: async () => true
 }))
-vi.mock('@/runtime/runtime-layout-client', async (importOriginal) =>
+vi.mock('../../runtime/workspace-layout/frames/runtime-layout-client', async (importOriginal) =>
   (
-    await import('@/runtime/layout-apply-test-transport.test-fixture')
+    await import('@/runtime/workspace-layout/testing/layout-apply-test-transport.test-fixture')
   ).runtimeLayoutClientWithTestFrames(await importOriginal())
 )
 
@@ -76,12 +126,12 @@ import {
   getStructuredAgentSessionLaunchLifecycle
 } from '@/lib/agent-session/launch/structured-agent-session-launch-registry'
 import { startStructuredAgentLaunch } from '@/lib/agent-session/launch/structured-agent-session-launch'
-import { resolveWebSessionVisibleTabId } from '@/runtime/web-session-focus-intent'
+import { resolveWebSessionVisibleTabId } from '@/runtime/web-session-tabs-sync/navigation/web-session-focus-intent'
 import {
   drawTabsFromMain,
   type TabsDrawnFromMain
-} from '@/store/slices/tabs-drawn-from-main.test-fixture'
-import { runCliChatResume } from './cli-chat-resume-run'
+} from '@/store/slices/tabs/tabs-drawn-from-main.test-fixture'
+import { runCliChatResume } from './session-actions/cli-chat-resume-run'
 import {
   SOURCE,
   deferred,
@@ -140,18 +190,16 @@ describe('close terminal then continue on capable hosts', () => {
     expect(mocks.toast).not.toHaveBeenCalled()
   })
 
-  it('says an unverified stop once, in the chat that took the terminal’s place', async () => {
+  // Upstream behavior (#37227 and later): an unproven exit still releases the create. Writer safety
+  // comes from main, which re-checks every CLI writer when the chat acquires the conversation.
+  it('goes on with the chat after an unverified stop, without a toast', async () => {
     mocks.closeTerminal.mockImplementation(async (_source, _current, hooks) => {
       hooks.closing()
       throw new Error('private negative stop sentinel')
     })
     await runCliChatResume(SOURCE)
-    await vi.waitFor(() =>
-      expect(chatFailure()?.causeText).toBe(
-        "Orca closed Claude's terminal but couldn't confirm Claude stopped. Make sure it has stopped, then try again."
-      )
-    )
-    expect(creates()).toEqual([])
+    await vi.waitFor(() => expect(creates()).toHaveLength(1))
+    expect(chatFailure()).toBeNull()
     expect(tabs().map((tab) => tab.contentType)).toEqual(['agent-session'])
     expect(mocks.toast).not.toHaveBeenCalled()
   })
@@ -302,7 +350,8 @@ describe('close terminal then continue on capable hosts', () => {
     const first = runCliChatResume(SOURCE)
     await vi.waitFor(() => expect(mocks.closeTerminal).toHaveBeenCalledOnce())
     mocks.source = next
-    useAppStore.setState({})
+    // A fresh status map is a real store write, so the run's subscription re-checks the pane.
+    useAppStore.setState({ agentStatusByPaneKey: new AcceptedAgentStatuses(new Map()) })
     await first
     if (successor) {
       mocks.closeTerminal.mockImplementationOnce(() => held.promise)
@@ -325,9 +374,9 @@ describe('close terminal then continue on capable hosts', () => {
       closes: false
     }
   ])('before the close: $name', async ({ row: holder, closes }) => {
-    useAppStore.setState((state) => ({
-      agentStatusByPaneKey: { ...state.agentStatusByPaneKey, [holder.paneKey]: holder }
-    }))
+    useAppStore.setState({
+      agentStatusByPaneKey: new AcceptedAgentStatuses(new Map([[holder.paneKey, holder]]))
+    })
     useAppStore.getState().createUnifiedTab('wt-1', 'agent-session', {
       id: 'chat-tab',
       entityId: 'owner-chat'
@@ -373,7 +422,16 @@ describe.each([
     }
   })
   const owner = { sessionId: 'owner-chat', workspaceId: 'owner-workspace' }
-  it.each([
+  const outcomes: {
+    name: string
+    refusal?: unknown
+    older?: string | RegExp | null
+    activates?: boolean
+    recoveryTab?: boolean
+    opens?: boolean
+    // On the close path the terminal is gone, so the launch starts a fresh chat instead of refusing.
+    closesStartsFresh?: boolean
+  }[] = [
     { name: 'it opens', refusal: null, older: null, opens: true },
     { name: 'a chat owns it', refusal: held(owner), older: null, activates: true },
     {
@@ -385,7 +443,9 @@ describe.each([
     {
       name: 'nothing saved yet',
       refusal: refuse('transcriptNotFound'),
-      older: "Claude hasn't saved this conversation yet. Try again after it replies."
+      older: "Claude hasn't saved this conversation yet. Try again after it replies.",
+      // Upstream recoverMissingConversation: a closed terminal falls back to a fresh chat.
+      closesStartsFresh: true
     },
     {
       name: 'saved but unreadable',
@@ -404,7 +464,15 @@ describe.each([
       older: null,
       recoveryTab: true
     }
-  ])('$name', async ({ refusal, older, activates, recoveryTab, opens }) => {
+  ]
+  const runOutcome = async ({
+    refusal,
+    older,
+    activates,
+    recoveryTab,
+    opens,
+    closesStartsFresh
+  }: (typeof outcomes)[number]) => {
     if (refusal) {
       mocks.call.mockResolvedValue({ ok: false, refusal })
     }
@@ -419,8 +487,13 @@ describe.each([
     expect(mocks.toast.mock.calls.map(([text]) => text)).toEqual(
       toast === null ? [] : [toast instanceof RegExp ? expect.stringMatching(toast) : toast]
     )
-    const saysInChat = closes && !!refusal && !activates && !recoveryTab
-    expect(tabs()).toHaveLength(recoveryTab || opens || saysInChat ? 1 : 0)
+    const saysInChat = closes && !!refusal && !activates && !recoveryTab && !closesStartsFresh
+    expect(tabs()).toHaveLength(
+      recoveryTab || opens || saysInChat || (closes && closesStartsFresh) ? 1 : 0
+    )
     expect(!!chatFailure()).toBe(saysInChat)
-  })
+  }
+  for (const outcome of outcomes) {
+    it(outcome.name, () => runOutcome(outcome))
+  }
 })

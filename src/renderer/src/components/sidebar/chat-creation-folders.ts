@@ -1,7 +1,7 @@
-import type { ProjectGroup } from '../../../../shared/project-group-types'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import type { ChatSidebarSettings } from '../../../../shared/chat-sidebar-settings'
-import { normalizeRuntimePathForComparison } from '../../../../shared/cross-platform-path'
-import { getNewWorkspaceProjectGroupHostId } from '@/lib/new-workspace-project-options'
+import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
+import { getNewWorkspaceProjectGroupHostId } from '@/lib/workspace/creation/new-workspace-project-options'
 import { basename } from '@/lib/path'
 
 export function chatCreationFolders(groups: readonly ProjectGroup[]): ProjectGroup[] {

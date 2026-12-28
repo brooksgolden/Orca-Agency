@@ -1,13 +1,17 @@
 // @vitest-environment happy-dom
 
-import { makeRepo, makeWorktree } from '@/components/worktree-jump-palette-test-fixtures'
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
+import {
+  makeRepo,
+  makeWorktree
+} from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import type { SessionGridItem } from '../../../../shared/session-grid-types'
 import { useSessionGridCardTerminalInput } from './session-grid-card-terminal-input'
 
-vi.mock('@/components/dashboard/dashboard-client-host', () => ({
+vi.mock('../dashboard/snapshot/dashboard-client-host', () => ({
   readDashboardClientHost: () => ({
     platform: 'darwin',
     userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
@@ -94,18 +98,20 @@ describe('useSessionGridCardTerminalInput', () => {
     const before = result.current
     act(() =>
       useAppStore.setState({
-        agentStatusByPaneKey: {
-          ...useAppStore.getState().agentStatusByPaneKey,
-          'another-tab:another-pane': {
-            state: 'working',
-            agentType: 'claude',
-            paneKey: 'another-tab:another-pane',
-            prompt: '',
-            updatedAt: 0,
-            stateStartedAt: 0,
-            stateHistory: []
-          }
-        }
+        agentStatusByPaneKey: acceptedAgentStatuses(
+          Object.entries({
+            ...Object.fromEntries(useAppStore.getState().agentStatusByPaneKey),
+            'another-tab:another-pane': {
+              state: 'working',
+              agentType: 'claude',
+              paneKey: 'another-tab:another-pane',
+              prompt: '',
+              updatedAt: 0,
+              stateStartedAt: 0,
+              stateHistory: []
+            }
+          })
+        )
       })
     )
     expect(result.current).toBe(before)

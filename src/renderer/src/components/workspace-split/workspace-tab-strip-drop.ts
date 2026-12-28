@@ -1,6 +1,6 @@
 import { useAppStore } from '@/store'
-import { activateAndRevealWorkspace } from '@/lib/worktree-activation'
-import { getConnectionIdFromState } from '@/lib/connection-owner-resolution'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import { getConnectionIdFromState } from '@/lib/workspace/ownership/connection-owner-resolution'
 import { buildChatSidebarRows } from '../sidebar/chat-sidebar-rows'
 import { setChatFolder } from '../sidebar/chat-sidebar-preferences'
 
@@ -81,20 +81,64 @@ export async function dropTerminalTabIntoWorkspaceStrip(
   const row = buildChatSidebarRows(state, [], Date.now()).find(
     (item) => item.tabId === tab?.entityId
   )
-  if (!state.moveTerminalTabToWorkspace(tabId, target.targetId, target)) {
-    throw new Error('The destination changed. Your chat has been kept intact.')
-  }
-  if (!useAppStore.getState().unifiedTabsByWorktree[sourceId]?.length) {
-    useAppStore.getState().unsplitWorkspace(sourceId)
-  }
-  activateAndRevealWorkspace(target.targetId, {
-    revealInSidebar: false,
-    providesInitialSurface: true
-  })
-  if (row) {
-    const worktree = useAppStore.getState().getKnownWorktreeById(target.targetId, 'local')
-    if (worktree) {
-      await setChatFolder({ ...row, worktree }, row.folderWorktree ?? row.worktree, sourceId)
+  return new Promise<void>((resolve, reject) => {
+    let returned = false
+    let settledBeforeReturn = false
+    let accepted = false
+    const selectedAtStart = useAppStore.getState().activeWorktreeId
+    const moved = state.moveTerminalTabToWorkspace(tabId, target.targetId, {
+      groupId: target.groupId,
+      index: target.index,
+      onAccepted: () => {
+        accepted = true
+        // Why: main confirmed the move, so the unsplit, activation and filing run only now.
+        if (!useAppStore.getState().unifiedTabsByWorktree[sourceId]?.length) {
+          useAppStore.getState().unsplitWorkspace(sourceId)
+        }
+        // Why: the user picked another workspace while the reply was pending, so the old drag must not pull focus.
+        const selectedNow = useAppStore.getState().activeWorktreeId
+        if (selectedNow === selectedAtStart || selectedNow === target.targetId) {
+          activateAndRevealWorkspace(target.targetId, {
+            revealInSidebar: false,
+            providesInitialSurface: true
+          })
+        }
+        const worktree = useAppStore.getState().getKnownWorktreeById(target.targetId, 'local')
+        if (!row || !worktree) {
+          resolve()
+          return
+        }
+        setChatFolder({ ...row, worktree }, row.folderWorktree ?? row.worktree, sourceId).then(
+          () => resolve(),
+          (error: unknown) => reject(error)
+        )
+      },
+      onRefused: () => {
+        // Why: a refusal leaves nothing to undo, since the store restored the tab and no follow-on ran.
+        if (returned) {
+          resolve()
+        } else {
+          settledBeforeReturn = true
+        }
+      },
+      // Why: an ambiguous reply reaches neither callback above, so the promise settles here instead of hanging.
+      onSettled: () => {
+        // Why: once acceptance owns completion, the filing promise alone settles the caller, so its error is not lost.
+        if (accepted) {
+          return
+        }
+        if (returned) {
+          resolve()
+        } else {
+          settledBeforeReturn = true
+        }
+      }
+    })
+    returned = true
+    if (!moved) {
+      reject(new Error('The destination changed. Your chat has been kept intact.'))
+    } else if (settledBeforeReturn) {
+      resolve()
     }
-  }
+  })
 }

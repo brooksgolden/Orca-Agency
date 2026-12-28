@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 import { SlidersHorizontal } from 'lucide-react'
-import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -43,21 +42,24 @@ const CHAT_STATE_OPTIONS: { key: keyof ResolvedChatStateChecks; label: string }[
 ]
 
 export function ChatSidebarOptions() {
-  const groupBy = useAppStore((state) => state.settings?.chatSidebar?.groupBy ?? 'status')
-  const chatSidebar = useAppStore((state) => state.settings?.chatSidebar)
+  const groupBy = useAppStoreKey(
+    'settings',
+    (settings) => settings?.chatSidebar?.groupBy ?? 'status'
+  )
+  const chatSidebar = useAppStoreKey('settings', (settings) => settings?.chatSidebar)
   const hide = resolveHideChats(chatSidebar)
   const collapse = resolveCollapseFolders(chatSidebar)
-  const showOnlyOpenChats = useAppStore(
-    (state) => state.settings?.chatSidebar?.showOnlyOpenChats ?? false
+  const showOnlyOpenChats = useAppStoreKey(
+    'settings',
+    (settings) => settings?.chatSidebar?.showOnlyOpenChats ?? false
   )
-  const savedHiddenFolders = useAppStore((state) => state.settings?.chatSidebar?.hiddenFolders)
-  const state = useAppStore(
-    useShallow((s) => ({
-      repos: s.repos,
-      projectGroups: s.projectGroups,
-      folderWorkspaces: s.folderWorkspaces,
-      worktreesByRepo: s.worktreesByRepo
-    }))
+  const savedHiddenFolders = useAppStoreKey(
+    'settings',
+    (settings) => settings?.chatSidebar?.hiddenFolders
+  )
+  const state = useAppStoreFields(
+    ['repos', 'projectGroups', 'folderWorkspaces', 'worktreesByRepo'],
+    (fields) => fields
   )
   const hiddenFolders = hiddenChatFolderLabels(savedHiddenFolders, state.projectGroups)
   const folders = useMemo(

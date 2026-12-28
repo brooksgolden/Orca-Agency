@@ -3,8 +3,8 @@
 import type { ReactNode } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { AgentLaunchSurface } from '@/lib/launch-agent-in-new-tab'
-import type { StructuredAgentLaunchSettlement } from '@/lib/structured-agent-launch-settlement'
+import type { AgentLaunchSurface } from '../../lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
+import type { StructuredAgentLaunchSettlement } from '@/lib/agent-session/launch/continuation/structured-agent-launch-settlement'
 import { SessionGridLaunchTargetList } from './SessionGridLaunchPicker'
 
 const harness = vi.hoisted(() => ({
@@ -23,22 +23,26 @@ const harness = vi.hoisted(() => ({
 vi.mock('@/store', () => ({
   useAppStore: (selector: (state: typeof harness) => unknown) => selector(harness)
 }))
-vi.mock('@/hooks/useAgentDetectionTarget', () => ({
+vi.mock('../../lib/agent-session/launch/inventory/useAgentDetectionTarget', () => ({
   useAgentDetectionTargetForWorktree: () => ({ kind: 'local' })
 }))
-vi.mock('@/hooks/useDetectedAgents', () => ({
+vi.mock('../../lib/agent-session/launch/inventory/useDetectedAgents', () => ({
   useDetectedAgents: () => ({ detectedIds: ['codex'] })
 }))
-vi.mock('@/hooks/useShortcutLabel', () => ({ useOptionalShortcutLabel: () => null }))
-vi.mock('@/lib/structured-agent-session-launch', () => ({
+vi.mock('../../lib/keyboard/useShortcutLabel', () => ({ useOptionalShortcutLabel: () => null }))
+vi.mock('../../lib/agent-session/launch/structured-agent-session-launch', () => ({
   useStructuredAgentLaunchStatus: () => 'idle'
 }))
-vi.mock('@/lib/launch-agent-in-new-tab', () => ({ launchAgentInNewTab: harness.launch }))
-vi.mock('@/lib/worktree-activation', () => ({ activateAndRevealWorkspace: harness.reveal }))
-vi.mock('@/lib/structured-agent-session-tab-activation', () => ({
+vi.mock('../../lib/agent-session/launch/new-tab/launch-agent-in-new-tab', () => ({
+  launchAgentInNewTab: harness.launch
+}))
+vi.mock('../../lib/workspace/activation/worktree-activation', () => ({
+  activateAndRevealWorkspace: harness.reveal
+}))
+vi.mock('../../lib/agent-session/structured-agent-session-tab-activation', () => ({
   activateStructuredAgentSessionById: harness.activateChat
 }))
-vi.mock('@/components/terminal/background-terminal-worktree-mount', () => ({
+vi.mock('../terminal/workspace-mounting/background-terminal-worktree-mount', () => ({
   requestBackgroundTerminalWorktreeMount: harness.mount
 }))
 vi.mock('@/components/ui/command', () => ({

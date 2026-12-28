@@ -4,14 +4,14 @@ import { commitWorktreePointerDrop } from './pointer-commit'
 import type { WorktreeDropCommitContext } from './drop-commit-context'
 import type { WorktreePointerDrag } from './row-state'
 
-vi.mock('../../workspace-kanban-sidebar-drop', () => ({
+vi.mock('../../workspace-board/drag/workspace-kanban-sidebar-drop', () => ({
   getWorkspaceKanbanSidebarDropGroups: () => [],
   getWorkspaceKanbanSidebarDropTarget: () => ({ status: null, isPinDrop: false }),
   isWorkspaceKanbanSidebarDropPointInBoard: () => false,
   resolveWorkspaceKanbanSidebarFullLaneDropIndex: (_status: string, index: number) => index
 }))
 
-vi.mock('../../workspace-kanban-card-pointer-drag-dom', () => ({
+vi.mock('../../workspace-board/drag/workspace-kanban-card-pointer-drag-dom', () => ({
   resolveWorkspaceKanbanCardDropCommitTarget: () => ({ status: null, isPinDrop: false })
 }))
 
@@ -34,6 +34,9 @@ function setup() {
   })
   const drag: WorktreePointerDrag = {
     pointerId: 1,
+    pointerType: 'mouse',
+    aliasedPointerId: null,
+    ignoredPenPointerIds: new Set<number>(),
     sourceRow: document.createElement('div'),
     startX: 100,
     startY: 400,
@@ -43,6 +46,7 @@ function setup() {
     worktreeKey: 'local|wt-1',
     draggedIds: ['wt-1'],
     draggedCopies: [{ id: 'wt-1', hostId: 'local' }],
+    pickedCopies: [{ id: 'wt-1', hostId: 'local' }],
     reorderDraggedIds: ['wt-1'],
     reorderDraggedKeys: ['local|wt-1'],
     reorderUnitDraggedKeys: ['local|wt-1'],
@@ -57,7 +61,7 @@ function setup() {
     reorderIntent: null,
     latestBoardDropTarget: null,
     latestStatusDropTarget: {
-      target: { status: 'completed', isPinDrop: false, lineageParentId: null },
+      target: { status: 'completed', isPinDrop: false, lineageParentIdentity: null },
       preview: null,
       x: 100,
       y: 300
@@ -66,10 +70,10 @@ function setup() {
   const ctx: WorktreeDropCommitContext = {
     scrollRef: { current: container },
     workspaceStatuses: [],
-    worktreeDragGroups: [],
-    worktreeDragUnitGroups: [],
+    getWorktreeDragGroups: () => [],
+    getWorktreeDragUnitGroups: () => [],
     refreshWorktreeDragSession: () => true,
-    getEligibleLineageDropTarget: (target) => ({ ...target, lineageParentId: null }),
+    getEligibleLineageDropTarget: (target) => ({ ...target, lineageParentIdentity: null }),
     computeWorktreeDrop: () => ({
       dropIndex: 2,
       dropIndicatorY: 300,

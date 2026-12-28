@@ -1,6 +1,6 @@
 import type { Worktree } from '../../../shared/worktree/types'
 import type { AppState } from '@/store/types'
-import { findIndexedWorktreeOwner } from './worktree-runtime-owner-index'
+import { findIndexedWorktreeOwner } from './workspace/ownership/worktree-runtime-owner-index'
 
 /**
  * The workspace row behind a host-qualified activation whose host was named by something

@@ -1,20 +1,25 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildProfileStateCutoverFixture } from '../persistence/profile-state-cutover-fixture'
+import type { Automation } from '../../shared/automations/automation-definition'
 import type {
-  Automation,
   AutomationPrecheckResult,
-  AutomationRun
-} from '../../shared/automations-types'
-import type { HeadlessAutomationDispatchLaunch } from './headless-dispatch'
-import { runHeadlessAutomationDispatch } from './headless-dispatch-runner'
+  AutomationRun,
+  AutomationDispatchResult
+} from '../../shared/automations/history/automation-run'
+import type { AutomationLaunch } from './launch/automation-launch'
+import {
+  runAutomationLaunch,
+  type AutomationLaunchContext
+} from './dispatch/automation-launch-runner'
 import { ScheduledLocalAutomationDeferredError } from './local-schedule-gate'
 
-function fixture(launch: HeadlessAutomationDispatchLaunch) {
+function fixture(launch: AutomationLaunch) {
   const state = buildProfileStateCutoverFixture('/fixture')
   const automation: Automation = { ...state.automations[0], precheck: null }
   const run: AutomationRun = {
     ...state.automationRuns[0],
     automationId: automation.id,
+    trigger: 'scheduled',
     status: 'dispatching'
   }
   const dispatched: AutomationRun = { ...run, ...launch, status: 'dispatched' }
@@ -25,7 +30,7 @@ function fixture(launch: HeadlessAutomationDispatchLaunch) {
     dispatcher: vi.fn(async () => launch),
     runs: {
       createRun: vi.fn(async () => run),
-      updateRun: vi.fn(async () => dispatched),
+      updateRun: vi.fn(async (_result: AutomationDispatchResult) => dispatched),
       repeatSkip: vi.fn(async () => null),
       advanceNextRun: vi.fn(async () => automation)
     },
@@ -33,6 +38,19 @@ function fixture(launch: HeadlessAutomationDispatchLaunch) {
     markDispatchResult: vi.fn(async () => dispatched),
     watchRun: vi.fn()
   }
+}
+
+function runHeadlessAutomationDispatch(
+  context: ReturnType<typeof fixture> & Pick<AutomationLaunchContext, 'canLaunchScheduledLocal'>
+) {
+  return runAutomationLaunch({
+    ...context,
+    isDispatching: () => true,
+    transition: (result: Omit<AutomationDispatchResult, 'runId'>) => ({
+      applied: true,
+      run: context.runs.updateRun({ runId: context.run.id, ...result })
+    })
+  })
 }
 
 const terminal = {

@@ -2,15 +2,18 @@ import {
   AI_VAULT_SESSION_TITLE_REQUEST_MAX_COUNT,
   type AiVaultSessionTitlesArgs,
   type AiVaultSessionTitlesResult
-} from '../../../../shared/ai-vault-session-title'
-import type { AiVaultSession } from '../../../../shared/ai-vault-types'
+} from '../../../../shared/ai-vault/contracts/ai-vault-session-title'
+import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
 import type {
   ChatSidebarSettings,
   ChatSidebarSessionSnapshot
 } from '../../../../shared/chat-sidebar-settings'
-import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
-import { normalizeRuntimePathForComparison } from '../../../../shared/cross-platform-path'
-import { isWslUncPath } from '../../../../shared/wsl-paths'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
+import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
+import { isWslUncPath } from '../../../../shared/file-access/wsl-paths'
 
 type PendingClaudeSnapshot = { key: string; snapshot: ChatSidebarSessionSnapshot }
 

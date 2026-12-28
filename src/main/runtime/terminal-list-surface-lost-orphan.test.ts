@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { OrcaRuntimeService } from './orca-runtime'
-import { getDefaultWorkspaceSession } from '../../shared/constants'
-import type { WorkspaceSessionState } from '../../shared/workspace-session-state-types'
-import type { TerminalLayoutSnapshot, TerminalTab } from '../../shared/terminal-tab-types'
-import { makePaneKey } from '../../shared/stable-pane-id'
-import { spawnSurfaceClaimSequence } from './pty-recorded-surface-topology'
+import { getDefaultWorkspaceSession } from '../../shared/orca-profiles/constants'
+import type { WorkspaceSessionState } from '../../shared/workspace-session/workspace-session-state-types'
+import type {
+  TerminalLayoutSnapshot,
+  TerminalTab
+} from '../../shared/workspace-layout/terminal-tab-types'
+import { makePaneKey } from '../../shared/workspace-layout/stable-pane-id'
+import { spawnSurfaceClaimSequence } from './terminal/surface/pty-recorded-surface-topology'
 
 // #18191: a terminal whose pane the graph dropped kept reporting `orphaned: false` with a
 // `tabId` no tab has — "field-for-field identical to a healthy one", so an operator polling

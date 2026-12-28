@@ -2,26 +2,24 @@ import type { Terminal } from '@xterm/xterm'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
-import { getExecutionHostIdForWorktree } from '@/lib/worktree-runtime-owner'
-import { parseExecutionHostId } from '../../../../shared/execution-host'
-import { parsePaneKey } from '../../../../shared/stable-pane-id'
+import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import {
   hasWorkspaceFileDragType,
   readWorkspaceFileDragSource,
   readWorkspaceFileDragPaths,
   getWorkspaceFileDragRejectionMessage,
   isResolvedWorkspaceFileDragExecutionHost
-} from '@/lib/workspace-file-drag'
-import {
-  handleInternalTerminalFileDrop,
-  handleTerminalFileDrop
-} from '../terminal-pane/terminal-drop-handler'
+} from '@/lib/files/drop/workspace-file-drag'
+import { handleInternalTerminalFileDrop } from '../terminal-pane/input/file-drop/terminal-drop-handler'
+import { handleNativeTerminalFileDrop } from '../terminal-pane/input/file-drop/terminal-native-file-drop-destination'
 import type {
   TerminalDropSurface,
   TerminalDropTransport
 } from '../terminal-pane/terminal-drop-surface'
 import type { PreviewTerminalWorkspace } from './agent-terminal-preview-props'
-import { terminalPreviewApiFor } from './terminal-preview-api'
+import { terminalPreviewApiFor } from '../dashboard/terminal-preview/transport/terminal-preview-api'
 
 export function installPreviewTerminalFileDrop(args: {
   container: HTMLElement
@@ -95,7 +93,7 @@ export function installPreviewTerminalFileDrop(args: {
         toast.error(getWorkspaceFileDragRejectionMessage(paths.reason))
         return
       }
-      void handleTerminalFileDrop({ ...dropArgs, pane, paths: paths.paths })
+      void handleNativeTerminalFileDrop({ ...dropArgs, pane, paths: paths.paths })
       return
     }
     toast.error(

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { captureNativeWorkspaceDragSource } from './workspace-native-drag-source'
-import { WORKSPACE_STATUS_DRAG_TYPE } from '../sidebar/workspace-status-drag-data'
+import { WORKSPACE_STATUS_DRAG_TYPE } from '../sidebar/workspace-status/presentation/workspace-status-drag-data'
 
 afterEach(() => vi.unstubAllGlobals())
 describe('native workspace source capture', () => {

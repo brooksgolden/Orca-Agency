@@ -1,5 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react'
-import { getPaneOwnedActiveHelperTextarea } from '../terminal-pane/regular-terminal-focus-ownership'
+import { getPaneOwnedActiveHelperTextarea } from '../terminal-pane/input/focus/regular-terminal-focus-ownership'
 
 export function hasSessionGridTerminalFocus(container: HTMLElement): boolean {
   const document = container.ownerDocument

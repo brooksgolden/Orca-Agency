@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { readOrcaEntryTrust } from './codex-real-home-entry-trust'
-import {
-  computeTrustedHash,
-  readHookTrustEntriesFromContent,
-  upsertHookTrustEntriesInContent,
-  type CodexTrustEntry
-} from './config-toml-trust'
+import { computeCodexTrustedHash as computeTrustedHash } from './trust/identity/codex-trust-identity'
+import { readHookTrustContent as readHookTrustEntriesFromContent } from './trust/toml/config-toml-hook-trust-read'
+import { upsertHookTrustContent as upsertHookTrustEntriesInContent } from './trust/toml/config-toml-hook-trust-edit'
+import type { CodexTrustEntry } from './trust/toml/config-toml-trust'
 
 const ENTRY: CodexTrustEntry = {
   sourcePath: '/home/jin/.codex/hooks.json',

@@ -9,12 +9,12 @@ import type {
   ExternalAutomationManager,
   ExternalAutomationProvider
 } from '../../../../shared/automations-types'
-import { ExternalAutomationManagers } from './ExternalAutomationManagers'
+import { ExternalAutomationManagers } from './external/ExternalAutomationManagers'
 import type {
   ExternalAutomationScope,
   ScopedExternalAutomationManager
-} from './external-automation-scope-client'
-import { externalAutomationActionKey } from './external-automation-scope-keys'
+} from './external/external-automation-scope-client'
+import { externalAutomationActionKey } from './external/external-automation-scope-keys'
 
 // Enable React’s act environment for these renderer mounts.
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

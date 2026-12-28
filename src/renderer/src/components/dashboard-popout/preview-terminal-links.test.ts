@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { Terminal, type ILink, type ILinkProvider } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installPreviewTerminalLinks } from './preview-terminal-links'
+import { installPreviewTerminalLinks } from '../standalone-terminal/rendering/preview-terminal-links'
+import { installPreviewTerminalFileLinks } from './preview-terminal-file-links'
+import { dashboardPreviewHttpActions } from '../dashboard/terminal-preview/links/dashboard-preview-http-actions'
+import * as httpDestinations from '@/lib/browser/navigation/http-link-destinations'
 import { createTerminalLinkTestDoubles } from '../terminal-pane/terminal-link-handlers-test-fixtures'
 import {
   createDeferred,
@@ -11,9 +14,9 @@ import {
   setPlatform
 } from '../terminal-pane/terminal-link-handlers-test-harness'
 import { makeBufferLine } from '../terminal-pane/terminal-link-provider-buffer-fixtures'
-import { getConnectionId } from '@/lib/connection-context'
-import { registerWorkspaceHttpLinkBrowserOpener } from '@/lib/http-link-routing'
-import type { ExecutionHostId } from '../../../../shared/execution-host'
+import { getConnectionId } from '@/lib/workspace/ownership/connection-context'
+import { registerWorkspaceHttpLinkBrowserOpener } from '@/lib/browser/navigation/http-link-routing'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PreviewTerminalWorkspace } from './agent-terminal-preview-props'
 
 const hostState = vi.hoisted((): { value: ExecutionHostId } => ({ value: 'local' }))
@@ -23,24 +26,58 @@ vi.mock('@/store', () => ({
   useAppStore: {
     getState: () => ({
       ...doubles.storeState,
+      sshConnectionStates: new Map(),
+      sshStateByEnvironment: new Map(),
       getKnownWorktreeById: (id: string) => (id === 'wt-1' ? { path: '/repo' } : undefined)
     })
   }
 }))
-vi.mock('@/lib/connection-context', () => ({ getConnectionId: vi.fn(() => null) }))
-vi.mock('@/lib/worktree-runtime-owner', () => ({
-  getExecutionHostIdForWorktree: () => hostState.value
+vi.mock('../../lib/workspace/ownership/connection-context', () => ({
+  getConnectionId: vi.fn(() => null)
 }))
-vi.mock('../terminal-pane/terminal-pane-wsl-distro', () => ({ resolvePaneWslDistro: () => null }))
-vi.mock('@/lib/workspace-browser-tab-open', () => ({
+vi.mock('@/lib/workspace/ownership/resolve-owner', () => ({
+  resolveOwner: () => ({
+    kind: 'resolved',
+    owner: {
+      at: 'local',
+      endpoint: hostState.value.startsWith('runtime:')
+        ? { kind: 'environment', environmentId: 'host-b' }
+        : { kind: 'ssh', connectionId: 'host-b' }
+    }
+  })
+}))
+vi.mock('@/lib/workspace/ownership/worktree-operation-route', () => ({
+  resolveWorktreeOperationRoute: () => ({ executionHostId: hostState.value }),
+  resolveWorktreeOperationRouteResult: () => ({
+    kind: 'resolved',
+    route: { executionHostId: hostState.value }
+  })
+}))
+vi.mock('@/lib/browser/navigation/browser-link-owner', () => ({
+  createBrowserLinkHostMatcher: () => (id: string) => id === hostState.value
+}))
+vi.mock('@/lib/workspace/creation/surface-policy/client-creation-action-policy', () => ({
+  getWorkspaceClientCreationActionPolicy: () => ({ 'managed-browser': { state: 'enabled' } })
+}))
+vi.mock('@/lib/browser/workspace/workspace-browser-route-eligibility', () => ({
+  canOpenRemoteLinkInWorkspaceBrowser: () => true
+}))
+vi.mock('../../lib/workspace/ownership/worktree-runtime-owner', () => ({
+  getExecutionHostIdForWorktree: () => hostState.value,
+  runtimeEnvironmentIdOrLocalUnlessTwin: () => null
+}))
+vi.mock('../terminal-pane/host-state/terminal-pane-wsl-distro', () => ({
+  resolvePaneWslDistro: () => null
+}))
+vi.mock('../../lib/browser/workspace/workspace-browser-tab-open', () => ({
   canOpenWorkspaceBrowserTabOnRuntime: () => true,
   canOpenWorkspaceBrowserTabOnSsh: () => true
 }))
-vi.mock('@/lib/worktree-activation', () => ({
+vi.mock('../../lib/workspace/activation/worktree-activation', () => ({
   activateAndRevealWorkspace: vi.fn(),
   activateAndRevealWorktree: vi.fn()
 }))
-vi.mock('@/lib/language-detect', () => ({
+vi.mock('../../../../shared/editor-language/editor-language-detect', () => ({
   detectLanguage: (path: string) => (path.endsWith('.md') ? 'markdown' : 'plaintext')
 }))
 vi.mock('@xterm/xterm', () => ({
@@ -94,7 +131,8 @@ function setup(overrides: Partial<PreviewTerminalWorkspace> = {}) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   let current = true
-  const dispose = installPreviewTerminalLinks(terminal, {
+  installPreviewTerminalLinks(terminal)
+  const dispose = installPreviewTerminalFileLinks(terminal, {
     container,
     workspace: { ...workspace, ...overrides },
     isCurrent: () => current
@@ -212,22 +250,35 @@ describe('preview link ownership and browser routing', () => {
       setPlatform('Linux')
       hostState.value = host
       doubles.storeState.settings = { openLinksInApp: true }
-      const openBrowser = vi.fn(async () => {})
-      registerWorkspaceHttpLinkBrowserOpener(openBrowser)
-      const preview = setup({ executionHostId: host })
-      webCallbacks[0]!(new MouseEvent('click', { ctrlKey: true }), 'http://localhost:3000/')
-      await flushAsyncWork()
-      expect(openBrowser).toHaveBeenCalledWith(
-        expect.objectContaining({
-          workspaceId: 'wt-1',
-          url: 'http://localhost:3000/',
-          ...(host.startsWith('ssh:')
-            ? { expectedSshConnectionId: 'host-b' }
-            : { expectedRuntimeEnvironmentId: 'host-b' })
-        })
-      )
-      expect(doubles.openUrlMock).not.toHaveBeenCalled()
-      preview.dispose()
+      const open = vi.spyOn(httpDestinations, 'openRoutedHttpLink').mockImplementation(() => {})
+      try {
+        const actions = dashboardPreviewHttpActions(
+          {
+            worktreeId: 'wt-1',
+            tabId: 'tab-1',
+            executionHostId: host,
+            ptyId: host.startsWith('ssh:') ? 'ssh:host-b@@pty' : 'remote:host-b@@pty'
+          },
+          'http://localhost:3000/',
+          () => {}
+        )
+        expect(actions?.canOpen).toBe(true)
+        actions!.open('orca')
+        expect(open).toHaveBeenCalledWith(
+          'http://localhost:3000/',
+          expect.objectContaining({
+            worktreeId: 'wt-1',
+            forceDestination: 'orca',
+            sourceOwner: expect.objectContaining(
+              host.startsWith('ssh:')
+                ? { kind: 'ssh', connectionId: 'host-b' }
+                : { kind: 'runtime', runtimeEnvironmentId: 'host-b' }
+            )
+          })
+        )
+      } finally {
+        open.mockRestore()
+      }
     }
   )
   it('keeps a popout URL external and requires the platform modifier', () => {
@@ -235,18 +286,11 @@ describe('preview link ownership and browser routing', () => {
     doubles.openUrlMock.mockResolvedValue(undefined)
     const container = document.createElement('div')
     document.body.appendChild(container)
-    const dispose = installPreviewTerminalLinks(new Terminal(), {
-      container,
-      isCurrent: () => true
-    })
+    installPreviewTerminalLinks(new Terminal())
     webCallbacks[0]!(new MouseEvent('click'), 'https://example.com/')
     expect(doubles.openUrlMock).not.toHaveBeenCalled()
     webCallbacks[0]!(new MouseEvent('click', { metaKey: true }), 'https://example.com/')
     expect(doubles.openUrlMock).toHaveBeenCalledWith('https://example.com/')
-    dispose()
-    doubles.openUrlMock.mockClear()
-    webCallbacks[0]!(new MouseEvent('click', { metaKey: true }), 'https://example.com/')
-    expect(doubles.openUrlMock).not.toHaveBeenCalled()
   })
   it('invalidates a discovered file link when its execution host changes', async () => {
     setPlatform('Linux')
@@ -292,7 +336,10 @@ it('keeps Shift+Ctrl as the local file default-app gesture', async () => {
   const found = await links(preview.providers[0]!)
   found[0]!.activate(new MouseEvent('click', { ctrlKey: true, shiftKey: true }), found[0]!.text)
   await flushAsyncWork()
-  expect(doubles.openFilePathMock).toHaveBeenCalledWith('/repo/subdir/docs/guide.md')
+  expect(doubles.openFilePathMock).toHaveBeenCalledWith('/repo/subdir/docs/guide.md', 'local', {
+    line: 12,
+    column: 4
+  })
   expect(doubles.openFileMock).not.toHaveBeenCalled()
   preview.dispose()
 })

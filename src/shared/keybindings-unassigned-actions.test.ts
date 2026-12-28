@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import {
-  getKeybindingDefinition,
-  getEffectiveKeybindingsForAction,
-  keybindingMatchesAction
-} from './keybindings'
-import type { KeybindingActionId, KeybindingPlatform } from './keybindings'
+import { getKeybindingDefinition } from './keybindings/definitions'
+import { getEffectiveKeybindingsForAction } from './keybindings/effective'
+import { keybindingMatchesAction } from './keybindings/matching'
+import type { KeybindingActionId, KeybindingPlatform } from './keybindings/types'
 
 describe('keybindings', () => {
   it('keeps equalize pane sizes unassigned until users customize it', () => {

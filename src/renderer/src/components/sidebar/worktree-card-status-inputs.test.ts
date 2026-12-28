@@ -4,7 +4,7 @@ import type {
   TerminalLayoutSnapshot,
   TerminalPaneLayoutNode,
   TerminalTab
-} from '../../../../shared/terminal-tab-types'
+} from '../../../../shared/workspace-layout/terminal-tab-types'
 import {
   EMPTY_LIVE_PTY_IDS,
   selectForegroundAgentsForWorktree,
@@ -17,7 +17,7 @@ import {
   selectTerminalLayoutRootsForWorktree,
   selectTerminalLayoutRootsForWorktrees,
   selectRuntimePaneTitlesForWorktree
-} from './worktree-card-status-inputs'
+} from './workspace-card/activity/worktree-card-status-inputs'
 
 type SelectorState = Parameters<typeof selectRuntimePaneTitlesForWorktree>[0]
 type LayoutRootSelectorState = Parameters<typeof selectTerminalLayoutRootsForWorktree>[0]

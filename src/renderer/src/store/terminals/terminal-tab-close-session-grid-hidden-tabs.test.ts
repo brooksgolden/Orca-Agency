@@ -1,23 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import type * as AgentStatusModule from '@/lib/agent-status'
-import { createTestStore, makeTab, makeWorktree, seedStore } from '../slices/store-test-helpers'
-import { createStoreCascadesMockApi } from '../slices/store-cascades-test-harness'
+import { createTestStore, seedStore } from '../testing/app-store-test-fixture'
+import { makeTab } from '@/store/terminals/testing/terminal-tab.test-fixture'
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
 
 vi.mock('sonner', () => ({
   toast: { info: vi.fn(), success: vi.fn(), error: vi.fn(), warning: vi.fn() }
 }))
 
-vi.mock('@/components/terminal-pane/pty-dispatcher', () => ({
+vi.mock('../../components/terminal-pane/pty-transport/delivery/pty-dispatcher', () => ({
   restorePtyDataHandlersAfterFailedShutdown: vi.fn(),
   unregisterPtyDataHandlers: vi.fn<() => unknown[]>(() => [])
 }))
 
-vi.mock('@/lib/agent-status', async (importOriginal) => ({
-  ...(await importOriginal<typeof AgentStatusModule>()),
-  detectAgentStatusFromTitle: vi.fn().mockReturnValue(null)
-}))
-
-const mockApi = createStoreCascadesMockApi()
+const mockApi = { worktrees: { updateMeta: vi.fn() }, ui: { set: vi.fn() } }
+vi.stubGlobal('window', { api: mockApi })
 const WORKTREE = 'repo::/tmp/app'
 
 function storeWithTabs(): ReturnType<typeof createTestStore> {

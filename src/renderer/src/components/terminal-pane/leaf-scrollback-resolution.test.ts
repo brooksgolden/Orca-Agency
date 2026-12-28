@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { TERMINAL_SCROLLBACK_SESSION_HOMES } from '../../../../shared/workspace-session-terminal-buffers'
+import { TERMINAL_SCROLLBACK_SESSION_HOMES } from '../../../../shared/workspace-session/workspace-session-terminal-buffers'
 import {
   resolveLeafScrollbackBuffers,
   resolveTabScrollbackBuffers,
   withoutLeafScrollbackBuffer,
   type TerminalScrollbackSessionHomes
-} from './leaf-scrollback-resolution'
+} from './snapshots/leaf-scrollback-resolution'
 
 // Enumerating the cap’s homes makes a new persistence home fail here and in the Pick type until the resolver reads it.
 describe.each(TERMINAL_SCROLLBACK_SESSION_HOMES)('resolveTabScrollbackBuffers reads %s', (home) => {

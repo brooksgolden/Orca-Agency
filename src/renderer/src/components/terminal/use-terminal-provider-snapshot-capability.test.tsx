@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import {
   clearTerminalProviderSnapshotCapabilities,
-  collectTerminalProviderSnapshotPtyIds,
   synchronizeTerminalProviderSnapshotCapabilities,
   terminalProviderHasAuthoritativeSnapshot
-} from './terminal-provider-snapshot-capability'
+} from './provider-snapshots/terminal-provider-snapshot-capability'
+import { collectTerminalProviderSnapshotPtyIds } from './provider-snapshots/terminal-provider-snapshot-pty-inventory'
 
 type HookStoreState = {
   tabsByWorktree: Record<string, { id: string; ptyId: string | null }[]>
@@ -26,7 +26,7 @@ vi.mock('@/store', () => ({
   useAppStore: (selector: (state: typeof storeState) => unknown) => selector(storeState)
 }))
 
-import { useTerminalProviderSnapshotCapability } from './use-terminal-provider-snapshot-capability'
+import { useTerminalProviderSnapshotCapability } from './provider-snapshots/use-terminal-provider-snapshot-capability'
 
 describe('useTerminalProviderSnapshotCapability', () => {
   const resolveCapabilities = vi.fn()

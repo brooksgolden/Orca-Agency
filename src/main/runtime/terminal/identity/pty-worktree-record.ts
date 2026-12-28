@@ -1,92 +1,30 @@
-/* eslint-disable max-lines -- Why: This record resolver maintains the related PTY, worktree, filesystem, and remote-path identity rules. */
-import { RuntimeWorkspaceRepoScanRefresh } from '../../workspaces/workspace-repo-scan-refresh'
-import type { RuntimePtyWorktreeRecord } from '../../runtime-terminal-state-records'
-import { parseAppSshPtyId } from '../../../../shared/ssh-pty-id'
+import { scopedCrewChange } from '../../orchestration/crew/crew-changes'
+import {
+  awaitReattachedTerminalPaint,
+  vouchTerminalSpawn
+} from '../input/terminal-command-paint-record'
+import { getPtyExecutionHost } from '../../../../shared/terminal/pty/lifecycle/terminal-execution-host'
+import type { RuntimePtyWorktreeRecord } from '../records/runtime-terminal-state-records'
+import { parseAppSshPtyId } from '../../../../shared/remote-runtime/ssh/ssh-pty-id'
 import { splitWorktreeIdForFilesystem } from '../../../../shared/worktree/id'
-import { parseWslUncPath } from '../../../../shared/wsl-paths'
-import { cloneAgentSessionOwnerBinding } from '../../../../shared/claimed-agent-pty-owner-snapshot'
+import { parseWslUncPath } from '../../../../shared/file-access/wsl-paths'
+import { cloneAgentSessionOwnerBinding } from '../../../../shared/agent-session/lifecycle/leases/claimed-agent-pty-owner-snapshot'
 import { advertisedUrlWatcher } from '../../../ports/advertised-url-watcher'
-import { maxTimestamp } from '../../runtime-worktree-status-projection'
-import type { RuntimeSyncedLeaf } from '../../../../shared/runtime-types'
-import { isTerminalLeafId, makePaneKey } from '../../../../shared/stable-pane-id'
-import { inferWorktreeIdFromPtyId } from '../../runtime-worktree-path-identity'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/layout-owner-switch'
-import {
-  mainDecidesLeafLiveness,
-  mainPaneRecordFacts,
-  noteMainPaneRecordChange,
-  withoutPaneClaim
-} from '../surface/main-terminal-surfaces'
-import { reassignRegisteredPtyWorkspace } from '../../../memory/pty-registry'
-import { indexPersistedPtySurfaceBindings } from '../../runtime-worktree-binding-index'
-import { hasPersistedTerminalMoveEvidence } from '../../persisted-terminal-move-evidence'
-import type { PtyProcessInfo } from '../../../providers/pty-provider-contract'
-import { getPtyExecutionHost } from '../../../../shared/terminal-execution-host'
-import {
-  recordPtySurfaceClaim,
-  SURFACE_CLAIM_WITHOUT_STANDING
-} from '../../pty-recorded-surface-topology'
+import { maxTimestamp } from '../../workspaces/process-listing/runtime-worktree-status-projection'
+import type { RuntimeSyncedLeaf } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { isTerminalLeafId, makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { filedWorkspaceOf } from '../../workspaces/catalog/runtime-worktree-path-identity'
+import { withoutPaneClaim } from '../surface/main-terminal-surfaces'
+import { mainPaneRecordFacts, noteMainPaneRecordChange } from '../surface/main-pane-record-change'
+import { EMPTY_TAIL_LINE_RING, EMPTY_TRANSCRIPT_LINE_RING } from '../output/tail/terminal-line-ring'
 import { followExportedPaneKeys } from './exported-pane-key-follow'
 
-export abstract class OrcaRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceRepoScanRefresh {
-  resolveLocalTerminalMoveWorkspace(session: PtyProcessInfo): string | null {
-    const executionHost = getPtyExecutionHost(session.id)
-    if (parseAppSshPtyId(session.id) || (executionHost && executionHost !== 'local')) {
-      return null
-    }
-    const live = this.ptysById.get(session.id)
-    // The graph can arrive before the persistence write. Require the observed incarnation and a current surface.
-    if (
-      session.incarnationId &&
-      live?.incarnationId === session.incarnationId &&
-      !live.connectionId &&
-      [...this.leaves.values()].some(
-        (leaf) => leaf.ptyId === session.id && leaf.worktreeId === live.worktreeId
-      )
-    ) {
-      return live.worktreeId
-    }
-    const surface = indexPersistedPtySurfaceBindings(
-      this.store?.getWorkspaceSession?.('local')
-    ).get(session.id)
-    if (
-      hasPersistedTerminalMoveEvidence(
-        surface,
-        session.incarnationId,
-        session.worktreeId ?? inferWorktreeIdFromPtyId(session.id) ?? undefined,
-        null
-      )
-    ) {
-      return surface?.worktreeId ?? null
-    }
-    return null
-  }
+import { reassignRegisteredPtyWorkspace } from '../../../memory/pty-registry'
+import { indexPersistedPtySurfaceBindings } from './runtime-worktree-binding-index'
+import { hasPersistedTerminalMoveEvidence } from '../../persisted-terminal-move-evidence'
+import { OrcaRuntimeWithRecordPtyWorktreeBase } from './pty-worktree-record-base'
 
-  /** Switch-on, a pane main owns is no proof its terminal runs: its record decides (L80). */
-  protected mainDecidesLiveness(worktreeId: string): boolean {
-    return mainDecidesLeafLiveness(this, worktreeId)
-  }
-
-  /** An inventory's connection verdict; main's panes that bind the terminal re-compose. */
-  protected setPtyConnected(pty: RuntimePtyWorktreeRecord, connected: boolean): void {
-    const prior = mainPaneRecordFacts(pty)
-    pty.connected = connected
-    pty.disconnectedAt = connected ? null : (pty.disconnectedAt ?? Date.now())
-    if (ORCA_LAYOUT_OWNER_IS_MAIN) {
-      noteMainPaneRecordChange(this, prior, pty)
-    }
-  }
-
-  protected abstract nextTitleObservationSequence(): number
-
-  protected abstract setPtyManagementTitleFromObservedTitle(
-    pty: RuntimePtyWorktreeRecord,
-    title: string | null | undefined,
-    observedAt: number
-  ): void
-
-  protected abstract invalidatePtyIncarnationHandle(ptyId: string): void
-
+export abstract class OrcaRuntimeWithRecordPtyWorktree extends OrcaRuntimeWithRecordPtyWorktreeBase {
   /** Date changed inventory titles once so reconciliation cannot masquerade as new shell evidence. */
   protected recordPtyWorktree(
     ptyId: string,
@@ -96,7 +34,6 @@ export abstract class OrcaRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceR
         RuntimePtyWorktreeRecord,
         | 'connected'
         | 'lastOutputAt'
-        | 'preview'
         | 'tabId'
         | 'paneKey'
         | 'spawnPaneKey'
@@ -108,15 +45,18 @@ export abstract class OrcaRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceR
         | 'wslDistro'
         | 'incarnationId'
         | 'agentSessionOwners'
-      >
+        | 'worktreeInferredFromCwd'
+      > & { preview: string }
     > = {}
   ): RuntimePtyWorktreeRecord {
-    // Switch point: main's layout is the one answer to a terminal's pane, so no claim is copied.
-    const prior = ORCA_LAYOUT_OWNER_IS_MAIN ? mainPaneRecordFacts(this.ptysById.get(ptyId)) : null
-    if (ORCA_LAYOUT_OWNER_IS_MAIN) {
-      state = withoutPaneClaim(state)
-    }
+    // Main's layout is the one answer to a terminal's pane, so no claim is copied.
+    const prior = mainPaneRecordFacts(this.ptysById.get(ptyId))
+
+    state = withoutPaneClaim(state)
+
+    worktreeId = filedWorkspaceOf(ptyId, worktreeId) ?? worktreeId
     let pty = this.ptysById.get(ptyId)
+    const previousTitle = pty?.title
     if (!pty) {
       const titleObservedAt = state.title ? this.nextTitleObservationSequence() : null
       const connectionId = state.connectionId ?? parseAppSshPtyId(ptyId)?.connectionId ?? null
@@ -133,21 +73,12 @@ export abstract class OrcaRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceR
         ptyId,
         incarnationId: state.incarnationId ?? null,
         worktreeId,
+        ...(state.worktreeInferredFromCwd ? { worktreeInferredFromCwd: true } : {}),
         connectionId,
         runtimeSessionOwned: state.runtimeSessionOwned ?? false,
         isWsl: state.isWsl ?? null,
         wslDistro,
-        ...(ORCA_LAYOUT_OWNER_IS_MAIN
-          ? {}
-          : {
-              tabId: state.tabId ?? null,
-              paneKey: state.paneKey ?? null,
-              // Graph silence cannot contradict a never-observed claim, especially headless; the next statement decides.
-              surfaceRecordedAtGraphSequence: Math.max(
-                this.graphSequence,
-                state.surfaceRecordedAtGraphSequence ?? this.graphSequence
-              )
-            }),
+
         ...(state.spawnPaneKey ? { spawnPaneKey: state.spawnPaneKey } : {}),
         launchConfig: null,
         launchToken: null,
@@ -170,25 +101,25 @@ export abstract class OrcaRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceR
         managementTitle: null,
         managementTitleAt: null,
         controllerTitle: null,
-        title: state.title ?? null,
+        title: state.title || null,
         titleUpdatedAt: titleObservedAt,
         titleObservedAtEpochMs: titleObservedAt !== null ? Date.now() : null,
         lastOutputAt: state.lastOutputAt ?? null,
-        tailBuffer: [],
-        tailTranscriptBuffer: [],
+        tailBuffer: EMPTY_TAIL_LINE_RING,
+        tailTranscriptBuffer: EMPTY_TRANSCRIPT_LINE_RING,
         tailTranscriptChars: 0,
         tailPartialLine: '',
         tailPendingAnsi: '',
         tailRedrawCursor: null,
         tailTruncated: false,
         tailLinesTotal: 0,
-        preview: state.preview ?? '',
+        tailPreview: state.preview ?? '',
         waitBlockedAt: null
       }
       if (state.title) {
         this.setPtyManagementTitleFromObservedTitle(pty, state.title, titleObservedAt ?? 0)
       }
-      this.ptysById.set(ptyId, pty)
+      pty = this.terminalIdentity.createPty(pty)
       if (wslDistro) {
         this.wslDistroByPtyId.set(ptyId, wslDistro)
       } else if (connectionId !== null) {
@@ -196,9 +127,13 @@ export abstract class OrcaRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceR
         this.wslDistroByPtyId.delete(ptyId)
       }
       // Restored/discovered PTYs bypass registerPty, so bind URL enrichment here.
-      advertisedUrlWatcher.bindPty(ptyId, worktreeId)
+      advertisedUrlWatcher.bindPty(ptyId, worktreeId, pty.connectionId)
       if (connectionId === null) {
         reassignRegisteredPtyWorkspace(ptyId, worktreeId)
+      }
+      this.onPtyWorkspaceAssigned(pty)
+      if (pty.connected) {
+        this.onPtyConnectedLive(ptyId)
       }
       if (prior !== null) {
         noteMainPaneRecordChange(this, prior, pty)
@@ -206,52 +141,49 @@ export abstract class OrcaRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceR
       return pty
     }
 
-    pty.worktreeId = worktreeId
+    const { worktreeId: previousWorktreeId, connectionId: previousConnectionId } = pty
+    this.terminalIdentity.setPtyWorktree(pty, worktreeId, state.worktreeInferredFromCwd === true)
     if (pty.connectionId === null && state.connectionId == null) {
       reassignRegisteredPtyWorkspace(ptyId, worktreeId)
     }
-    if (
-      state.incarnationId !== undefined &&
-      pty.incarnationId !== null &&
-      state.incarnationId !== pty.incarnationId
-    ) {
-      pty.agentSessionOwners = []
-    }
-    // A reused id's new process must not settle exit waits with the old process's code.
-    if (
-      ORCA_LAYOUT_OWNER_IS_MAIN &&
-      state.incarnationId &&
-      state.incarnationId !== pty.incarnationId
-    ) {
-      pty.lastExitCode = null
-      pty.lastExitCause = null
-    }
     if (state.incarnationId !== undefined) {
-      if (pty.incarnationId && state.incarnationId && pty.incarnationId !== state.incarnationId) {
-        this.invalidatePtyIncarnationHandle(ptyId)
-        this.terminalWaiters.rejectPty(ptyId, 'terminal_handle_stale')
-        this.retirePredecessorPtyExitEvidence(pty)
+      if (pty.incarnationId !== null && state.incarnationId !== pty.incarnationId) {
+        pty.agentSessionOwners = []
       }
-      pty.incarnationId = state.incarnationId
+      // A reused id's new process must not settle exit waits with the old process's code.
+      if (state.incarnationId && state.incarnationId !== pty.incarnationId) {
+        pty.lastExitCode = null
+        pty.lastExitCause = null
+
+        if (pty.incarnationId) {
+          this.invalidatePtyIncarnationHandle(ptyId)
+          this.terminalWaiters.rejectPty(ptyId, 'terminal_handle_stale')
+          this.retirePredecessorPtyExitEvidence(pty)
+        }
+      }
+      this.terminalIdentity.setPtyIncarnationId(pty, state.incarnationId)
     }
     if (state.agentSessionOwners !== undefined) {
       pty.agentSessionOwners = state.agentSessionOwners.map(cloneAgentSessionOwnerBinding)
     }
     if (state.connectionId !== undefined) {
-      pty.connectionId = state.connectionId
+      this.terminalIdentity.setPtyConnectionId(pty, state.connectionId)
       if (state.connectionId !== null) {
-        pty.wslDistro = null
+        this.terminalIdentity.setPtyWslDistro(pty, null)
         this.wslDistroByPtyId.delete(ptyId)
       }
+    }
+    if (pty.worktreeId !== previousWorktreeId || pty.connectionId !== previousConnectionId) {
+      this.onPtyWorkspaceAssigned(pty)
     }
     if (state.runtimeSessionOwned !== undefined) {
       pty.runtimeSessionOwned = state.runtimeSessionOwned
     }
     if (state.isWsl !== undefined) {
-      pty.isWsl = state.isWsl
+      this.terminalIdentity.setPtyIsWsl(pty, state.isWsl)
     }
     if (state.wslDistro !== undefined) {
-      pty.wslDistro = state.wslDistro
+      this.terminalIdentity.setPtyWslDistro(pty, state.wslDistro)
       if (state.wslDistro) {
         this.wslDistroByPtyId.set(ptyId, state.wslDistro)
       } else {
@@ -259,28 +191,20 @@ export abstract class OrcaRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceR
       }
     }
     if (state.tabId !== undefined) {
-      pty.tabId = state.tabId
-    }
-    if (state.paneKey !== undefined) {
-      // Persisted replay cannot gain graph standing and resurrect a dropped pane (#18191).
-      recordPtySurfaceClaim(
-        pty,
-        state.paneKey,
-        state.surfaceRecordedAtGraphSequence ?? SURFACE_CLAIM_WITHOUT_STANDING
-      )
+      this.terminalIdentity.setPtyTabId(pty, state.tabId)
     }
     if (state.spawnPaneKey !== undefined) {
       pty.spawnPaneKey = state.spawnPaneKey
     }
     if (state.connected !== undefined) {
-      pty.connected = state.connected
+      this.terminalIdentity.setPtyConnected(pty, state.connected)
       pty.disconnectedAt = state.connected ? null : (pty.disconnectedAt ?? Date.now())
     }
     if (state.lastOutputAt !== undefined) {
       pty.lastOutputAt = maxTimestamp(pty.lastOutputAt, state.lastOutputAt)
     }
     if (state.preview !== undefined && state.preview.length > 0) {
-      pty.preview = state.preview
+      pty.tailPreview = state.preview
     }
     if (
       state.title !== undefined &&
@@ -295,16 +219,32 @@ export abstract class OrcaRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceR
       this.setPtyManagementTitleFromObservedTitle(pty, state.title, observedAt)
     }
     // Bind URL enrichment at the common worktree-resolution point, including restore and controller discovery.
-    advertisedUrlWatcher.bindPty(ptyId, worktreeId)
+    advertisedUrlWatcher.bindPty(ptyId, worktreeId, pty.connectionId)
+    if (!prior?.connected && pty.connected) {
+      this.onPtyConnectedLive(ptyId)
+    }
     if (prior !== null) {
       noteMainPaneRecordChange(this, prior, pty)
+    }
+    if (previousTitle !== pty.title) {
+      // Agent CLIs retitle about once a second; only a crew showing this pane rereads names.
+      this.crewChanges.notify(
+        pty.paneKey
+          ? scopedCrewChange(['names'], { paneKeys: new Set([pty.paneKey]) })
+          : new Set(['names'])
+      )
     }
     return pty
   }
 
   /** Moves agent status keyed by a re-homed terminal's exported pane key to the pane it is in. */
   protected followExportedPaneKeys(): void {
-    followExportedPaneKeys(this.ptysById.values(), (pty) => this.paneOfPty(pty).paneKey)
+    let paneOf: ReturnType<OrcaRuntimeWithRecordPtyWorktree['captureTerminalPaneReader']> | null =
+      null
+    followExportedPaneKeys(this.ptysById.values(), (pty) => {
+      paneOf ??= this.captureTerminalPaneReader()
+      return paneOf(pty).paneKey
+    })
   }
 
   protected makeRuntimePaneKey(
@@ -315,12 +255,36 @@ export abstract class OrcaRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceR
       : `${leaf.tabId}:${leaf.paneRuntimeId}`
   }
 
+  /** A reattached live process may print nothing; its silence is observed quiet from the first attach of this generation. */
+  startReattachedOutputClock(
+    ptyId: string,
+    attached?: { pid?: number | null; incarnationId?: string }
+  ): void {
+    const pty = this.getOrCreatePtyWorktreeRecord(ptyId)
+    if (pty && pty.lastOutputAt === null) {
+      pty.outputObservedSince ??= Date.now()
+    }
+    // Why from the attach reply: discovery may never list this session (no refresh at reattach, or
+    // another owner's failed inventory), and an old owner's rest-title read needs its root.
+    if (pty && attached?.pid && attached.pid > 0 && getPtyExecutionHost(ptyId) === null) {
+      pty.adoptedRootProcess = {
+        incarnationId: attached.incarnationId ?? pty.incarnationId,
+        pid: attached.pid
+      }
+    }
+    awaitReattachedTerminalPaint(pty, Date.now())
+  }
+
+  /** Main saw this process start, so no later reattach of it this run hides a command start. */
+  vouchSpawnedTerminal = (ptyId: string): void =>
+    vouchTerminalSpawn(this.getOrCreatePtyWorktreeRecord(ptyId))
+
   protected getOrCreatePtyWorktreeRecord(ptyId: string): RuntimePtyWorktreeRecord | null {
     const existing = this.ptysById.get(ptyId)
     if (existing) {
       return existing
     }
-    const inferredWorktreeId = inferWorktreeIdFromPtyId(ptyId)
+    const inferredWorktreeId = filedWorkspaceOf(ptyId)
     if (!inferredWorktreeId) {
       return null
     }

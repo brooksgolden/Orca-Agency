@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { getDefaultPersistedState } from '../../../shared/constants'
+import { getDefaultPersistedState } from '../../../shared/orca-profiles/constants'
 import { updateSettings, type SettingsMutationOperations } from './settings-update'
 
 it('keeps host-recorded automation origins when an older renderer changes chat preferences', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildAgentResumeStartupPlan } from './tui-agent-resume-startup'
+import { buildAgentResumeStartupPlan } from './agent-launch/startup/tui-agent-resume-startup'
 
 describe('Codex resume directory choice', () => {
   it.each(['powershell', 'posix', 'cmd'] as const)('uses the selected workspace on %s', (shell) => {

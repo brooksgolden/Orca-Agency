@@ -1,6 +1,6 @@
-import type { DashboardAgentRow } from '../dashboard/useDashboardData'
-import { collectLeafIdsInOrder } from '../terminal-pane/terminal-layout-leaf-ids'
-import { parsePaneKey } from '../../../../shared/stable-pane-id'
+import type { DashboardAgentRow } from '../dashboard/rows/dashboard-agent-row'
+import { collectLayoutLeafIdsInOrder as collectLeafIdsInOrder } from '../../../../shared/workspace-layout/terminal-topology/terminal-pane-tree'
+import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import type { ChatSidebarState } from './chat-sidebar-types'
 
 /** Saved pane identities describe open chats even before their terminals reconnect. */
@@ -32,7 +32,7 @@ export function withSleepingChatAgents(
       tab,
       paneKey: record.paneKey,
       agentType: record.agent,
-      rowSource: 'retained',
+      rowSource: 'live',
       state: current?.state ?? 'idle',
       startedAt: 0,
       entry: {

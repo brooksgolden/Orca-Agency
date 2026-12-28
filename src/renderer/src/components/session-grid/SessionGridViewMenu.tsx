@@ -1,6 +1,7 @@
 import React from 'react'
 import { ChevronDown, LayoutGrid, Minus, Plus } from 'lucide-react'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -14,9 +15,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
-import { cn } from '@/lib/utils'
-import { FilterOptionCount } from '../dashboard-popout/FilterOptionCount'
+import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
+import { cn } from '@/lib/class-names'
+import { FilterOptionCount } from '../dashboard/board/FilterOptionCount'
 import type {
   SessionGridLayoutPreset,
   SessionGridScrollMode,
@@ -110,8 +111,8 @@ function steppedZoom(zoom: number, direction: 1 | -1): number {
  * narrowing the window hides nothing the user cannot still reach.
  */
 export function SessionGridZoomStepper({ className }: { className?: string }): React.JSX.Element {
-  const zoom = useAppStore((s) => s.sessionsGridZoom)
-  const setSessionsGridZoom = useAppStore((s) => s.setSessionsGridZoom)
+  const zoom = useAppStoreKey('sessionsGridZoom')
+  const { setSessionsGridZoom } = useAppStore.getState()
   return (
     <div
       role="group"
@@ -186,16 +187,19 @@ export function SessionGridViewMenu({
   onToggleReveal: () => void
   className?: string
 }): React.JSX.Element {
-  const preset = useAppStore((s) => s.sessionsGridPreset)
-  const setSessionsGridPreset = useAppStore((s) => s.setSessionsGridPreset)
-  const zoom = useAppStore((s) => s.sessionsGridZoom)
-  const setSessionsGridZoom = useAppStore((s) => s.setSessionsGridZoom)
-  const showEmpty = useAppStore((s) => s.sessionsGridShowEmpty)
-  const toggleSessionsGridShowEmpty = useAppStore((s) => s.toggleSessionsGridShowEmpty)
-  const scrollMode = useAppStore((s) => s.sessionsGridScrollMode)
-  const setSessionsGridScrollMode = useAppStore((s) => s.setSessionsGridScrollMode)
-  const wheelTarget = useAppStore((s) => s.sessionsGridWheelTarget)
-  const setSessionsGridWheelTarget = useAppStore((s) => s.setSessionsGridWheelTarget)
+  const preset = useAppStoreKey('sessionsGridPreset')
+  const zoom = useAppStoreKey('sessionsGridZoom')
+  const showEmpty = useAppStoreKey('sessionsGridShowEmpty')
+  const scrollMode = useAppStoreKey('sessionsGridScrollMode')
+  const wheelTarget = useAppStoreKey('sessionsGridWheelTarget')
+  // Actions are stable store functions, so they are read here without subscribing the menu to the store.
+  const {
+    setSessionsGridPreset,
+    setSessionsGridZoom,
+    toggleSessionsGridShowEmpty,
+    setSessionsGridScrollMode,
+    setSessionsGridWheelTarget
+  } = useAppStore.getState()
   // Why prevent the select: a checkbox or stepper row is adjusted, not chosen — closing on
   // every press would make "zoom in twice" a three-click affair.
   const keepOpen = (event: Event): void => event.preventDefault()

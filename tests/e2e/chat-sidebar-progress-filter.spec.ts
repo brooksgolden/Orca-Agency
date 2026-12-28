@@ -1,5 +1,6 @@
-import { expect, test } from './helpers/orca-app'
-import { retryTransientMainEvaluate } from './helpers/electron-main-evaluate-retry'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { retryTransientMainEvaluate } from './desktop/electron-fixtures/electron-main-evaluate-retry'
 
 test('folder grouping filters Done chats through the menu and persists across restart', async ({
   orcaPage,

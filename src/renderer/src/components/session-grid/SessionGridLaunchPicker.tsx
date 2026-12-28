@@ -13,12 +13,12 @@ import {
   CommandSeparator,
   CommandShortcut
 } from '@/components/ui/command'
-import { AgentIcon } from '@/lib/agent-catalog'
+import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { useQuickLaunchAgents } from '@/components/tab-bar/QuickLaunchButton'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import { composeWorktreeHostIdentity } from '../../../../shared/worktree/host-qualified-identity'
 import type { SessionGridFilter } from '../../../../shared/session-grid-types'
-import type { TuiAgent } from '../../../../shared/tui-agent'
+import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import {
   sessionGridBranchMeta,
   sessionGridWorktreeLabel,

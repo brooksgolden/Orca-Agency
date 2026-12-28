@@ -1,17 +1,17 @@
-import type { OrcaRuntimeWithPruneMobileSessionTabGroupLayout } from '../../session-lifecycle/projection/prune-mobile-session-tab-group-layout'
+import type { TerminalIdentityReadContext } from '../query/terminal-identity-read-context'
 import { OrcaRuntimeWithSplitPaneInMain } from './terminal-split-in-main'
-import { resolveTerminalSessionWorktreeId } from '../../runtime-worktree-path-identity'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
-import { terminalLayoutContainsLeaf } from '../../../../shared/workspace-session-pane-ownership'
+import { resolveTerminalSessionWorktreeId } from '../../workspaces/catalog/runtime-worktree-path-identity'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { terminalLayoutContainsLeaf } from '../../../../shared/workspace-session/workspace-session-pane-ownership'
 import type {
   AgentTeamsTmuxCompatRequest,
   AgentTeamsTmuxCompatResponse
-} from '../../claude-agent-teams-types'
+} from '../agent-teams/claude-agent-teams-types'
 import {
   ensureClaudeAgentTeamsShimDir,
   resolveClaudeAgentTeamsShimBin
-} from '../../claude-agent-teams-shim-env'
-import { applyClaudeEnvPatch } from '../../../claude-accounts/environment'
+} from './claude-agent-teams-shim-env'
+import { applyClaudeLaunchPreparation } from '../../../claude-accounts/runtime-auth/environment'
 import { worktreeIdsEqual } from '../../../../shared/worktree/id'
 import { splitPanePendingError } from './terminal-split-retry'
 import {
@@ -21,10 +21,9 @@ import {
 
 export abstract class OrcaRuntimeWithResolveTerminalSplitSourceAuthority extends OrcaRuntimeWithSplitPaneInMain {
   abstract getTerminalHandleForPaneKey(
-    ...args: Parameters<
-      OrcaRuntimeWithPruneMobileSessionTabGroupLayout['getTerminalHandleForPaneKey']
-    >
-  ): ReturnType<OrcaRuntimeWithPruneMobileSessionTabGroupLayout['getTerminalHandleForPaneKey']>
+    paneKey: string,
+    context?: TerminalIdentityReadContext
+  ): string | null
 
   /** A mounted view can drain its exited process after durable retirement removed the binding. */
   hasTerminalPaneView(worktreeId: string, tabId: string, leafId: string): boolean {
@@ -130,6 +129,7 @@ export abstract class OrcaRuntimeWithResolveTerminalSplitSourceAuthority extends
   ): Promise<AgentTeamsTmuxCompatResponse> {
     return await this.claudeAgentTeams.handleTmuxCompat(request, {
       splitTerminal: (handle, opts) => this.splitTerminal(handle, opts),
+      allocateTerminalHandle: () => this.createPreAllocatedTerminalHandle(),
       readTerminal: (handle, opts) => this.readTerminal(handle, opts),
       sendTerminal: (handle, action, options) => this.sendTerminal(handle, action, options),
       focusTerminal: (handle) => this.focusTerminal(handle),
@@ -142,7 +142,7 @@ export abstract class OrcaRuntimeWithResolveTerminalSplitSourceAuthority extends
     paneKey: string
     baseEnv?: Record<string, string>
     prepareAuth?: boolean
-  }): Promise<{ env: Record<string, string> }> {
+  }): Promise<{ env: Record<string, string>; envToDelete: string[] }> {
     const handle = this.getTerminalHandleForPaneKey(args.paneKey)
     if (!handle) {
       throw new Error('claude_agent_teams_requires_orca_terminal')
@@ -158,15 +158,13 @@ export abstract class OrcaRuntimeWithResolveTerminalSplitSourceAuthority extends
     handle: string
     baseEnv?: Record<string, string>
     prepareAuth?: boolean
-  }): Promise<{ env: Record<string, string>; envToDelete?: string[] }> {
+  }): Promise<{ env: Record<string, string>; envToDelete: string[] }> {
     const baseEnv = {
       ...process.env,
       ...args.baseEnv
     }
     const auth = args.prepareAuth && this.prepareClaudeAuth ? await this.prepareClaudeAuth() : null
-    if (auth) {
-      applyClaudeEnvPatch(baseEnv, auth.envPatch)
-    }
+    const envToDelete = auth ? applyClaudeLaunchPreparation(baseEnv, auth) : []
     const shimDir = await ensureClaudeAgentTeamsShimDir()
     const shimBin = resolveClaudeAgentTeamsShimBin(baseEnv)
     const launch = this.claudeAgentTeams.createLaunchEnv({
@@ -176,7 +174,11 @@ export abstract class OrcaRuntimeWithResolveTerminalSplitSourceAuthority extends
       shimBin
     })
     const env = auth ? { ...auth.envPatch, ...launch.env } : launch.env
-    return { env }
+    return { env, envToDelete }
+  }
+
+  shareClaudeAgentTeamsLeadMcpEnv(leadEnv: Readonly<Record<string, string>>): void {
+    this.claudeAgentTeams.shareLeadMcpRelayEnv(leadEnv)
   }
 
   // Why: a leader handle that never binds to a PTY (lost pane race) has no exit

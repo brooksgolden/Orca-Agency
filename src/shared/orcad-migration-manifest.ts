@@ -1,13 +1,13 @@
-import type { FolderWorkspace } from './folder-workspace-types'
+import type { FolderWorkspace } from './folder-workspaces/folder-workspace-types'
 import type { Automation, AutomationRun } from './automations-types'
 import type { OrcadMigrationManifestVersion } from './orcad-migration-manifest-validation'
-import type { ProjectGroup } from './project-group-types'
-import type { Repo } from './repo-types'
+import type { ProjectGroup } from './project/groups/project-group-types'
+import type { Repo } from './repository/repo-types'
 import type { SparsePreset } from './worktree/create-types'
 import type { WorkspaceLineage, WorktreeLineage } from './worktree/lineage-types'
 import type { WorktreeMeta } from './worktree/meta-types'
-import type { RetiredNameRegistry } from './worktree/retired-name-registry'
-import type { WorkspaceSessionState } from './workspace-session-state-types'
+import type { RetiredNameRegistry } from './worktree/naming/retired-name-registry'
+import type { WorkspaceSessionState } from './workspace-session/workspace-session-state-types'
 import type { OrcadMigrationClientStatePayload } from './orcad-migration-client-state'
 import type {
   OrcadMigrationSnapshotUploadState,
@@ -26,9 +26,9 @@ export {
 } from './orcad-migration-manifest-validation'
 export {
   MAX_ORCAD_MIGRATION_DORMANT_NAMESPACES,
-  MAX_ORCAD_MIGRATION_DORMANT_ROWS,
-  ORCAD_MIGRATION_DORMANT_STATE_VERSION
-} from './orcad-migration-dormant-state-validation'
+  MAX_ORCAD_MIGRATION_DORMANT_ROWS
+} from './orcad-migration/orcad-migration-dormant-value-validation'
+export { ORCAD_MIGRATION_DORMANT_STATE_VERSION } from './orcad-migration/orcad-migration-dormant-state-validation'
 export {
   MAX_ORCAD_MIGRATION_STAGED_CATALOGS,
   normalizeOrcadMigrationStagedCatalogs

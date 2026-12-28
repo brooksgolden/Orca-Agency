@@ -1,19 +1,16 @@
-import { buildWorktreeAgentRows } from './worktree-agent-rows'
-import {
-  selectLiveAgentStatusEntriesForWorktree,
-  selectRetainedAgentEntriesForWorktree
-} from './worktree-agent-row-selectors'
-import { rowConversationName } from '../dashboard/dashboard-card-labels'
-import { lastEnteredDoneAt } from '../dashboard/agent-finished-timestamp'
-import type { DashboardAgentRow } from '../dashboard/useDashboardData'
-import { getAgentRowPrimaryText } from '../../../../shared/agent-row-primary-text'
-import { agentRowDisplayDotState } from '@/lib/agent-row-dot-state'
-import { agentStatusEvidenceObservedAt } from '../../../../shared/agent-status-freshness'
-import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
-import type { AiVaultSession } from '../../../../shared/ai-vault-types'
+import { buildWorktreeAgentRows } from './workspace-card/activity/worktree-agent-rows'
+import { selectLiveAgentStatusEntriesForWorktree } from './workspace-card/activity/worktree-agent-row-selectors'
+import { rowConversationName } from '../dashboard/snapshot/dashboard-card-labels'
+import { lastEnteredDoneAt } from '../dashboard/rows/agent-finished-timestamp'
+import type { DashboardAgentRow } from '../dashboard/rows/dashboard-agent-row'
+import { getAgentRowPrimaryText } from '../../../../shared/agent-status/presentation/agent-row-primary-text'
+import { agentRowDisplayDotState } from '../../../../shared/agent-row-dot-state'
+import { agentStatusEvidenceObservedAt } from '../../../../shared/agent-status/contracts/agent-status-freshness'
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
+import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { ChatSidebarResumeLauncher } from '../../../../shared/chat-sidebar-settings'
 import type { Worktree } from '../../../../shared/worktree/types'
-import type { ExecutionHostId } from '../../../../shared/execution-host'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
   chatFallbackId,
   chatSessionKey,
@@ -77,11 +74,9 @@ export function buildAgentChatRows(args: {
     buildWorktreeAgentRows({
       tabs,
       entries: selectLiveAgentStatusEntriesForWorktree(state, worktree.id),
-      retained: selectRetainedAgentEntriesForWorktree(state, worktree.id),
       runtimePaneTitlesByTabId: state.runtimePaneTitlesByTabId,
       terminalLayoutsByTabId: state.terminalLayoutsByTabId,
       ptyIdsByTabId: state.ptyIdsByTabId,
-      foregroundAgentsByPaneKey: state.paneForegroundAgentByPaneKey,
       paneForegroundAgentByPaneKey: state.paneForegroundAgentByPaneKey,
       runtimeAgentOrchestrationByPaneKey: state.runtimeAgentOrchestrationByPaneKey,
       now: args.now
@@ -180,7 +175,13 @@ export function buildAgentChatRows(args: {
       continue
     }
     representedTabIds.add(agent.tab.id)
+    // Why: a name given before the resume was stored under the launcher's session key.
+    const resumedFrom =
+      resumed && reportedKey && reportedKey !== chatSessionKey(hostId, 'claude', resumed.sessionId)
+        ? [reportedKey]
+        : []
     const fallbackIds = [
+      ...resumedFrom,
       ...(structuredKey ? [structuredKey] : []),
       ...(soleChat ? [chatFallbackId(hostId, agent.tab.id)] : []),
       chatFallbackId(hostId, agent.paneKey)

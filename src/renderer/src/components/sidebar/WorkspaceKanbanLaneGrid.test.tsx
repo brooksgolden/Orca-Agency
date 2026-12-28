@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import React, { createRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Repo } from '../../../../shared/repo-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
 import type { WorkspaceStatusDefinition, Worktree } from '../../../../shared/worktree/types'
 
 const virtualWindow = vi.hoisted(() => ({ startIndex: 0, visibleCount: 4 }))
@@ -63,7 +63,7 @@ vi.mock('@tanstack/react-virtual', () => {
   }
 })
 
-vi.mock('./WorkspaceKanbanStatusLane', () => ({
+vi.mock('./workspace-board/viewport/WorkspaceKanbanStatusLane', () => ({
   default: ({
     status,
     items,
@@ -86,7 +86,8 @@ vi.mock('./WorkspaceKanbanStatusLane', () => ({
   )
 }))
 
-const { default: WorkspaceKanbanLaneGrid } = await import('./WorkspaceKanbanLaneGrid')
+const { default: WorkspaceKanbanLaneGrid } =
+  await import('./workspace-board/viewport/WorkspaceKanbanLaneGrid')
 const { extractVirtualRangeWithFocusedIndex } = await import('./virtual-range-with-focused-index')
 
 const STATUSES = Array.from({ length: 21 }, (_, index) => ({

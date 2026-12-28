@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import {
   makeRepo as makeGridTestRepo,
   makeWorktree as makeGridTestWorktree
-} from '@/components/worktree-jump-palette-test-fixtures'
-import { makeTerminalTab as makeGridTestTerminalTab } from '@/store/slices/worktrees-slice-test-fixtures'
+} from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
+import { makeTab as makeGridTestTerminalTab } from '@/store/terminals/testing/terminal-tab.test-fixture'
 
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,9 +14,9 @@ import { useAppStore } from '@/store'
 import { useAutoAckViewedAgent } from '@/hooks/useAutoAckViewedAgent'
 import SessionsGridPage from './SessionsGridPage'
 import { livePtyIdsFor } from './session-grid-test-live-ptys'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
-import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 
 // happy-dom lays nothing out, so the real virtualizer would report an empty range.
 vi.mock('@tanstack/react-virtual', async (importOriginal) => ({
@@ -32,7 +33,7 @@ vi.mock('@tanstack/react-virtual', async (importOriginal) => ({
     measure: () => {}
   })
 }))
-vi.mock('../dashboard-popout/AgentTerminalPreview', () => ({
+vi.mock('../dashboard/terminal-preview/AgentTerminalPreview', () => ({
   AgentTerminalPreview: ({ ptyId }: { ptyId: string }) => <div data-pty-id={ptyId} />
 }))
 
@@ -137,11 +138,13 @@ function seed(): void {
         ptyIdsByLeafId: { [LEAF_C]: 'pty-c' }
       }
     },
-    agentStatusByPaneKey: {
-      [PANE_A]: doneEntryStampedAhead(PANE_A),
-      [SIBLING_PANE]: doneEntryStampedAhead(SIBLING_PANE),
-      [PANE_C]: doneEntryStampedAhead(PANE_C)
-    },
+    agentStatusByPaneKey: acceptedAgentStatuses(
+      Object.entries({
+        [PANE_A]: doneEntryStampedAhead(PANE_A),
+        [SIBLING_PANE]: doneEntryStampedAhead(SIBLING_PANE),
+        [PANE_C]: doneEntryStampedAhead(PANE_C)
+      })
+    ),
     agentStatusEpoch: 1,
     unreadAgentCompletionPanes: { [PANE_A]: true, [SIBLING_PANE]: true, [PANE_C]: true },
     unreadTerminalTabs: { 'tab-1': true, 'tab-2': true },
@@ -213,7 +216,7 @@ describe('session-grid card ack (React #185)', () => {
 
     expect(ackWrites.count()).toBe(1)
     expect(useAppStore.getState().acknowledgedAgentsByPaneKey[PANE_A]).toBeGreaterThanOrEqual(
-      useAppStore.getState().agentStatusByPaneKey[PANE_A]!.stateStartedAt
+      useAppStore.getState().agentStatusByPaneKey.get(PANE_A)!.stateStartedAt
     )
   })
 
@@ -308,7 +311,9 @@ describe('session-grid card ack (React #185)', () => {
           })
         ]
       },
-      agentStatusByPaneKey: { [PANE_C]: doneEntryStampedAhead(PANE_C) },
+      agentStatusByPaneKey: acceptedAgentStatuses(
+        Object.entries({ [PANE_C]: doneEntryStampedAhead(PANE_C) })
+      ),
       unreadAgentCompletionPanes: { [PANE_C]: true },
       unreadTerminalTabs: { 'tab-2': true }
     })
@@ -344,7 +349,7 @@ describe('session-grid card ack (React #185)', () => {
    */
   it('clears a tab-level bell that has no agent pane to ack', () => {
     useAppStore.setState({
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({})),
       unreadAgentCompletionPanes: {},
       unreadTerminalTabs: { 'tab-1': true, 'tab-2': true }
     })

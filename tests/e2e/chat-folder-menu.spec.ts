@@ -1,6 +1,7 @@
 import { mkdirSync, existsSync } from 'node:fs'
 import path from 'node:path'
-import { expect, test } from './helpers/orca-app'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
 
 test('live workspace chats share folders, create real directories, and filter persistently', async ({
   orcaPage

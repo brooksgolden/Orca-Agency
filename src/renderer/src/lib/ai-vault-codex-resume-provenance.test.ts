@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getAiVaultAgentProviderSession } from './ai-vault-resume-command'
+import { getAiVaultAgentProviderSession } from '../../../shared/ai-vault/resume/ai-vault-resume-startup'
 
 describe('Codex saved conversation provenance', () => {
   it.each([

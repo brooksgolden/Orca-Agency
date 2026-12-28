@@ -1,5 +1,8 @@
-import type { TerminalPasteExecutionResult, TerminalPastePlan } from './terminal-paste-model'
-import { recordRendererCrashBreadcrumb } from '@/lib/crash-breadcrumb-recorder'
+import type {
+  TerminalPasteExecutionResult,
+  TerminalPastePlan
+} from './input/paste/terminal-paste-model'
+import { recordRendererCrashBreadcrumb } from '@/diagnostics/crash-reporting/crash-breadcrumb-recorder'
 
 type Disposable = { dispose: () => void }
 type PasteLatencyTerminal = {
@@ -9,6 +12,9 @@ type PasteLatencyTerminal = {
 
 const MIN_OBSERVE_MS = 5_000
 const MAX_OBSERVE_MS = 20_000
+// Why: a paste nothing answers is the worst stall, so keep watching instead of dropping it.
+const MAX_UNANSWERED_OBSERVE_MS = 90_000
+const LATE_PAINT_SETTLE_MS = 1_000
 const SLOW_MS = 500
 const active = new WeakMap<PasteLatencyTerminal, () => void>()
 type OutputObservation = {
@@ -103,6 +109,7 @@ export function captureTerminalPasteLatency(
   let timer: ReturnType<typeof setTimeout> | null = null
   let maxTimer: ReturnType<typeof setTimeout> | null = null
   let closed = false
+  let watchingUnanswered = false
   const observation: OutputObservation = {
     rawPtyAtMs: null,
     queuedAtMs: null,
@@ -117,6 +124,11 @@ export function captureTerminalPasteLatency(
   }
   observations.set(terminal, observation)
   activeObservations++
+
+  const unansweredMs = (): number =>
+    result?.status === 'pasted' && firstDispatchAtMs !== null && firstParseAtMs === null
+      ? performance.now() - firstDispatchAtMs
+      : 0
 
   const stop = (record = true): void => {
     if (closed) {
@@ -149,8 +161,16 @@ export function captureTerminalPasteLatency(
     const firstPaintDelayMs =
       firstRenderAtMs === null ? null : firstRenderAtMs - times.requestedAtMs
     const lastPaintDelayMs = lastRenderAtMs === null ? null : lastRenderAtMs - times.requestedAtMs
+    // A shorter silence only means another paste ended this watch early.
+    const noOutputMs = unansweredMs() >= MIN_OBSERVE_MS ? rounded(unansweredMs()) : 0
     if (
-      Math.max(writeMs, dispatchDelayMs ?? 0, parseDelayMs ?? 0, firstPaintDelayMs ?? 0) < SLOW_MS
+      Math.max(
+        writeMs,
+        dispatchDelayMs ?? 0,
+        parseDelayMs ?? 0,
+        firstPaintDelayMs ?? 0,
+        noOutputMs
+      ) < SLOW_MS
     ) {
       return
     }
@@ -169,6 +189,7 @@ export function captureTerminalPasteLatency(
       clipboardMs: rounded(times.clipboardReadyAtMs - times.requestedAtMs),
       planningMs: rounded(times.plannedAtMs - times.clipboardReadyAtMs),
       writeMs,
+      noOutputMs,
       dispatchDelayMs: dispatchDelayMs === null ? -1 : rounded(dispatchDelayMs),
       rawPtyAfterDispatchMs: afterDispatch(observation.rawPtyAtMs, firstDispatchAtMs),
       queueAfterDispatchMs: afterDispatch(observation.queuedAtMs, firstDispatchAtMs),
@@ -191,6 +212,23 @@ export function captureTerminalPasteLatency(
     })
   }
 
+  const stopOrKeepWatching = (): void => {
+    if (closed) {
+      return
+    }
+    if (unansweredMs() === 0) {
+      stop()
+      return
+    }
+    watchingUnanswered = true
+    if (maxTimer) {
+      clearTimeout(maxTimer)
+      maxTimer = null
+    }
+    const elapsed = performance.now() - startedAtMs
+    timer = setTimeout(stop, Math.max(0, MAX_UNANSWERED_OBSERVE_MS - elapsed))
+  }
+
   const scheduleStop = (): void => {
     if (timer) {
       clearTimeout(timer)
@@ -199,7 +237,7 @@ export function captureTerminalPasteLatency(
       return
     }
     const elapsed = performance.now() - startedAtMs
-    timer = setTimeout(stop, Math.max(0, MIN_OBSERVE_MS - elapsed))
+    timer = setTimeout(stopOrKeepWatching, Math.max(0, MIN_OBSERVE_MS - elapsed))
   }
 
   disposables.push(
@@ -209,7 +247,13 @@ export function captureTerminalPasteLatency(
       if (firstDispatchAtMs === null) {
         return
       }
-      firstParseAtMs ??= performance.now()
+      if (firstParseAtMs === null) {
+        firstParseAtMs = performance.now()
+        if (watchingUnanswered && timer) {
+          clearTimeout(timer)
+          timer = setTimeout(stop, LATE_PAINT_SETTLE_MS)
+        }
+      }
       parsedBatches++
     })
   )

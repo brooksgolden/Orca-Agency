@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { TerminalPastePlan } from './terminal-paste-model'
+import type { TerminalPastePlan } from './input/paste/terminal-paste-model'
 import {
   captureTerminalPasteLatency,
   noteTerminalPasteOutputQueued,
@@ -7,7 +7,7 @@ import {
 } from './terminal-paste-latency-capture'
 
 const recordBreadcrumb = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/crash-breadcrumb-recorder', () => ({
+vi.mock('../../diagnostics/crash-reporting/crash-breadcrumb-recorder', () => ({
   recordRendererCrashBreadcrumb: recordBreadcrumb
 }))
 
@@ -326,6 +326,54 @@ describe('bounded terminal paste latency capture', () => {
     expect(recordBreadcrumb).toHaveBeenCalledWith(
       'terminal_paste_slow',
       expect.objectContaining({ status: 'pending', writeMs: 20_000 })
+    )
+    expect(listenerCount()).toBe(0)
+  })
+
+  it('measures a paste whose first output arrives after the normal window', () => {
+    const { terminal, emit, listenerCount } = terminalFixture()
+    const capture = captureTerminalPasteLatency(terminal, plan, {
+      requestedAtMs: 0,
+      clipboardReadyAtMs: 5,
+      plannedAtMs: 10
+    })
+    advance(20)
+    capture?.markDispatched()
+    capture?.complete({ status: 'pasted', chunksWritten: 1, durationMs: 5, diagnostic: '' })
+    advance(30_000)
+    emit('parsed')
+    advance(10)
+    emit('render')
+    advance(1_000)
+
+    expect(recordBreadcrumb).toHaveBeenCalledTimes(1)
+    expect(recordBreadcrumb).toHaveBeenCalledWith(
+      'terminal_paste_slow',
+      expect.objectContaining({
+        noOutputMs: 0,
+        parseAfterDispatchMs: 30_000,
+        firstPaintDelayMs: 30_030
+      })
+    )
+    expect(listenerCount()).toBe(0)
+  })
+
+  it('records a paste that never gets any output, then stops watching', () => {
+    const { terminal, listenerCount } = terminalFixture()
+    const capture = captureTerminalPasteLatency(terminal, plan, {
+      requestedAtMs: 0,
+      clipboardReadyAtMs: 5,
+      plannedAtMs: 10
+    })
+    capture?.markDispatched()
+    capture?.complete({ status: 'pasted', chunksWritten: 1, durationMs: 5, diagnostic: '' })
+    advance(5_000)
+    expect(recordBreadcrumb).not.toHaveBeenCalled()
+    advance(85_000)
+
+    expect(recordBreadcrumb).toHaveBeenCalledWith(
+      'terminal_paste_slow',
+      expect.objectContaining({ noOutputMs: 90_000, parseAfterDispatchMs: -1 })
     )
     expect(listenerCount()).toBe(0)
   })

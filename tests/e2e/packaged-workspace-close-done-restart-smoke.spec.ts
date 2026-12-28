@@ -1,3 +1,4 @@
+import { packagedSmokeProfile } from '../layout-owner-e2e/helpers/packaged-smoke-profile'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import {
@@ -7,12 +8,15 @@ import {
   type ElectronApplication,
   type Page
 } from '@stablyai/playwright-test'
-import { getE2ECompletedOnboardingProfile } from './helpers/e2e-completed-onboarding-profile'
-import { createElectronHomeIsolation } from './helpers/electron-home-isolation'
-import { cleanupE2EDaemons, closeElectronAppForE2E } from './helpers/electron-process-shutdown'
-import { assertPackagedExecutableIdentity } from './helpers/packaged-executable-identity'
-import { retryTransientMainEvaluate } from './helpers/electron-main-evaluate-retry'
-import { captureHiddenRendererScreenshot } from './helpers/hidden-renderer-screenshot'
+import { getE2ECompletedOnboardingProfile } from './desktop/electron-fixtures/e2e-completed-onboarding-profile'
+import { createElectronHomeIsolation } from './desktop/electron-fixtures/electron-home-isolation'
+import {
+  cleanupE2EDaemons,
+  closeElectronAppForE2E
+} from './desktop/electron-fixtures/electron-process-shutdown'
+import { assertPackagedExecutableIdentity } from '../layout-owner-e2e/helpers/packaged-executable-identity'
+import { retryTransientMainEvaluate } from './desktop/electron-fixtures/electron-main-evaluate-retry'
+import { captureHiddenRendererScreenshot } from '../layout-owner-e2e/helpers/hidden-renderer-screenshot'
 
 async function launchPackaged(
   executablePath: string,
@@ -41,7 +45,7 @@ async function launchPackaged(
   return { app, page }
 }
 
-test('packaged workspace close status survives restart', async (// oxlint-disable-next-line no-empty-pattern -- Playwright requires a destructured fixture argument.
+test('packaged workspace detach preserves status across restart', async (// oxlint-disable-next-line no-empty-pattern -- Playwright requires a destructured fixture argument.
 {}, testInfo) => {
   const executablePath = process.env.ORCA_SMOKE_EXECUTABLE
   test.skip(!executablePath, 'Set ORCA_SMOKE_EXECUTABLE to the reviewed package')
@@ -49,7 +53,7 @@ test('packaged workspace close status survives restart', async (// oxlint-disabl
   // component test because production packages intentionally do not expose the renderer store.
   test.setTimeout(360_000)
 
-  const profilePath = testInfo.outputPath('profile')
+  const profilePath = packagedSmokeProfile(testInfo)
   mkdirSync(profilePath, { recursive: true })
   const profile = getE2ECompletedOnboardingProfile()
   writeFileSync(
@@ -82,7 +86,7 @@ test('packaged workspace close status survives restart', async (// oxlint-disabl
       })
       const ids: string[] = []
       for (const [index, folderPath] of paths.entries()) {
-        const workspace = await window.api.folderWorkspaces.create({
+        const { folderWorkspace: workspace } = await window.api.folderWorkspaces.create({
           projectGroupId: group.id,
           folderPath,
           name: index === 0 ? 'Close target' : 'Close partner'
@@ -147,44 +151,18 @@ test('packaged workspace close status survives restart', async (// oxlint-disabl
     await restoreSplit()
     expect(await readTargetStatus(page)).toBe('in-progress')
 
-    // No removes the pane without changing the workspace status.
+    // Closing a split workspace detaches it immediately and preserves its status.
     await targetPane.getByRole('button', { name: 'Close workspace', exact: true }).click()
-    let dialog = page.getByRole('dialog')
-    await dialog.getByRole('button', { name: 'No', exact: true }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(targetPane).toHaveCount(0)
     await expect(partnerPane).toBeVisible()
     expect(await readTargetStatus(page)).toBe('in-progress')
-
-    // The dialog titlebar X has the same non-Done split-removal behavior.
-    await restoreSplit()
-    await targetPane.getByRole('button', { name: 'Close workspace', exact: true }).click()
-    dialog = page.getByRole('dialog')
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
-    await expect(targetPane).toHaveCount(0)
-    await expect(partnerPane).toBeVisible()
-    expect(await readTargetStatus(page)).toBe('in-progress')
-
-    // Yes marks the workspace Done and the exact production state survives restart.
-    await restoreSplit()
-    await targetPane.getByRole('button', { name: 'Close workspace', exact: true }).click()
-    dialog = page.getByRole('dialog')
-    await expect(
-      dialog.getByText('Mark all chats in this workspace as Done?', { exact: true })
-    ).toBeVisible()
-    await expect(
-      dialog.getByText('The workspace will be removed from this window.', { exact: true })
-    ).toBeVisible()
-    await dialog.getByRole('button', { name: 'Yes', exact: true }).click()
-    await expect(targetPane).toHaveCount(0)
-    await expect(partnerPane).toBeVisible()
-    await expect.poll(() => readTargetStatus(page)).toBe('completed')
-    await captureHiddenRendererScreenshot(page, testInfo.outputPath('workspace-close-done.png'))
-
+    await captureHiddenRendererScreenshot(page, testInfo.outputPath('workspace-detached.png'))
     await closeElectronAppForE2E(app)
     app = null
     const second = await launchPackaged(executablePath!, isolation.env)
     app = second.app
-    await expect.poll(() => readTargetStatus(second.page), { timeout: 60_000 }).toBe('completed')
+    await expect.poll(() => readTargetStatus(second.page), { timeout: 60_000 }).toBe('in-progress')
     await expect(
       second.page.locator(`[data-workspace-surface-id="${ids[0]}"][aria-hidden="false"]`)
     ).toHaveCount(0)
@@ -193,7 +171,7 @@ test('packaged workspace close status survives restart', async (// oxlint-disabl
     ).toBeVisible()
     await captureHiddenRendererScreenshot(
       second.page,
-      testInfo.outputPath('workspace-close-done-after-restart.png')
+      testInfo.outputPath('workspace-detached-after-restart.png')
     )
   } finally {
     try {

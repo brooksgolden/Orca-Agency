@@ -3,18 +3,18 @@ import { describe, expect, it } from 'vitest'
 import {
   TERMINAL_FILE_LINK_TAP_CONFORMANCE_CASES,
   columnForTerminalFileLinkTap
-} from '../../../shared/terminal-file-link-conformance'
+} from '../../../shared/terminal/links/terminal-file-link-conformance'
 import {
   extractTerminalFileLinkReadings,
   extractTerminalFileLinks,
   isPathInsideWorktree,
   resolveTerminalFileLink,
   toWorktreeRelativePath
-} from '../../../shared/terminal-links'
+} from '../../../shared/terminal/links/terminal-links'
 import {
   parseExplicitFileLinkTarget,
   resolveExplicitFileLinkTarget
-} from '../../../shared/explicit-file-link-target'
+} from '../../../shared/file-links/explicit-file-link-target'
 
 function extractTerminalFileLinkCandidates(lineText: string) {
   const { links, guesses } = extractTerminalFileLinkReadings(lineText)

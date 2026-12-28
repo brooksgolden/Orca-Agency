@@ -2,20 +2,20 @@ import { appendFile, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { isAiVaultScanCancelledError } from '../../shared/ai-vault-types'
-import { getSessionParseCacheEntry } from './session-parse-cache-store'
+import { isAiVaultScanCancelledError } from '../../shared/ai-vault/contracts/ai-vault-types'
+import { getSessionParseCacheEntry } from './parse-cache/session-parse-cache-store'
 import {
   parseAgentSessionFileCached,
-  resetSessionParseCacheForTests,
   createSessionParseStats
-} from './session-scanner-parse-cache'
-import { parseClaudeSessionFile } from './session-scanner-primary-parsers'
+} from './parse-cache/session-scanner-parse-cache'
+import { resetSessionParseCacheForTests } from './parse-cache/session-parse-cache-store'
+import { parseClaudeSessionFile } from './scanners/claude/session-scanner-primary-parsers'
 import type { FileWithMtime, SessionFileCandidate } from './session-scanner-types'
 import {
   registerTranscriptConsumer,
   resetTranscriptConsumersForTests,
   type TranscriptReadOutcome
-} from './session-transcript-consumers'
+} from './transcripts/session-transcript-consumers'
 
 let tempRoots: string[] = []
 

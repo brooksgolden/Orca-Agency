@@ -1,14 +1,24 @@
 import type { DisposableNativePty } from './native-pty-spawn'
 import type * as pty from 'node-pty'
-import { forceKillPosixPtyProcessGroups } from '../../pty/posix-pty-process-groups'
-import { PendingPtyGroupSweep } from '../../pty/pending-pty-group-sweep'
+import { forceKillPosixPtyProcessGroups } from '../../pty/process-retirement/posix-pty-process-groups'
+import {
+  IdlePtyTeardownRefusal,
+  type PosixIdlePtyGuard
+} from '../../pty/process-retirement/idle-pty-teardown-refusal'
+import { PendingPtyGroupSweep } from '../../pty/process-retirement/pending-pty-group-sweep'
 import { killConptyNow, terminatePtyJob } from '../../windows/windows-pty-job'
-import { SessionTerminationController } from '../session-termination-controller'
-import { shutdownOwnedTerminalProcess } from '../terminal-host-session-shutdown'
-import { createGitBashConsoleCapacityDetector } from '../../../shared/git-bash-console-capacity'
-import { resolvePtyOwnerBackend } from '../../../shared/pty-owner-backend'
-import { resolveProcessExitCause } from '../../../shared/terminal-exit-cause'
-import { withInitialOutputDiagnostic } from '../../../shared/terminal-start-failure'
+import { SessionTerminationController } from '../sessions/session-termination-controller'
+import { shutdownOwnedTerminalProcess } from '../terminal-host/terminal-host-session-shutdown'
+import { createGitBashConsoleCapacityDetector } from '../../../shared/terminal/pty/lifecycle/git-bash-console-capacity'
+import { resolvePtyOwnerBackend } from '../../../shared/terminal/pty/lifecycle/pty-owner-backend'
+import {
+  HOST_LOST_EXIT_CAUSE,
+  resolveProcessExitCause
+} from '../../../shared/terminal/pty/lifecycle/terminal-exit-cause'
+import { withInitialOutputDiagnostic } from '../../../shared/terminal/pty/lifecycle/terminal-start-failure'
+
+type NativeExitEvent = { exitCode: number; signal?: number }
+type NativeExitListener = (event: NativeExitEvent) => void
 
 export function createDaemonPtyPhysicalOwner(proc: pty.IPty, shellPath: string) {
   const nativeProc: DisposableNativePty = proc
@@ -17,8 +27,8 @@ export function createDaemonPtyPhysicalOwner(proc: pty.IPty, shellPath: string) 
       ? createGitBashConsoleCapacityDetector(4096)
       : null
   let nativeDataSubscription: pty.IDisposable | undefined
-  let exit: { exitCode: number; signal?: number } | null = null
-  const exitListeners = new Set<Parameters<pty.IPty['onExit']>[0]>()
+  let exit: NativeExitEvent | null = null
+  const exitListeners = new Set<NativeExitListener>()
   let disposed = false
   let nodePtyKillIssued = false
   const groupSweep = new PendingPtyGroupSweep()
@@ -34,15 +44,21 @@ export function createDaemonPtyPhysicalOwner(proc: pty.IPty, shellPath: string) 
       throw signalError
     }
   }
-  const forceKillPosix = async (): Promise<void> => {
+  const forceKillPosix = async (idleGuard?: PosixIdlePtyGuard): Promise<void> => {
     if (exit) {
       return
     }
     // A reaped root frees its pid and TTY for reuse, so a table read that outlives it signals nothing.
     await groupSweep.track(
-      forceKillPosixPtyProcessGroups(proc.pid, killRoot, { ownsRoot: () => exit === null }).catch(
-        fallBackToNodePtyKill
-      )
+      forceKillPosixPtyProcessGroups(proc.pid, killRoot, {
+        ownsRoot: () => exit === null,
+        idleGuard
+      }).catch((error: unknown) => {
+        if (error instanceof IdlePtyTeardownRefusal) {
+          throw error
+        }
+        fallBackToNodePtyKill(error)
+      })
     )
   }
   const kill = (): void => {
@@ -66,11 +82,12 @@ export function createDaemonPtyPhysicalOwner(proc: pty.IPty, shellPath: string) 
       return
     }
     // Re-request the owned job even after a native close; neither request proves exit.
-    terminatePtyJob(proc)
+    void Promise.resolve(terminatePtyJob(proc)).catch(() => {})
     kill()
   }
 
-  const forceKill = () => (process.platform === 'win32' ? forceKillConpty() : forceKillPosix())
+  const forceKill = (idleGuard?: PosixIdlePtyGuard) =>
+    process.platform === 'win32' ? forceKillConpty() : forceKillPosix(idleGuard)
   const dispose = (): void => {
     if (disposed) {
       return
@@ -85,7 +102,10 @@ export function createDaemonPtyPhysicalOwner(proc: pty.IPty, shellPath: string) 
     }
     if (process.platform !== 'win32') {
       nativeProc.kill = () => {}
-    } else if (nodePtyKillIssued) {
+    } else if (
+      nodePtyKillIssued &&
+      !('isRustPtyHost' in nativeProc && nativeProc.isRustPtyHost === true)
+    ) {
       return
     }
     groupSweep.afterSettled(destroy)
@@ -159,14 +179,18 @@ export function createDaemonPtyPhysicalOwner(proc: pty.IPty, shellPath: string) 
   }
   return {
     observeExit,
-    resolveExitCause: (observation: Parameters<typeof resolveProcessExitCause>[0]) =>
-      withInitialOutputDiagnostic(
+    resolveExitCause: (observation: Parameters<typeof resolveProcessExitCause>[0]) => {
+      if ('wasHostLost' in nativeProc && nativeProc.wasHostLost === true) {
+        return HOST_LOST_EXIT_CAUSE
+      }
+      return withInitialOutputDiagnostic(
         resolveProcessExitCause(observation),
         initialOutput?.detected() === true
-      ),
+      )
+    },
     completion: termination.physicalCompletion,
     exitCode: () => exit?.exitCode ?? null,
-    onExit: (listener: Parameters<pty.IPty['onExit']>[0]): pty.IDisposable => {
+    onExit: (listener: NativeExitListener): pty.IDisposable => {
       if (exit) {
         listener(exit)
       } else {

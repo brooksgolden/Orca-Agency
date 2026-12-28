@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createScopedExternalAutomations } from './external-manager'
-import { ExternalAutomationManagerCache } from './external-automation-manager-cache'
-import { ExternalAutomationProbeScheduler } from './external-automation-probe-scheduler'
+import { createScopedExternalAutomations } from './external-managers/scoped-external-automations'
+import { ExternalAutomationManagerCache } from './external-managers/external-automation-manager-cache'
+import { ExternalAutomationProbeScheduler } from './external-managers/external-automation-probe-scheduler'
 import { SSH_HOST_NOT_SERVED_MESSAGE } from '../providers/ssh-host-not-served-error'
-import { AutomationOwnerConflictError } from '../../shared/automation-owner-conflict'
-import type { AutomationOwnerRef } from '../../shared/automation-owner-ref'
+import { AutomationOwnerConflictError } from '../../shared/automations/ownership/automation-owner-conflict'
+import type { AutomationOwnerRef } from '../../shared/automations/ownership/automation-owner-ref'
 import {
   EXTERNAL_AUTOMATION_SCOPE_CODES,
   ExternalAutomationScopeError
-} from '../../shared/external-automation-scope'
+} from '../../shared/automations/external/external-automation-scope'
 import type { ExternalAutomationProvider } from '../../shared/automations-types'
-import type { SshTarget } from '../../shared/ssh-types'
+import type { SshTarget } from '../../shared/remote-runtime/ssh/ssh-types'
 import type * as Fs from 'node:fs'
 import type * as Os from 'node:os'
 import { join } from 'node:path'

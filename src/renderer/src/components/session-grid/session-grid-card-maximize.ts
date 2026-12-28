@@ -1,6 +1,6 @@
-import { activateAndRevealWorkspace } from '@/lib/worktree-activation'
-import { activateTabAndFocusPane } from '@/lib/activate-tab-and-focus-pane'
-import { parsePaneKey } from '../../../../shared/stable-pane-id'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import { activateTabAndFocusPane } from '@/lib/workspace/tabs/activate-tab-and-focus-pane'
+import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import type { SessionGridItem } from '../../../../shared/session-grid-types'
 
 /**

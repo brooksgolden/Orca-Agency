@@ -4,7 +4,7 @@ import {
   TerminalTabAttentionBadgeGlyph,
   terminalTabAttentionBadgeLabel
 } from './terminal-tab-attention-badge-glyph'
-import type { TerminalTabAttentionBadge } from './terminal-tab-activity-status'
+import type { TerminalTabAttentionBadge } from './terminal-tabs/terminal-tab-activity-status'
 
 function markup(badge: TerminalTabAttentionBadge): string {
   return renderToStaticMarkup(<TerminalTabAttentionBadgeGlyph badge={badge} />)

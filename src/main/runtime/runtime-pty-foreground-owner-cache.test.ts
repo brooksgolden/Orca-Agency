@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { RuntimePtyForegroundAgent } from './runtime-pty-foreground-agent'
-import type { RuntimePtyWorktreeRecord } from './runtime-terminal-state-records'
+import { RuntimePtyForegroundAgent } from './terminal/lifecycle/runtime-pty-foreground-agent'
+import type { RuntimePtyWorktreeRecord } from './terminal/records/runtime-terminal-state-records'
 import type { LocalPtyAgentOwnerObservation } from './local-pty-agent-owner-observation'
 
 function setup() {
@@ -32,6 +32,7 @@ function setup() {
       pty.launchAgent = null
       pty.launchToken = null
     },
+    pendingAttach: () => undefined,
     observeLocalOwner: observe
   })
   return {

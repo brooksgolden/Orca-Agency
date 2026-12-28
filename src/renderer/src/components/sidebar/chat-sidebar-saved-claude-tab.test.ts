@@ -1,5 +1,6 @@
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { describe, expect, it } from 'vitest'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { chatSessionSnapshot } from './chat-sidebar-session-snapshot'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
 import { chatSidebarListItems } from './chat-sidebar-groups'
@@ -105,6 +106,18 @@ describe('saved Claude resume before hook reconnection', () => {
     })
   })
 
+  it('keeps a sidebar rename made before the resume and ignores later provider titles', () => {
+    const state = coldState()
+    // Why: the user renamed the chat under the pre-resume launcher session key.
+    state.settings!.chatSidebar!.titles = {
+      [chatSessionKey('local', 'claude', launcherId)]: 'My renamed chat'
+    }
+    state.runtimePaneTitlesByTabId = { 'claude-tab': { 1: '✳ Claude internal name' } }
+    const row = buildChatSidebarRows(state, [], 50_000)[0]
+    expect(row).toMatchObject({ id: key, tabId: 'claude-tab', title: 'My renamed chat' })
+    expect(row.aliases).toContain(chatSessionKey('local', 'claude', launcherId))
+  })
+
   it('leaves a closed tab as separate history', () => {
     const state = coldState()
     state.tabsByWorktree = {}
@@ -138,19 +151,21 @@ describe('saved Claude resume before hook reconnection', () => {
       { key: 'session_id' as const, id: launcherId, transcriptPath: 'C:/other/launcher.jsonl' }
     ]) {
       const state = coldState()
-      state.agentStatusByPaneKey = {
-        [paneKey]: {
-          paneKey,
-          agentType: 'claude',
-          state: 'done',
-          stateStartedAt: 3_000,
-          updatedAt: 3_000,
-          stateHistory: [],
-          prompt: '',
-          sessionBoundary: true,
-          providerSession
-        }
-      }
+      state.agentStatusByPaneKey = acceptedAgentStatuses(
+        Object.entries({
+          [paneKey]: {
+            paneKey,
+            agentType: 'claude',
+            state: 'done',
+            stateStartedAt: 3_000,
+            updatedAt: 3_000,
+            stateHistory: [],
+            prompt: '',
+            sessionBoundary: true,
+            providerSession
+          }
+        })
+      )
       expect(
         buildChatSidebarRows(state, [], 50_000).find((row) => row.id === key)?.tabId
       ).toBeNull()
@@ -188,23 +203,14 @@ describe('saved Claude resume before hook reconnection', () => {
       { key: 'session_id' as const, id: launcherId, transcriptPath: 'C:/other/launcher.jsonl' }
     ]) {
       const state = coldState()
-      state.retainedAgentsByPaneKey = {
+      state.agentConversationsByPaneKey = {
         [paneKey]: {
+          paneKey,
           worktreeId: chatWorktree.id,
-          tab: state.tabsByWorktree[chatWorktree.id][0],
-          agentType: 'claude',
-          startedAt: 3_000,
-          entry: {
-            paneKey,
-            agentType: 'claude',
-            state: 'done',
-            stateStartedAt: 3_000,
-            updatedAt: 3_000,
-            stateHistory: [],
-            prompt: '',
-            sessionBoundary: true,
-            providerSession
-          }
+          executionHostId: 'local',
+          connectionId: null,
+          agent: 'claude',
+          providerSession
         }
       }
       expect(

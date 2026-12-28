@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ExternalAutomationManager } from '../../../../shared/automations-types'
-import { getExternalAutomationActionDisabledMessage } from './external-automation-source-availability'
+import { getExternalAutomationActionDisabledMessage } from './external/external-automation-source-availability'
 
 function manager(overrides: Partial<ExternalAutomationManager> = {}): ExternalAutomationManager {
   return {

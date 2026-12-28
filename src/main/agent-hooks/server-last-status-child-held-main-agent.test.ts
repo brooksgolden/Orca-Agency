@@ -2,8 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { AgentHookServer, _internals } from './server'
-import { buildBody, postHookEvent, PANE, RUNNING_SHELL } from './server.test-fixtures'
+import { AgentHookServer, _internals } from './server/agent-hook-server'
+import {
+  buildBody,
+  postHookEvent,
+  PANE,
+  RUNNING_SHELL
+} from './server/testing/server.test-fixtures'
 
 const { getCohortAtEmitMock, trackMock } = vi.hoisted(() => ({
   getCohortAtEmitMock: vi.fn(),

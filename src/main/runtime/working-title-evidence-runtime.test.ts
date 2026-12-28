@@ -1,22 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createHash } from 'node:crypto'
-import { OrcaRuntimeService } from './orca-runtime-test-mocks.spec'
-import { store, TEST_WORKTREE_ID } from './orca-runtime-test-fixtures.spec'
+import { OrcaRuntimeService } from './orca-runtime'
+import { partialRuntimeStore } from './construction/test-context/runtime-store-partial-fixture'
 import { makeAgentStatusStoreWiring } from './agent-status-store-wiring.test-fixture'
-import { AGENT_STATUS_STALE_AFTER_MS } from '../../shared/agent-status-types'
-import { makePaneKey } from '../../shared/stable-pane-id'
+import { AGENT_STATUS_STALE_AFTER_MS } from '../../shared/agent-status/contracts/agent-status-freshness'
+import { makePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 import fixture from './__fixtures__/codex-compact-recovery-titles.json'
 import claudeFixture from './__fixtures__/claude-native-activity-titles.json'
 import actionRequiredFixture from './__fixtures__/codex-action-required-titles.json'
 import {
   AgentStatusObservedPaneIdentities,
   recordObservedAgentStatusPaneIdentity
-} from './agent-status-observed-pane-identity'
-import { buildBody, postHookEvent } from '../agent-hooks/server.test-fixtures'
-import type { AgentHookServer } from '../agent-hooks/server'
+} from './terminal/identity/agent-status-observed-pane-identity'
+import { buildBody, postHookEvent } from '../agent-hooks/server/testing/server.test-fixtures'
+import type { AgentHookServer } from '../agent-hooks/server/agent-hook-server'
 import type { LocalPtyAgentOwnerObservation } from './local-pty-agent-owner-observation'
 import { restoreWorkingRow } from './working-title-restored-row.test-fixture'
 
+const TEST_WORKTREE_ID = 'repo-1::/tmp/worktree-a'
 const leafId = '11111111-1111-4111-8111-111111111111'
 const paneKey = makePaneKey('tab-1', leafId)
 
@@ -61,7 +62,7 @@ async function setup(launchToken?: string, agent: 'codex' | 'claude' = 'codex') 
   const wiring = makeAgentStatusStoreWiring()
   servers.push(wiring.statusStore)
   const identities = new AgentStatusObservedPaneIdentities()
-  const runtime = new EvidenceRuntime(store, undefined, {
+  const runtime = new EvidenceRuntime(partialRuntimeStore(), undefined, {
     ...wiring.deps,
     readObservedAgentStatusPaneIdentity: (key) => identities.read(key)
   })
@@ -200,7 +201,7 @@ describe('main runtime working-title evidence', () => {
   it('settles the idle Claude lead while preserving registered background shell work', async () => {
     const context = await setup(undefined, 'claude')
     const state = context.wiring.statusStore._getStateForTests()
-    state.claudeRunningNonAgentTaskPaneKeys.add(paneKey)
+    state.claudeRunningNonAgentTasksByPaneKey.set(paneKey, ['shell-task'])
     const previous = context.wiring.statusStore.getStatusSnapshot()[0]
     context.runtime.onPtyData('pty-1', claudeFixture.frames[2], Date.now())
     const next = context.wiring.statusStore.getStatusSnapshot()[0]
@@ -213,7 +214,7 @@ describe('main runtime working-title evidence', () => {
       stateStartedAt: previous.stateStartedAt,
       turnStartedAt: previous.turnStartedAt
     })
-    expect(state.claudeRunningNonAgentTaskPaneKeys.has(paneKey)).toBe(true)
+    expect(state.claudeRunningNonAgentTasksByPaneKey.has(paneKey)).toBe(true)
     expect(next.mainAgent?.outcome).toBeUndefined()
   })
 

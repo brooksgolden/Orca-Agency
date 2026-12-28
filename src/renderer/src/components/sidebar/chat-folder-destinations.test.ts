@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createGlobalSettingsFixture } from '../../../../shared/global-settings-test-fixture'
+import { createGlobalSettingsFixture } from '../../../../shared/settings/global-settings-test-fixture'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
 import { chatSidebarPreferencePatch } from './chat-sidebar-identity'
 import { chatFallbackId, chatSessionKey } from './chat-sidebar-types'

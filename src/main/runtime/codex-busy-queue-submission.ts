@@ -2,14 +2,14 @@ import type { RuntimeTerminalRead } from '../../shared/runtime-terminal-read'
 import {
   AGENT_PROMPT_POST_PASTE_SUBMIT_DELAY_MS,
   AGENT_PROMPT_SUBMIT
-} from '../../shared/agent-prompt-injection'
-import type { AgentPromptActivity } from './agent-prompt-submission-verification'
+} from '../../shared/agent-launch/startup/agent-prompt-injection'
+import type { AgentPromptActivity } from './terminal/input/agent-prompt-submission-verification'
 import {
   hasCodexBusyQueueHint,
   matchesCodexBusyQueueComposer,
   matchesCodexComposerDraft
 } from './codex-busy-queue-prompt'
-import { TUI_AGENT_CONFIG } from '../../shared/tui-agent-config'
+import { TUI_AGENT_CONFIG } from '../../shared/agent-launch/catalog/tui-agent-config'
 
 type CodexBusyQueueSubmissionOptions = {
   expectedDraft: string

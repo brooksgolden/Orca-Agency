@@ -1,5 +1,5 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
-import { acquireWebviewsDragPassthrough } from '../browser-pane/host-guest/webview-registry'
+import { acquireWebviewsDragPassthrough } from '@/components/browser-pane/host-guest/drag/webview-drag-passthrough'
 import {
   dispatchWorkspacePanePointerClear,
   dispatchWorkspacePanePointerDrop,

@@ -1,5 +1,7 @@
 // Pause producer reads to backpressure flooding shells; separate high/low watermarks prevent flush-time flapping.
 
+import { LongPauseLogLimiter } from '../../../../shared/terminal/pty/flow-control/long-pause-log-limiter'
+
 export const PRODUCER_FLOW_HIGH_WATERMARK_CHARS = 256 * 1024
 export const PRODUCER_FLOW_LOW_WATERMARK_CHARS = 32 * 1024
 // Reassert sustained backpressure after the daemon's lost-resume failsafe auto-resumes reads.
@@ -34,6 +36,7 @@ export class PtyProducerFlowController {
   private lowWatermarkChars: number
   private reassertIntervalMs: number
   private pausedAtByPty = new Map<string, PauseTimes>()
+  private readonly longPauseLog = new LongPauseLogLimiter()
   private onTransition?: (transition: ProducerFlowTransition) => void
 
   constructor(
@@ -71,6 +74,13 @@ export class PtyProducerFlowController {
       this.pausedAtByPty.delete(id)
       const requestStatus = this.safeResume(id)
       const nowPerf = performance.now()
+      const pausedMs = nowPerf - pausedAt.firstAtPerfMs
+      const suppressed = this.longPauseLog.admit(pausedMs)
+      if (suppressed !== null) {
+        console.warn(
+          `[pty] terminal output paused ${pausedMs}ms waiting on renderer: pty=${id} pendingChars=${pendingChars} suppressedSinceLast=${suppressed}`
+        )
+      }
       this.recordTransition(
         'resume-request',
         id,

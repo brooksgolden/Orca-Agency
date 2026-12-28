@@ -3,9 +3,10 @@
 // where a wrong workspace id or execution host would show up.
 
 import type { Page } from '@stablyai/playwright-test'
-import { test, expect } from './helpers/orca-app'
-import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
-import { worktreeRow } from './worktree-row-locators'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { waitForActiveWorktree, waitForSessionReady } from './desktop/renderer-probes/store'
+import { worktreeRow } from './workspaces/sidebar/worktree-row-locators'
 
 type Scenario = { worktreeId: string; paneKey: string }
 

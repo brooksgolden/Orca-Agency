@@ -1,22 +1,23 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render } from '@testing-library/react'
 import { useRef, type ReactNode } from 'react'
+import type * as I18nModule from '@/i18n/i18n'
 import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { APP_MENU_PASTE_EVENT } from '@/lib/app-menu-paste'
-import { useNativeChatPasteBridge } from './use-native-chat-paste-bridge'
-import type { NativeChatComposerHandle } from './NativeChatComposer'
-import { NativeChatPaneCover } from '../terminal-pane/NativeChatPaneCover'
-import { NativeChatQuestionCard } from './NativeChatQuestionCard'
-import { focusNativeChatCover } from '../terminal-pane/native-chat-covered-pane'
-import { registerTerminalPanePasteListeners } from '../terminal-pane/terminal-pane-paste-listeners'
-import type { TerminalPaneCloseController } from '../terminal-pane/use-terminal-pane-close-actions'
-import type { TerminalPanePasteExecution } from '../terminal-pane/terminal-pane-paste-execution'
+import { APP_MENU_PASTE_EVENT } from '../../lib/clipboard/menu/app-menu-paste'
+import { useNativeChatPasteBridge } from './paste/use-native-chat-paste-bridge'
+import type { NativeChatComposerHandle } from './composer/native-chat-composer-types'
+import { NativeChatPaneCover } from '../terminal-pane/chat/NativeChatPaneCover'
+import { NativeChatQuestionCard } from './prompts/NativeChatQuestionCard'
+import { focusNativeChatCover } from '../terminal-pane/chat/native-chat-covered-pane'
+import { registerTerminalPanePasteListeners } from '../terminal-pane/input/paste/terminal-pane-paste-listeners'
+import type { TerminalPaneCloseController } from '../terminal-pane/layout/close/use-terminal-pane-close-actions'
+import type { TerminalPanePasteExecution } from '../terminal-pane/input/paste/terminal-pane-paste-execution'
 import {
   pasteTerminalPaneMenuClipboard,
   type TerminalPaneMenuPasteContext
-} from '../terminal-pane/terminal-pane-menu-paste'
-import type { ManagedPane } from '@/lib/pane-manager/pane-manager'
+} from '../terminal-pane/input/paste/terminal-pane-menu-paste'
+import type { ManagedPane } from '../../lib/pane-manager/pane-manager-types'
 
 const mocks = vi.hoisted(() => ({
   readClipboardText: vi.fn(),
@@ -24,11 +25,14 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn()
 }))
 vi.mock('sonner', () => ({ toast: { error: mocks.error } }))
-vi.mock('@/i18n/i18n', () => ({ translate: (_key: string, fallback: string) => fallback }))
-vi.mock('../terminal-pane/terminal-clipboard-paste', () => ({
+vi.mock('@/i18n/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof I18nModule>()),
+  translate: (_key: string, fallback: string) => fallback
+}))
+vi.mock('../terminal-pane/clipboard/terminal-clipboard-paste', () => ({
   pasteTerminalClipboard: mocks.terminalClipboard
 }))
-vi.mock('../terminal-pane/terminal-clipboard-event-paste', () => ({
+vi.mock('../terminal-pane/clipboard/terminal-clipboard-event-paste', () => ({
   isClipboardEventPasteRequired: () => false,
   firesNativePasteEvent: () => true,
   getClipboardEventText: (event: ClipboardEvent) => event.clipboardData?.getData('text/plain') ?? ''
@@ -84,6 +88,7 @@ function composerHandle(): NativeChatComposerHandle & { element: HTMLElement } {
       return true
     }),
     insertTypedText: vi.fn(() => true),
+    insertAgentReferences: vi.fn(() => false),
     appendText: vi.fn(),
     acceptsText: () => true,
     handlePasteEvent: vi.fn(),
@@ -170,6 +175,7 @@ function fixture(options: { platform?: NodeJS.Platform; paneProtection?: boolean
   const execution = {
     pasteFromClipboard,
     executePanePasteText,
+    createPaneClipboardCopiedFiles: vi.fn(() => undefined),
     // Why: the listeners resolve protection per pane; a pane with no protected host resolves nothing.
     resolvePaneProtectedMultilinePasteOptions: vi.fn(() =>
       options.paneProtection === false ? undefined : protectedPasteOptions
@@ -266,11 +272,12 @@ describe('a chat cover owns focus over its terminal', () => {
         </div>
       )
       const first = f.shell().querySelector('button[aria-pressed]')
-      expect(document.activeElement).toBe(first)
+      const card = f.shell().querySelector('[data-native-chat-prompt-card-focus]')
+      expect(document.activeElement).toBe(card)
       expect(first?.getAttribute('aria-pressed')).toBe('false')
       f.sibling.helper.focus()
       focusNativeChatCover(f.pane)
-      expect(document.activeElement).toBe(first)
+      expect(document.activeElement).toBe(card)
       expect(onAnswer).not.toHaveBeenCalled()
     }
   )
@@ -425,7 +432,11 @@ describe('paste inside a chat cover never reaches the terminal', () => {
   it('keeps terminal-only paste unchanged', () => {
     const f = fixture()
     paste(f.pane.helper)
-    expect(f.pasteFromClipboard).toHaveBeenCalledExactlyOnceWith(f.pane, 'paste-event')
+    expect(f.pasteFromClipboard).toHaveBeenCalledExactlyOnceWith(
+      f.pane,
+      'paste-event',
+      expect.objectContaining({ eventCopiedFilePaths: [], eventCarriedFiles: false })
+    )
     window.dispatchEvent(new Event(APP_MENU_PASTE_EVENT, { cancelable: true }))
     expect(mocks.terminalClipboard).toHaveBeenCalledTimes(1)
     expect(mocks.terminalClipboard).toHaveBeenCalledWith(

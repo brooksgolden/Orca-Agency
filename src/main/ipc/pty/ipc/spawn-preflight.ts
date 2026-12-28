@@ -1,16 +1,17 @@
-import { withClaudeProfileTerminalEnv } from '../../../claude-accounts/claude-profile-installed-router'
-import { mintPtySessionId } from '../../../daemon/pty-session-id'
-import { LocalPtyProvider } from '../../../providers/local-pty-provider'
+import { validateTerminalProviderAccount } from '../../../../shared/terminal-provider-account'
+import { withClaudeProfileTerminalEnv } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
+import { mintPtySessionId } from '../../../daemon/sessions/pty-session-id'
+import { LocalPtyProvider } from '../../../providers/local-pty/local-pty-provider'
 import {
   isClaudeLaunchCommand,
   recoverFreshSpawnProviderRouting,
   routesFreshSpawnsToLocalProvider
 } from '../host-env/fresh-spawn-routing'
 import { getProvider } from '../provider/registry'
-import { resolvePtySpawnStartupTarget } from '../spawn-startup-target'
+import { resolvePtySpawnStartupTarget } from '../host-env/spawn-startup-target'
 import type { PtyIpcSpawnState } from './spawn-state'
 import { localPtySpawnCwd } from '../host-env/spawn-cwd'
-import { getConnectionExecutionHostId } from '../../../../shared/execution-host'
+import { getConnectionExecutionHostId } from '../../../../shared/execution-host/execution-host'
 
 export async function preparePtyIpcSpawnPreflight(ctx: PtyIpcSpawnState): Promise<void> {
   const args = ctx.args
@@ -88,6 +89,7 @@ export async function preparePtyIpcSpawnPreflight(ctx: PtyIpcSpawnState): Promis
     worktreeId: args.worktreeId,
     cwd: args.cwd,
     sessionId: ctx.effectiveSessionId,
+    connectionId: args.connectionId,
     shellOverride: args.shellOverride,
     plannedPty: ctx.paneAgentLaunch?.launchRuntime?.pty,
     projectRuntimeSource: { kind: 'sent', projectRuntime: args.projectRuntime },
@@ -113,13 +115,25 @@ export async function preparePtyIpcSpawnPreflight(ctx: PtyIpcSpawnState): Promis
   ctx.startupCwdFallback = target.startupCwdFallback
   ctx.terminalRuntimeOptions = target.terminalRuntimeOptions
   ctx.expectedWslDistro = target.expectedWslDistro
+  ctx.gitBashAvailable = target.gitBashAvailable
   ctx.wslHoldReadAnchor = target.wslHoldReadAnchor
   ctx.codexSelectionTarget = target.codexSelectionTarget
   ctx.spawnTiming.mark('preflight')
-  args.env = withClaudeProfileTerminalEnv(args.env, ctx.codexSelectionTarget)
-  ctx.claudeAuth =
-    ctx.isClaudeLaunch && ctx.deps.prepareClaudeAuth
-      ? await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget)
-      : null
+  const account = args.launchConfig?.providerAccount
+  if (account !== undefined) {
+    validateTerminalProviderAccount(account, args.launchAgent, ctx.codexSelectionTarget)
+  }
+  if (account?.provider === 'claude') {
+    if (!ctx.deps.prepareClaudeAuth) {
+      throw new Error('Claude account preparation is unavailable.')
+    }
+    ctx.claudeAuth = await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget, account)
+  } else {
+    args.env = withClaudeProfileTerminalEnv(args.env, ctx.codexSelectionTarget)
+    ctx.claudeAuth =
+      ctx.isClaudeLaunch && ctx.deps.prepareClaudeAuth
+        ? await ctx.deps.prepareClaudeAuth(ctx.codexSelectionTarget)
+        : null
+  }
   ctx.spawnTiming.mark('auth')
 }

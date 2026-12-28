@@ -1,22 +1,22 @@
 import {
   resolveWorktreeBranchLabel,
   resolveWorktreeDisplayName
-} from '@/lib/worktree-default-display-name'
-import { getIndexedRepoMap } from '@/store/worktree-repo-index'
+} from '@/lib/workspace/display/worktree-default-display-name'
+import { getIndexedRepoMap } from '@/store/repos/repository-catalog-index'
 import {
   createExecutionHostLabelResolver,
   resolveRemoteExecutionHostKind,
   type ExecutionHostLabelSources
 } from '@/lib/workspace-execution-host'
-import { folderWorkspaceToWorktree } from '../../../../shared/folder-workspace-worktree'
+import { folderWorkspaceToWorktree } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 import {
   getWorktreeExecutionHostId,
   normalizeExecutionHostId,
   type ExecutionHostId
-} from '../../../../shared/execution-host'
-import type { FolderWorkspace } from '../../../../shared/folder-workspace-types'
-import type { ProjectGroup } from '../../../../shared/project-group-types'
-import type { Repo } from '../../../../shared/repo-types'
+} from '../../../../shared/execution-host/execution-host'
+import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
 import type { SessionGridHostKind } from '../../../../shared/session-grid-types'
 import type { Worktree } from '../../../../shared/worktree/types'
 import { translate } from '@/i18n/i18n'

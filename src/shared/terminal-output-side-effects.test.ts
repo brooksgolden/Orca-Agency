@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createTerminalTitleTracker,
   type TerminalTitleTrackerCallbacks
-} from './terminal-output-side-effects'
+} from './terminal/output/terminal-output-side-effects'
 
 const ESC = '\x1b'
 const BEL = '\x07'

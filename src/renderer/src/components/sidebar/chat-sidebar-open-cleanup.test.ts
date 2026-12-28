@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { chatRow, chatSession, chatWorktree } from './chat-sidebar-test-fixtures'
 import { openSavedSidebarChat } from './chat-sidebar-open'
-import type { AiVaultResumePlacement } from '../right-sidebar/ai-vault-session-launch-actions'
+import type { AiVaultResumePlacement } from '../right-sidebar/ai-vault/session-actions/ai-vault-session-launch-actions'
 
 const mocks = vi.hoisted(() => ({ create: vi.fn(), discard: vi.fn() }))
 vi.mock('@/store', () => ({ useAppStore: { getState: () => ({}) } }))

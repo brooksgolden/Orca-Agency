@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Terminal } from '@xterm/headless'
-import { extractTerminalFileLinks } from '../../../../shared/terminal-links'
+import { extractTerminalFileLinks } from '../../../../shared/terminal/links/terminal-links'
 import { makeBufferLine } from './terminal-link-provider-buffer-fixtures'
 import {
   collectPriorTerminalFileLinkAnchors,
@@ -8,7 +8,9 @@ import {
   resolveExistingTerminalFileLinkPath
 } from './terminal-relative-file-link-context'
 
-vi.mock('./terminal-worktree-path-link', () => ({ resolveKnownWorktreeRootPathLink: () => null }))
+vi.mock('./links/files/terminal-worktree-path-link', () => ({
+  resolveKnownWorktreeRootPathLink: () => null
+}))
 
 function bufferFor(
   rows: ReturnType<typeof makeBufferLine>[]
@@ -64,7 +66,7 @@ describe('terminal relative file context', () => {
   it('uses a long soft-wrapped Windows sibling path from real xterm buffer rows', async () => {
     const terminal = new Terminal({ cols: 127, rows: 62 })
     const anchor =
-      'C:/Users/example-user/dev/claude/Local Apps/Orca/builds/qfl2/profile/app-code/docs/agent/research.md'
+      'C:/Users/demo/dev/projects/Local Apps/Orca/builds/qfl2/profile/app-code/docs/agent/research.md'
     await new Promise<void>((resolve) => {
       terminal.write(
         `PS C:\\workspace> echo "${anchor}"\r\n${anchor}\r\n` +
@@ -87,7 +89,7 @@ describe('terminal relative file context', () => {
       'C:/workspace'
     )
     expect(candidates.map((candidate) => candidate.absolutePath)).toContain(
-      'C:/Users/example-user/dev/claude/Local Apps/Orca/builds/qfl2/profile/app-code/docs/agent/linked.md'
+      'C:/Users/demo/dev/projects/Local Apps/Orca/builds/qfl2/profile/app-code/docs/agent/linked.md'
     )
     terminal.dispose()
   })

@@ -3,15 +3,15 @@ import {
   getWorktreeExecutionHostId,
   getSettingsFocusedExecutionHostId,
   type ExecutionHostId
-} from '../../../../shared/execution-host'
+} from '../../../../shared/execution-host/execution-host'
 import {
   resolveAiVaultSessionWorktreeInfo,
   type AiVaultSessionWorktreeInfo
-} from '../right-sidebar/ai-vault-session-worktree'
+} from '../../../../shared/ai-vault/session-display/ai-vault-session-worktree'
 import {
   isAiVaultSessionResumableContent,
   type AiVaultSession
-} from '../../../../shared/ai-vault-types'
+} from '../../../../shared/ai-vault/contracts/ai-vault-types'
 import {
   chatFallbackId,
   chatSessionKey,
@@ -29,6 +29,7 @@ import { chatWorkspaceFolders } from './chat-sidebar-workspace-folder'
 import { chatSidebarWorktrees, chatFolderLabel } from './chat-sidebar-worktrees'
 import { hasChatConversation } from './chat-sidebar-conversation'
 import { idleTerminalChatRows } from './chat-sidebar-idle-terminal-rows'
+import { chatAutomationMarks, isAutomatedChat } from './chat-sidebar-automation-marks'
 export { chatSidebarWorktrees, chatFolderLabel } from './chat-sidebar-worktrees'
 
 export function buildChatSidebarRows(
@@ -75,8 +76,7 @@ export function buildChatSidebarRowsForHost(
   const rememberedSessions = new Set(remembered)
   const sessionMap = chatSessionMap(sessions, rememberedSessions)
   const hidden = new Set(settings?.hidden ?? [])
-  const automationChats = new Set(settings?.automationChats ?? [])
-  const humanChats = new Set(settings?.humanChats ?? [])
+  const automationMarks = chatAutomationMarks(settings)
   const add = (row: ChatSidebarRow) => {
     const incumbent = rows.get(row.id)
     // Why: two resident terminals can resume the same provider session. Keep both navigable.
@@ -97,15 +97,13 @@ export function buildChatSidebarRowsForHost(
       chatPreference(settings?.sessions, row)?.createdAt ??
       (Number.isFinite(sessionCreatedAt) ? sessionCreatedAt : tab?.createdAt)
     const identities = [row.id, ...row.aliases, ...(row.sessionKey ? [row.sessionKey] : [])]
-    const userResumedTab =
-      !!row.tabId &&
-      settings?.userResumedTabs?.includes(chatFallbackId(row.hostId, row.tabId)) === true
     // An explicit user resume overrides old automation markers only for that exact tab.
     // A person's message in the chat makes it a normal chat for good.
-    row.automated =
-      !userResumedTab &&
-      !identities.some((id) => humanChats.has(id)) &&
-      identities.some((id) => automationChats.has(id))
+    row.automated = isAutomatedChat(
+      automationMarks,
+      identities,
+      row.tabId ? chatFallbackId(row.hostId, row.tabId) : null
+    )
     // Why: hiding old history must not hide a conversation the user opens again.
     if (!row.tabId && identities.some((id) => hidden.has(id))) {
       return

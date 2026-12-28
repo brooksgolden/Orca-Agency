@@ -3,23 +3,23 @@ import '@testing-library/jest-dom/vitest'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { callAntigravityAccounts } from '@/runtime/runtime-antigravity-accounts-client'
-import type { AntigravityAccountState } from '../../../../shared/antigravity-account-types'
-import { getDefaultSettings } from '../../../../shared/constants'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import { callAntigravityAccounts } from '../../runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
+import type { AntigravityAccountState } from '../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type {
   ClaudeManagedAccountSummary,
   ClaudeRateLimitAccountsState
-} from '../../../../shared/managed-account-types'
-import type { RuntimeClientTarget } from '../../../../shared/runtime-client-target'
-import { AccountsPane } from './AccountsPane'
-import { useSettingsHostNavigation } from './use-settings-host-navigation'
-import { resolveSettingsHostScope } from './settings-host-scope'
-import type { SettingsNavigationTarget } from '@/lib/settings-navigation-types'
-import { ProviderAccountChatButton } from '../status-bar/ProviderAccountChatButton'
-import { ClaudeSwitcherMenu } from '../status-bar/ClaudeSwitcherMenu'
+} from '../../../../shared/agent-accounts/managed-account-types'
+import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { AccountsPane } from './accounts/AccountsPane'
+import { useSettingsHostNavigation } from './host-scope/use-settings-host-navigation'
+import { resolveSettingsHostScope } from './host-scope/settings-host-scope'
+import type { SettingsNavigationTarget } from './navigation/settings-navigation-types'
+import { ProviderAccountChatButton } from '../status-bar/accounts/ProviderAccountChatButton'
+import { ClaudeSwitcherMenu } from '../status-bar/accounts/ClaudeSwitcherMenu'
 import { TooltipProvider } from '../ui/tooltip'
-import type { SettingsHostScope } from './settings-host-scope'
+import type { SettingsHostScope } from './host-scope/settings-host-scope'
 
 // Why: focus deliberately points at another server; the pane must follow hostScope only.
 const focusedElsewhere = {
@@ -31,7 +31,12 @@ const scopeFor = (environmentId: string | null): SettingsHostScope => ({
   available: true
 })
 const renderPane = (scope: SettingsHostScope): React.JSX.Element => (
-  <AccountsPane settings={focusedElsewhere} updateSettings={vi.fn()} hostScope={scope} />
+  <AccountsPane
+    settings={focusedElsewhere}
+    updateSettings={vi.fn()}
+    updateSettingsOrThrow={vi.fn()}
+    hostScope={scope}
+  />
 )
 
 const fake = vi.hoisted(() => {
@@ -78,7 +83,7 @@ vi.mock('@/store', () => ({
         minimax: null,
         cursor: { updatedAt: 0 },
         grok: { updatedAt: 0 },
-        inactiveClaudeAccounts: {},
+        inactiveClaudeAccounts: [],
         claudeTarget: { runtime: 'host', wslDistro: null }
       },
       runtimeEnvironments: [],
@@ -87,12 +92,12 @@ vi.mock('@/store', () => ({
       fetchSettings: fake.write
     })
 }))
-vi.mock('@/runtime/runtime-antigravity-accounts-client', () => ({
+vi.mock('../../runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client', () => ({
   callAntigravityAccounts: vi.fn(),
   callAntigravityChatSignIn: vi.fn(),
   subscribeAntigravityChatSignIn: vi.fn()
 }))
-vi.mock('@/runtime/runtime-provider-accounts-client', () => {
+vi.mock('../../runtime/provider-accounts/observations/runtime-provider-accounts-client', () => {
   const empty = () => ({
     accounts: [],
     activeAccountId: null,
@@ -147,13 +152,13 @@ function claudeRoster(id: string, email: string, active: boolean): ClaudeRateLim
   }
 }
 
-vi.mock('@/lib/claude-account-switch-sessions', () => ({
+vi.mock('../../lib/provider-accounts/claude-account-switch-sessions', () => ({
   handleRunningClaudeSessionsAfterSwitch: vi.fn(async () => 'no-running-sessions')
 }))
-vi.mock('@/runtime/use-worktree-runtime-target', () => ({
+vi.mock('../../runtime/rpc/targets/use-worktree-runtime-target', () => ({
   useActiveAccountOwner: () => ({ target: { kind: 'local' }, wslHostDistro: null })
 }))
-vi.mock('@/lib/windows-terminal-capabilities', () => ({
+vi.mock('../../runtime/hosts/capabilities/windows-terminal-capabilities', () => ({
   getWindowsTerminalCapabilityOwnerKey: () => 'local',
   useWindowsTerminalCapabilities: () => ({ wslDistros: ['Ubuntu'] })
 }))
@@ -207,6 +212,7 @@ it('shows Windows account guidance for the page owner rather than the focused se
     <AccountsPane
       settings={focusedElsewhere}
       updateSettings={vi.fn()}
+      updateSettingsOrThrow={vi.fn()}
       hostScope={scopeFor('server-a')}
       accountOwnerPlatform="win32"
     />
@@ -272,6 +278,7 @@ it("shows a WSL host's distro accounts from this desktop and selects for that di
     <AccountsPane
       settings={focusedElsewhere}
       updateSettings={vi.fn()}
+      updateSettingsOrThrow={vi.fn()}
       hostScope={scopeFor(null)}
       wslHostDistro="Ubuntu"
       wslSupportedPlatform
@@ -350,6 +357,10 @@ it.each(['add', 'manage'] as const)(
               await writeSettings(updates)
               setSettings((previous) => ({ ...previous, ...updates }))
             }}
+            updateSettingsOrThrow={async (updates) => {
+              await writeSettings(updates)
+              setSettings((previous) => ({ ...previous, ...updates }))
+            }}
             hostScope={scope}
             nativeAccounts={navigation.nativeAccounts}
             onAccountLocationChange={navigation.releaseNativeAccounts}
@@ -384,7 +395,6 @@ it.each(['add', 'manage'] as const)(
           ) : (
             <ClaudeSwitcherMenu
               claude={null}
-              compact
               iconOnly={false}
               chatAction={{ target: { kind: 'local' }, canSwitch: async () => true }}
             />

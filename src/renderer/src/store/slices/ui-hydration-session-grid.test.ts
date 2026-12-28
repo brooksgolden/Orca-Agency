@@ -1,11 +1,11 @@
-import {
+﻿import {
   capturePersistedUIWriteBaseline,
   diffPersistedUIWriteFields,
   persistedUIWriteFieldsToWireUpdate
-} from './persisted-ui-write-baseline'
-import { describe, expect, it } from 'vitest'
+} from './ui/persisted-ui-write-baseline'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SESSION_GRID_ZOOM_MAX, SESSION_GRID_ZOOM_MIN } from './session-grid-zoom'
-import { createUIStore, makePersistedUI } from './ui-slice-test-harness'
+import { createUIStore, makePersistedUI } from './ui/ui-slice-test-harness'
 
 describe('session grid hydration', () => {
   it('keeps an unflushed local reorder when a sync broadcast carries the stale disk order', () => {
@@ -16,8 +16,8 @@ describe('session grid hydration', () => {
     expect(store.getState().sessionsGridTabOrder).toEqual(['a', 'b'])
 
     // The user drags; the debounced writer has not flushed yet. Then main
-    // broadcasts — a window resize persists windowBounds and re-emits the
-    // whole UI state — with the order still as it was on disk.
+    // broadcasts â€” a window resize persists windowBounds and re-emits the
+    // whole UI state â€” with the order still as it was on disk.
     store.getState().setSessionsGridTabOrder(['b', 'a'])
     store
       .getState()
@@ -38,8 +38,8 @@ describe('session grid hydration', () => {
 
     // Why a moving sidebarWidth: hydratePersistedUI short-circuits and returns the same
     // state when the WHOLE hydrated partial matches by value, which would preserve the
-    // identity on its own. Another field in the same broadcast — a sidebar drag riding
-    // the same sync — forces the set(), so the identity guard is the only thing left.
+    // identity on its own. Another field in the same broadcast â€” a sidebar drag riding
+    // the same sync â€” forces the set(), so the identity guard is the only thing left.
     store
       .getState()
       .hydratePersistedUI(
@@ -263,5 +263,16 @@ describe('Focus wheel preference compatibility', () => {
       .getState()
       .hydratePersistedUI(makePersistedUI({ sessionsGridWheelTarget: 'grid' }), 'sync')
     expect(store.getState().sessionsGridWheelTarget).toBe('focus')
+  })
+})
+
+describe('Session Grid active view restoration', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([true, false])('restores the supported view (web=%s)', (web) => {
+    vi.stubGlobal('__ORCA_WEB_CLIENT__', web)
+    const store = createUIStore()
+    store.getState().hydratePersistedUI(makePersistedUI({ activeView: 'sessions' }), 'startup')
+    expect(store.getState().activeView).toBe(web ? 'terminal' : 'sessions')
   })
 })

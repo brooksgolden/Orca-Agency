@@ -1,15 +1,16 @@
+import { AcceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import { codexRestartResumeStartup } from './codex-restart-resume-startup'
 import { chatState, chatTab, chatWorktree } from '../sidebar/chat-sidebar-test-fixtures'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
-import type { AppState } from '@/store'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import type { AppState } from '../../store/types'
 import { savedTabResume } from './pty-connection/saved-tab-resume'
 import { toRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
-import { getKnownExecutionHostIdForWorktree } from '@/lib/worktree-runtime-owner'
+import { getKnownExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
 
 const platform = vi.hoisted((): { value: NodeJS.Platform } => ({ value: 'linux' }))
-vi.mock('@/lib/new-workspace', () => ({
+vi.mock('@/lib/workspace/creation/new-workspace', () => ({
   get CLIENT_PLATFORM() {
     return platform.value
   }
@@ -82,7 +83,7 @@ describe('Codex restart resumes its own conversation', () => {
       "current-codex '--model' 'current-model' '-c' 'tui.resume_cwd=current' 'resume' 'exact-session'"
     )
     expect(startup.resumeProviderSession).toEqual({ key: 'session_id', id: 'exact-session' })
-    expect(source.agentStatusByPaneKey[paneKey].state).toBe('done')
+    expect(source.agentStatusByPaneKey.get(paneKey)!.state).toBe('done')
     expect(startup.startupCommandDelivery).toBe('shell-ready')
   })
 
@@ -100,7 +101,7 @@ describe('Codex restart resumes its own conversation', () => {
 
   it('does not resume a record captured on another machine', () => {
     const source = state()
-    source.agentStatusByPaneKey[paneKey].connectionId = 'other-server'
+    source.agentStatusByPaneKey.get(paneKey)!.connectionId = 'other-server'
     const startup = codexRestartResumeStartup(source, chatWorktree.id, 'a', leafId)
     expect(startup.command).toMatch(/^codex.* 'resume'$/)
     expect(startup.resumeProviderSession).toBeUndefined()
@@ -108,7 +109,7 @@ describe('Codex restart resumes its own conversation', () => {
 
   it('opens the resume picker when no exact ID is known', () => {
     const source = state()
-    source.agentStatusByPaneKey = {}
+    source.agentStatusByPaneKey = new AcceptedAgentStatuses()
     source.settings!.agentCmdOverrides = { codex: 'current-codex' }
     expect(codexRestartResumeStartup(source, chatWorktree.id, 'a', leafId).command).toMatch(
       /^current-codex.* 'resume'$/
@@ -131,7 +132,7 @@ describe('Codex restart resumes its own conversation', () => {
 
   it('does not borrow an older session when the current pane has no session ID yet', () => {
     const source = state()
-    source.agentStatusByPaneKey[paneKey].providerSession = undefined
+    source.agentStatusByPaneKey.get(paneKey)!.providerSession = undefined
     source.tabsByWorktree[chatWorktree.id][0].aiVaultTitle = {
       agent: 'codex',
       sessionId: 'older-session',

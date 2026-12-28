@@ -1,3 +1,4 @@
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { describe, expect, it } from 'vitest'
 import { savedTabResume } from './saved-tab-resume'
 import {
@@ -7,7 +8,7 @@ import {
   chatWorktree
 } from '../../sidebar/chat-sidebar-test-fixtures'
 import { chatSessionSnapshot } from '../../sidebar/chat-sidebar-session-snapshot'
-import { makePaneKey } from '../../../../../shared/stable-pane-id'
+import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 
 function restored() {
   const tab = chatTab('a', {
@@ -60,18 +61,20 @@ describe('persisted tab conversation recovery', () => {
         }
       }
     }
-    state.agentStatusByPaneKey = {
-      [paneKey]: {
-        paneKey,
-        agentType: 'claude',
-        state: 'done',
-        stateStartedAt: 1,
-        updatedAt: 1,
-        stateHistory: [],
-        prompt: '',
-        providerSession: { key: 'session_id', id: launcherId, transcriptPath: launcherPath }
-      }
-    }
+    state.agentStatusByPaneKey = acceptedAgentStatuses(
+      Object.entries({
+        [paneKey]: {
+          paneKey,
+          agentType: 'claude',
+          state: 'done',
+          stateStartedAt: 1,
+          updatedAt: 1,
+          stateHistory: [],
+          prompt: '',
+          providerSession: { key: 'session_id', id: launcherId, transcriptPath: launcherPath }
+        }
+      })
+    )
     expect(savedTabResume(state, chatWorktree.id, 'a', 'local', paneKey)).toMatchObject({
       sessionId: targetId,
       resumeLauncher: proof
@@ -99,18 +102,23 @@ describe('persisted tab conversation recovery', () => {
     const siblingPaneKey = makePaneKey('a', '88888888-8888-4888-8888-888888888888')
     tab.aiVaultTitle = { agent: 'codex', sessionId: 'sibling-session', title: 'Sibling' }
     expect(savedTabResume(state, chatWorktree.id, 'a', 'local', paneKey)).toBeNull()
-    state.agentStatusByPaneKey[siblingPaneKey] = {
-      paneKey: siblingPaneKey,
-      tabId: 'a',
-      worktreeId: chatWorktree.id,
-      agentType: 'codex',
-      state: 'done',
-      stateStartedAt: 1,
-      updatedAt: 1,
-      stateHistory: [],
-      prompt: '',
-      providerSession: { key: 'session_id', id: 'sibling-session' }
-    }
+    state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([
+      [
+        siblingPaneKey,
+        {
+          paneKey: siblingPaneKey,
+          tabId: 'a',
+          worktreeId: chatWorktree.id,
+          agentType: 'codex',
+          state: 'done',
+          stateStartedAt: 1,
+          updatedAt: 1,
+          stateHistory: [],
+          prompt: '',
+          providerSession: { key: 'session_id', id: 'sibling-session' }
+        }
+      ]
+    ])
     expect(savedTabResume(state, chatWorktree.id, 'a', 'local', paneKey)?.sessionId).toBe(targetId)
     state.terminalLayoutsByTabId.a.root = {
       type: 'split',
@@ -125,26 +133,58 @@ describe('persisted tab conversation recovery', () => {
       first: { type: 'leaf', leafId: '77777777-7777-4777-8777-777777777777' },
       second: { type: 'leaf', leafId: '88888888-8888-4888-8888-888888888888' }
     }
-    state.agentStatusByPaneKey[siblingPaneKey].providerSession = {
-      key: 'session_id',
-      id: 'another-session'
-    }
+    state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([
+      [
+        siblingPaneKey,
+        {
+          ...state.agentStatusByPaneKey.get(siblingPaneKey)!,
+          providerSession: {
+            key: 'session_id',
+            id: 'another-session'
+          }
+        }
+      ]
+    ])
     expect(savedTabResume(state, chatWorktree.id, 'a', 'local', paneKey)).toBeNull()
-    state.agentStatusByPaneKey[siblingPaneKey].providerSession = {
-      key: 'session_id',
-      id: 'sibling-session'
-    }
-    state.agentStatusByPaneKey[paneKey].providerSession = {
-      key: 'session_id',
-      id: 'unrelated-current-pane'
-    }
+    state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([
+      [
+        siblingPaneKey,
+        {
+          ...state.agentStatusByPaneKey.get(siblingPaneKey)!,
+          providerSession: {
+            key: 'session_id',
+            id: 'sibling-session'
+          }
+        }
+      ]
+    ])
+    state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([
+      [
+        paneKey,
+        {
+          ...state.agentStatusByPaneKey.get(paneKey)!,
+          providerSession: {
+            key: 'session_id',
+            id: 'unrelated-current-pane'
+          }
+        }
+      ]
+    ])
     expect(savedTabResume(state, chatWorktree.id, 'a', 'local', paneKey)).toBeNull()
-    state.agentStatusByPaneKey[paneKey].providerSession = {
-      key: 'session_id',
-      id: launcherId,
-      transcriptPath: launcherPath
-    }
-    delete state.agentStatusByPaneKey[siblingPaneKey]
+    state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([
+      [
+        paneKey,
+        {
+          ...state.agentStatusByPaneKey.get(paneKey)!,
+          providerSession: {
+            key: 'session_id',
+            id: launcherId,
+            transcriptPath: launcherPath
+          }
+        }
+      ]
+    ])
+    state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([[siblingPaneKey, null]])
     state.sleepingAgentSessionsByPaneKey[siblingPaneKey] = {
       paneKey: siblingPaneKey,
       tabId: 'a',
@@ -163,26 +203,66 @@ describe('persisted tab conversation recovery', () => {
     tab.aiVaultTitle = null
     state.terminalLayoutsByTabId = {}
     expect(savedTabResume(state, chatWorktree.id, 'a', 'ssh:other', paneKey)).toBeNull()
-    state.agentStatusByPaneKey[paneKey].prompt = 'A later prompt in the launcher'
+    state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([
+      [
+        paneKey,
+        {
+          ...state.agentStatusByPaneKey.get(paneKey)!,
+          prompt: 'A later prompt in the launcher'
+        }
+      ]
+    ])
     expect(savedTabResume(state, chatWorktree.id, 'a', 'local', paneKey)).toBeNull()
-    state.agentStatusByPaneKey[paneKey].prompt = ''
-    state.agentStatusByPaneKey[paneKey].providerSession = {
-      key: 'session_id',
-      id: launcherId,
-      transcriptPath: 'C:\\other\\launcher.jsonl'
-    }
+    state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([
+      [
+        paneKey,
+        {
+          ...state.agentStatusByPaneKey.get(paneKey)!,
+          prompt: ''
+        }
+      ]
+    ])
+    state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([
+      [
+        paneKey,
+        {
+          ...state.agentStatusByPaneKey.get(paneKey)!,
+          providerSession: {
+            key: 'session_id',
+            id: launcherId,
+            transcriptPath: 'C:\\other\\launcher.jsonl'
+          }
+        }
+      ]
+    ])
     expect(savedTabResume(state, chatWorktree.id, 'a', 'local', paneKey)).toBeNull()
-    state.agentStatusByPaneKey[paneKey].providerSession = {
-      key: 'session_id',
-      id: '99999999-9999-4999-8999-999999999999',
-      transcriptPath: launcherPath
-    }
+    state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([
+      [
+        paneKey,
+        {
+          ...state.agentStatusByPaneKey.get(paneKey)!,
+          providerSession: {
+            key: 'session_id',
+            id: '99999999-9999-4999-8999-999999999999',
+            transcriptPath: launcherPath
+          }
+        }
+      ]
+    ])
     expect(savedTabResume(state, chatWorktree.id, 'a', 'local', paneKey)).toBeNull()
-    state.agentStatusByPaneKey[paneKey].providerSession = {
-      key: 'session_id',
-      id: launcherId,
-      transcriptPath: launcherPath
-    }
+    state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([
+      [
+        paneKey,
+        {
+          ...state.agentStatusByPaneKey.get(paneKey)!,
+          providerSession: {
+            key: 'session_id',
+            id: launcherId,
+            transcriptPath: launcherPath
+          }
+        }
+      ]
+    ])
     Reflect.set(proof, 'transcriptPath', 123)
     expect(savedTabResume(state, chatWorktree.id, 'a', 'local', paneKey)).toBeNull()
   })

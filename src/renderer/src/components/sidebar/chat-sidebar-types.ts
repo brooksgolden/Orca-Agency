@@ -1,12 +1,12 @@
-import type { AgentDotState } from '@/components/AgentStateDot'
-import type { AiVaultSession } from '../../../../shared/ai-vault-types'
+import type { AgentDotState } from '@/components/agent/status/AgentStateDot'
+import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { Worktree } from '../../../../shared/worktree/types'
 import type { AppState } from '@/store/types'
-import type { ExecutionHostId } from '../../../../shared/execution-host'
-import type { AiVaultSessionTitle } from '../../../../shared/ai-vault-session-title'
-import type { AgentType } from '../../../../shared/agent-status-types'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { AiVaultSessionTitle } from '../../../../shared/ai-vault/contracts/ai-vault-session-title'
+import type { AgentType } from '../../../../shared/agent-status/contracts/agent-status-types'
 import type { ChatSidebarResumeLauncher } from '../../../../shared/chat-sidebar-settings'
-import type { StructuredChatTabNames } from '@/runtime/structured-chat-tab-name'
+import type { StructuredChatTabNames } from '@/runtime/native-chat/naming/structured-chat-tab-name'
 
 export type ChatSidebarRow = {
   id: string
@@ -71,11 +71,11 @@ export type ChatSidebarState = Pick<
   | 'ptyIdsByTabId'
   | 'paneForegroundAgentByPaneKey'
   | 'agentStatusByPaneKey'
-  | 'retainedAgentsByPaneKey'
   | 'runtimeAgentOrchestrationByPaneKey'
   | 'migrationUnsupportedByPtyId'
   | 'sleepingAgentSessionsByPaneKey'
-> & { chatNames?: StructuredChatTabNames }
+> &
+  Partial<Pick<AppState, 'agentConversationsByPaneKey'>> & { chatNames?: StructuredChatTabNames }
 
 export function chatSessionKey(hostId: string, agent: string, sessionId: string): string {
   return JSON.stringify([hostId, agent, sessionId])

@@ -6,24 +6,24 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { AutomationsListPanel } from './AutomationsListPanel'
+import { AutomationsListPanel } from './listing/AutomationsListPanel'
 import {
   buildAutomationListViewItems,
   EMPTY_AUTOMATION_LIST_FILTER,
   type AutomationListSort,
   type AutomationListSortField
-} from './automation-list-view'
-import type { AutomationHostCatalogView } from './use-automation-host-catalog'
+} from './listing/automation-list-view'
+import type { AutomationHostCatalogView } from './hosts/use-automation-host-catalog'
 import {
   makeAutomation,
   makeAutomationListRow,
   makeScopedExternalManager
 } from './automations-page-fixtures'
-import type { AutomationListRow } from './automation-list-row-identity'
+import type { AutomationListRow } from './listing/automation-list-row-identity'
 import {
   buildExternalAutomationListEntries,
   type ExternalAutomationListEntry
-} from './external-automation-list-entries'
+} from './external/external-automation-list-entries'
 import type { AutomationPaneTab } from './automation-page-state'
 
 let container: HTMLDivElement
@@ -99,9 +99,9 @@ function renderPanel(
             searchActive: query !== ''
           }}
           hostCatalog={HOST_CATALOG}
-          canCreateAutomation={true}
-          onOpenRuns={() => undefined}
-          externalManagersUncheckedNotice={uncheckedNotice}
+          tabs={null}
+          notice={null}
+          uncheckedHostsLine={() => uncheckedNotice}
           onSelectHost={() => undefined}
           onRecoverHost={() => undefined}
           sortedListItems={buildAutomationListViewItems({
@@ -119,7 +119,7 @@ function renderPanel(
           sshConnectionStates={new Map()}
           runtimeStatusByEnvironmentId={new Map()}
           hostTargetFor={() => null}
-          automationSourceHostAvailabilityByRowKey={new Map()}
+
           isActionEnabled={() => true}
           externalActionKey={null}
           selectAutomationRow={options.selectAutomationRow ?? (() => undefined)}
@@ -133,8 +133,6 @@ function renderPanel(
           openEditExternalDialog={() => undefined}
           openCreateDialog={() => undefined}
           onOpenDetail={options.onOpenDetail ?? (() => undefined)}
-          onRefresh={() => undefined}
-          isRefreshing={false}
         />
       </TooltipProvider>
     )
@@ -202,10 +200,15 @@ describe('AutomationsListPanel flat table layout', () => {
         enabled: true
       })
     })
-    renderPanel([row], '')
+    // The Host column appears only when the list spans more than one host (hostOnly column).
+    const otherHostRow = makeAutomationListRow({
+      hostLabel: 'Local',
+      automation: makeAutomation({ id: 'auto-2', name: 'Local Sync', enabled: true })
+    })
+    renderPanel([row, otherHostRow], '')
 
     expect(container.textContent).toContain('Name')
-    expect(container.textContent).toContain('Schedule')
+    expect(container.textContent).toContain('Next run')
     expect(container.textContent).toContain('Project')
     expect(container.textContent).toContain('Host')
     expect(container.textContent).toContain('Nightly Sync')

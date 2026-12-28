@@ -9,8 +9,8 @@ import {
   hasHostGatedUiFields,
   omitUnsupportedHostGatedUiFields
 } from './host-gated-ui-fields'
-import { PAIRING_LOCAL_UI_FIELDS } from './pairing-local-ui-fields'
-import { RUNTIME_CAPABILITIES } from './protocol-version'
+import { PAIRING_LOCAL_UI_FIELDS } from './remote-runtime/pairing/pairing-local-ui-fields'
+import { RUNTIME_CAPABILITIES } from './remote-runtime/protocol/protocol-version'
 
 describe('host-gated UI fields', () => {
   it('census: every gate names a capability this build advertises', () => {

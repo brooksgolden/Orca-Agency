@@ -1,4 +1,4 @@
-import type { RuntimeTerminalDataMeta } from './runtime-terminal-stream-consumers'
+import type { RuntimeTerminalDataMeta } from './terminal/output/runtime-terminal-stream-consumers'
 import { getOutputAfterSnapshotSeq } from './rpc/methods/terminal/terminal-stream-replay'
 
 const TRAILING_OUTPUT_MAX_BYTES = 256 * 1024

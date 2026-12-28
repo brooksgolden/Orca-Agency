@@ -1,16 +1,17 @@
 import { performance } from 'node:perf_hooks'
 import { describe, expect, it } from 'vitest'
-import { appendNormalizedToTailBuffer } from './terminal-tail-buffer'
-import { normalizeTerminalChunk } from './terminal-ansi-normalization'
-import { trimTerminalLineRight } from './terminal-tail-line-controls'
+import { appendNormalizedToTailBuffer } from './terminal/output/tail/terminal-tail-buffer'
+import { createTerminalLineRing } from './terminal/output/tail/terminal-line-ring'
+import { normalizeTerminalChunk } from './terminal/output/terminal-ansi-normalization'
+import { trimTerminalLineRight } from './terminal/output/tail/terminal-tail-line-controls'
 
 describe('terminal redraw whitespace', () => {
   it('retains a completed line when a CRLF is split across PTY chunks', () => {
     const first = normalizeTerminalChunk('FLOODED:token\r')
-    const partial = appendNormalizedToTailBuffer([], '', first.text)
+    const partial = appendNormalizedToTailBuffer(createTerminalLineRing(), '', first.text)
     const second = normalizeTerminalChunk('\n', first.pendingAnsi)
     const completed = appendNormalizedToTailBuffer(partial.lines, partial.partialLine, second.text)
-    expect(completed.lines).toEqual(['FLOODED:token'])
+    expect(completed.lines.toArray()).toEqual(['FLOODED:token'])
     expect(completed.newlyCompletedLines).toEqual(['FLOODED:token'])
   })
 
@@ -32,7 +33,7 @@ describe('terminal redraw whitespace', () => {
     ['cursor visibility sequence', ['X\r\x1b[?25l', '\n']]
   ])('retains a completed line across %s', (_name, chunks) => {
     let pendingAnsi = ''
-    let lines: string[] = []
+    let lines = createTerminalLineRing()
     let partialLine = ''
     for (const chunk of chunks) {
       const normalized = normalizeTerminalChunk(chunk, pendingAnsi)
@@ -41,7 +42,7 @@ describe('terminal redraw whitespace', () => {
       lines = next.lines
       partialLine = next.partialLine
     }
-    expect(lines).toEqual(['X'])
+    expect(lines.toArray()).toEqual(['X'])
     expect(partialLine).toBe('')
     expect(pendingAnsi).toBe('')
   })
@@ -69,10 +70,12 @@ describe('terminal redraw whitespace', () => {
     const start = performance.now()
     let result: ReturnType<typeof appendNormalizedToTailBuffer> | undefined
     for (let frame = 0; frame < 4; frame += 1) {
-      result = appendNormalizedToTailBuffer(previousLines, 'footer', '\x1b[1A\rupdated')
+      const ring = createTerminalLineRing()
+      ring.append(previousLines, 2000, 1_000_000, null, false)
+      result = appendNormalizedToTailBuffer(ring, 'footer', '\x1b[1A\rupdated')
     }
     const elapsedMs = performance.now() - start
-    expect(result?.lines[0]).toBe(`${' '.repeat(32_000)}marker`)
+    expect(result?.lines.at(0)).toBe(`${' '.repeat(32_000)}marker`)
     // Interior padding made the trailing-whitespace regex backtrack quadratically.
     expect(elapsedMs).toBeLessThan(500)
   })

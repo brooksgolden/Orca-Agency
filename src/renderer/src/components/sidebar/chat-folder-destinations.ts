@@ -1,13 +1,13 @@
 import { useAppStore } from '@/store'
-import { getNewWorkspaceProjectGroupHostId } from '@/lib/new-workspace-project-options'
+import { getNewWorkspaceProjectGroupHostId } from '@/lib/workspace/creation/new-workspace-project-options'
 import {
   getWorktreeExecutionHostId,
   parseExecutionHostId,
   type ExecutionHostId
-} from '../../../../shared/execution-host'
-import { folderWorkspaceToWorktree } from '../../../../shared/folder-workspace-worktree'
-import { normalizeRuntimePathForComparison } from '../../../../shared/cross-platform-path'
-import type { ProjectGroup } from '../../../../shared/project-group-types'
+} from '../../../../shared/execution-host/execution-host'
+import { folderWorkspaceToWorktree } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
+import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
 import { chatFolderLabel, chatSidebarWorktrees } from './chat-sidebar-worktrees'
 import type { ChatSidebarRow, ChatSidebarState } from './chat-sidebar-types'
@@ -203,15 +203,17 @@ export async function changeChatFolder(row: ChatSidebarRow, destination: ChatFol
     const host = parseExecutionHostId(row.hostId)
     const workspace =
       existing ??
-      (await state.createFolderWorkspace(
-        {
-          projectGroupId: destination.projectGroupId,
-          name: destination.label,
-          folderPath: destination.path,
-          connectionId: host?.kind === 'ssh' ? host.targetId : null
-        },
-        { runtimeEnvironmentId: host?.kind === 'runtime' ? host.environmentId : null }
-      ))
+      (
+        await state.createFolderWorkspace(
+          {
+            projectGroupId: destination.projectGroupId,
+            name: destination.label,
+            folderPath: destination.path,
+            connectionId: host?.kind === 'ssh' ? host.targetId : null
+          },
+          { runtimeEnvironmentId: host?.kind === 'runtime' ? host.environmentId : null }
+        )
+      )?.folderWorkspace
     if (!workspace) {
       throw new Error('Could not open that folder.')
     }

@@ -1,8 +1,8 @@
-import type { TerminalTab } from '../../shared/terminal-tab-types'
-import type { WorkspaceSessionState } from '../../shared/workspace-session-state-types'
-import { getPtyExecutionHost } from '../../shared/terminal-execution-host'
-import { collectLayoutLeafIdsInOrder } from '../persistence/restoring-sessions/terminal-layout-normalization'
-import { indexPersistedPtySurfaceBindings } from './runtime-worktree-binding-index'
+import type { TerminalTab } from '../../shared/workspace-layout/terminal-tab-types'
+import type { WorkspaceSessionState } from '../../shared/workspace-session/workspace-session-state-types'
+import { getPtyExecutionHost } from '../../shared/terminal/pty/lifecycle/terminal-execution-host'
+import { collectLayoutLeafIdsInOrder } from '../../shared/workspace-layout/terminal-topology/terminal-pane-tree'
+import { indexPersistedPtySurfaceBindings } from './terminal/identity/runtime-worktree-binding-index'
 import { hasPersistedTerminalMoveEvidence } from './persisted-terminal-move-evidence'
 import { restoreRejectedWorkspaceTerminalMoves } from './workspace-session-rejected-terminal-moves'
 

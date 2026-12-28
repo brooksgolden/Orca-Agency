@@ -1,8 +1,11 @@
 import type { Store } from '../persistence'
-import { isFolderRepo } from '../../shared/repo-kind'
-import { normalizeRuntimePathForComparison } from '../../shared/cross-platform-path'
+import { isFolderRepo } from '../../shared/repository/repo-kind'
+import { normalizeRuntimePathForComparison } from '../../shared/file-access/cross-platform-path'
 import { splitWorktreeIdForFilesystem } from '../../shared/worktree/id'
-import { getRepoExecutionHostId, toSshExecutionHostId } from '../../shared/execution-host'
+import {
+  getRepoExecutionHostId,
+  toSshExecutionHostId
+} from '../../shared/execution-host/execution-host'
 
 export type FolderStatusStore = Pick<Store, 'getRepos'> & {
   getAllWorktreeMeta(): Record<string, unknown>

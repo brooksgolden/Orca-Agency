@@ -1,220 +1,154 @@
-import '../unused-default-rpc-methods.test-fixture'
-/** An agent's own `orca agent launch` leaves one card in its chat; nothing else does, and the card never gates the launch. */
-
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+﻿import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   createRestTestRig,
+  foundRestTestChat,
   type RestTestRig
-} from '../../../native-chat/agent-session-wire/structured-agent-session-rest-test-rig'
-import { HOST_TEST_NOW } from '../../../native-chat/agent-session-wire/structured-agent-session-host-test-data'
-import { setStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/structured-agent-session-registry'
-import type { RpcContext } from '../core'
-import { DESKTOP_RPC_CALLER, LOCAL_CLI_RPC_CALLER } from '../rpc-caller-identity'
+} from '../../../native-chat/agent-session-wire/host/testing/structured-agent-session-rest-test-rig.test-fixture'
 import {
-  methodNamed,
-  rpcContext,
-  runtimeStub,
-  setAgentLaunchRecordStore
-} from './agent-launch.test-fixture'
+  HOST_TEST_NOW,
+  HOST_TEST_SESSION as CALLER
+} from '../../../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
+import { setStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import type { AgentLaunchResult } from '../../../../shared/agent-launch/contracts/agent-launch-intent'
+import type { AgentJournalRenderItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { AgentLaunchReplay } from '../../../../shared/rpc-contract/agent-launch/agent-launch-params'
+import type { RpcContext } from '../core'
+import { DESKTOP_RPC_CALLER, LOCAL_CLI_RPC_CALLER } from '../callers/rpc-caller-identity'
+import { prepareAgentHandoffCard } from './agent-launch/agent-launch-handoff-card'
 
-const { AGENT_LAUNCH_METHODS } = await import('./agent-launch')
-const AGENT_LAUNCH_REPLAY = methodNamed(AGENT_LAUNCH_METHODS, 'agent.launchReplay')
-
-const CALLER = 'codex_6cba3e14_b1a0_4b36_8f25_96c0dfa39fbb'
 const TASK = 'fix the full-output stall'
-const AGENT_CLI: Partial<RpcContext> = {
-  caller: LOCAL_CLI_RPC_CALLER,
-  orchestrationCompatibilityEvidence: { agentSessionId: CALLER }
-}
-
 let rig: RestTestRig
-let launches = 0
+let sequence = 0
 
 beforeEach(async () => {
-  // The launch admits operation ids against the clock; the rig's host reads a fixed one.
   vi.useFakeTimers({ now: HOST_TEST_NOW, toFake: ['Date'] })
   rig = await createRestTestRig({ idleSweep: { intervalMs: 60_000 } })
+  await foundRestTestChat(rig)
   setStructuredAgentSessionHost(rig.host)
-  setAgentLaunchRecordStore(rig.store)
-  // The launching agent's own chat, opened by a person.
-  await launch({ sessionId: CALLER }, {})
 })
 
 afterEach(async () => {
-  setAgentLaunchRecordStore(null)
   setStructuredAgentSessionHost(null)
   await rig.dispose()
   vi.useRealTimers()
 })
 
-function launchRuntime(surface: 'chat' | 'terminal') {
+function context(overrides: Partial<RpcContext> = {}): RpcContext {
   return {
-    ...runtimeStub(surface === 'terminal' ? { settings: {}, lineCarriesPrompt: true } : {}),
-    waitForTerminal: vi.fn(async () => ({ satisfied: true, status: 'idle' })),
-    waitForFreshWorkerComposer: vi.fn(async () => {
-      throw new Error('timeout')
-    }),
-    sendTerminalAgentPrompt: vi.fn(async () => ({
-      handle: 'term_1',
-      accepted: true,
-      bytesWritten: 1
-    })),
-    resolveStructuredAgentSessionCreateIntent: vi.fn(async (params: { envelope: unknown }) => ({
-      envelope: params.envelope,
-      location: {
-        executionHostId: 'local',
-        wslDistro: null,
-        workspaceId: 'workspace-1',
-        workspaceKind: 'git-worktree'
-      },
-      provider: 'codex',
-      agent: 'codex',
-      accountHome: { variable: 'CODEX_HOME', path: '/host/.codex' },
-      options: {},
-      runtimeKind: 'native'
-    })),
-    publishStructuredAgentSessionTab: vi.fn(async () => {}),
-    orchestrationSenderNames: {
-      sender: (address: string) => ({
-        party: { address, terminalHandle: null, orcaSessionId: null },
-        name: 'Codex'
-      })
-    }
+    runtime: {
+      orchestrationSenderNames: {
+        sender: (address: string) => ({
+          party: { address, terminalHandle: null, orcaSessionId: null },
+          name: 'Codex'
+        })
+      }
+    } as RpcContext['runtime'],
+    caller: LOCAL_CLI_RPC_CALLER,
+    orchestrationCompatibilityEvidence: { agentSessionId: CALLER },
+    ...overrides
   }
 }
 
-/** What `orca agent launch` sends: a replayable launch under a fresh operation id. */
-function launch(
-  params: Record<string, unknown>,
-  context: Partial<RpcContext> = AGENT_CLI,
-  options: { operationId?: string; surface?: 'chat' | 'terminal' } = {}
-) {
-  const parsed = AGENT_LAUNCH_REPLAY.params.parse({
+function params(overrides: Record<string, unknown> = {}) {
+  return AgentLaunchReplay.parse({
     agent: 'codex',
     target: { kind: 'existing', worktree: 'id:wt-7' },
-    operationId: options.operationId ?? nextOperationId(),
-    ...params
+    operationId: `${HOST_TEST_NOW}-${(++sequence).toString(16).padStart(32, '0')}`,
+    ...overrides
   })
-  return AGENT_LAUNCH_REPLAY.handler(
-    parsed,
-    rpcContext(launchRuntime(options.surface ?? 'chat'), context)
-  )
 }
 
-function nextOperationId(): string {
-  launches++
-  return `${HOST_TEST_NOW}-${launches.toString(16).padStart(32, '0')}`
+const result: AgentLaunchResult = {
+  outcome: { kind: 'structured', sessionId: 'child-session', handle: 'term_child' },
+  worktreeId: 'wt-7',
+  receipt: { mode: 'structured', preferred: 'structured', reason: 'requested', detail: 'Chat' },
+  prompt: { delivery: 'submit', outcome: 'journaled', messageId: 'message-1' }
 }
 
 async function cards() {
-  return (await rig.host.journalSnapshot(CALLER)).items.filter(
-    (item) => item.body.kind === 'agent-handoff'
-  )
+  const items: AgentJournalRenderItem[] = []
+  await (
+    await rig.host.journalReads(CALLER)
+  ).visitItems({ kinds: ['agent-handoff'] }, (_id, _sequence, _body, _attribution, item) => {
+    items.push(item)
+  })
+  return items
 }
 
-it('records one card per launch operation, linking the new chat, and none on replay', async () => {
-  const append = vi.spyOn(rig.host, 'appendAgentStart')
-  const operationId = nextOperationId()
-  const create = { kind: 'create-worktree', create: { repo: 'id:repo-1', name: 'task' } }
-
-  const first = await launch(
-    { target: create, prompt: { text: TASK, delivery: 'submit' } },
-    AGENT_CLI,
-    { operationId }
-  )
+it('returns the actual launch result and records a single durable card for its operation', async () => {
+  const request = params({ prompt: { text: TASK, delivery: 'submit' } })
+  expect(prepareAgentHandoffCard(request, context())(result)).toBe(result)
   await vi.waitFor(async () => expect(await cards()).toHaveLength(1))
-  const replayed = await launch(
-    { target: create, prompt: { text: TASK, delivery: 'submit' } },
-    AGENT_CLI,
-    { operationId }
-  )
-
-  expect(replayed).toEqual(first)
-  expect(append).toHaveBeenCalledOnce()
-  if (first.outcome.kind !== 'structured') {
-    throw new Error('expected the launch to open a chat')
-  }
-  expect((await cards()).map((card) => card.body)).toEqual([
-    {
-      kind: 'agent-handoff',
-      launchId: operationId,
-      agent: expect.objectContaining({
-        party: expect.objectContaining({ address: `orca_session_id:${first.outcome.sessionId}` })
-      }),
-      task: TASK
-    }
-  ])
+  prepareAgentHandoffCard(request, context())(result)
+  await vi.waitFor(async () => expect(await cards()).toHaveLength(1))
+  expect((await cards())[0].body).toMatchObject({
+    launchId: request.operationId,
+    agent: { party: { address: 'orca_session_id:child-session' } },
+    task: TASK
+  })
 })
 
-it('records a card for each handoff, and never re-adds one the user removed, across a restart', async () => {
-  await launch({ prompt: { text: TASK, delivery: 'submit' } })
-  await launch({ prompt: { text: 'second task', delivery: 'submit' } }, AGENT_CLI, {
-    surface: 'terminal'
+it('keeps other cards and does not restore a tombstoned card after restarting the journal', async () => {
+  const first = params({ prompt: { text: TASK, delivery: 'submit' } })
+  const second = params({ prompt: { text: 'second task', delivery: 'submit' } })
+  prepareAgentHandoffCard(first, context())(result)
+  prepareAgentHandoffCard(
+    second,
+    context()
+  )({
+    ...result,
+    outcome: { kind: 'terminal', handle: 'term_1' },
+    prompt: { delivery: 'submit', outcome: 'handed-to-terminal' }
   })
   await vi.waitFor(async () => expect(await cards()).toHaveLength(2))
-  const [removed, kept] = await cards()
-  expect(kept.body).toMatchObject({
-    task: 'second task',
-    agent: { party: { address: 'term_1' } }
-  })
-
+  const removed = (await cards()).find(
+    (card) => card.body.kind === 'agent-handoff' && card.body.launchId === first.operationId
+  )!
+  const kept = (await cards()).find(
+    (card) => card.body.kind === 'agent-handoff' && card.body.launchId === second.operationId
+  )!
+  expect(kept.body).toMatchObject({ task: 'second task', agent: { party: { address: 'term_1' } } })
   const journal = rig.host.collaboratorsForTests().sessions.get(CALLER)!.journal
-  if (removed.body.kind !== 'agent-handoff') {
-    throw new Error('expected a handoff card')
-  }
-  const identity = {
-    provider: 'orca' as const,
-    clientMessageId: `agent-handoff:${removed.body.launchId}`
-  }
-  await journal.appendTombstone(identity, {
-    fence: rig.store.getConversation(CALLER)!.currentFence
-  })
-  // Reopened from disk, the kept card reads back and the removed one stays removed.
+  await journal.appendTombstone(
+    { provider: 'orca', clientMessageId: `agent-handoff:${first.operationId}` },
+    { fence: rig.store.getConversation(CALLER)!.currentFence }
+  )
   const host = await rig.restart()
-  const destination = host.captureAgentStartDestination(CALLER)!
+  const destination = await host.captureAgentStartDestination(CALLER)
+  if (!destination || removed.body.kind !== 'agent-handoff') {
+    throw new Error('Missing handoff destination or card')
+  }
   await host.appendAgentStart(destination, removed.body, removed.observedAt + 10)
-
   expect(await cards()).toEqual([kept])
 })
 
 it.each([
-  ['no prompt', {}],
-  ['a draft', { prompt: { text: TASK, delivery: 'draft' } }],
-  ['a blank submit, which the CLI never sends', { prompt: { text: ' \t\n ', delivery: 'submit' } }]
-])('records the new agent with no task for %s', async (_label, params) => {
-  await launch(params)
-
+  ['no prompt', {}, undefined],
+  [
+    'draft',
+    { prompt: { text: TASK, delivery: 'draft' } },
+    { delivery: 'draft', outcome: 'not-delivered' }
+  ],
+  ['blank submit', { prompt: { text: ' \t\n ', delivery: 'submit' } }, result.prompt],
+  [
+    'refused delivery',
+    { prompt: { text: TASK, delivery: 'submit' } },
+    { delivery: 'submit', outcome: 'not-delivered' }
+  ],
+  ['missing receipt', { prompt: { text: TASK, delivery: 'submit' } }, undefined]
+] as const)('records no submitted task for %s', async (_label, request, prompt) => {
+  prepareAgentHandoffCard(params(request), context())({ ...result, prompt })
   await vi.waitFor(async () =>
     expect((await cards()).map((card) => card.body)).toMatchObject([{ task: '' }])
   )
 })
 
-it.each([
-  [
-    'a window',
-    {
-      caller: DESKTOP_RPC_CALLER,
-      orchestrationCompatibilityEvidence: AGENT_CLI.orchestrationCompatibilityEvidence
-    }
-  ],
-  ['a CLI outside a chat', { caller: LOCAL_CLI_RPC_CALLER }]
-])('records nothing for a launch from %s', async (_label, context) => {
-  const append = vi.spyOn(rig.host, 'appendAgentStart')
-
-  await launch({ prompt: { text: TASK, delivery: 'submit' } }, context)
-
-  expect(append).not.toHaveBeenCalled()
-  expect(await cards()).toEqual([])
-})
-
-it('records nothing when the launch fails, and the failure is the launch’s own', async () => {
-  const append = vi.spyOn(rig.host, 'appendAgentStart')
-
-  // A chat naming itself as the new chat is refused before any agent starts.
-  await expect(
-    launch({ sessionId: CALLER, prompt: { text: TASK, delivery: 'submit' } })
-  ).rejects.toThrow('agent_launch_session_already_exists')
-
-  expect(append).not.toHaveBeenCalled()
-  expect(await cards()).toEqual([])
-})
+it.each([{ caller: DESKTOP_RPC_CALLER }, { orchestrationCompatibilityEvidence: undefined }])(
+  'records nothing without a local agent caller',
+  async (override) => {
+    const append = vi.spyOn(rig.host, 'appendAgentStart')
+    prepareAgentHandoffCard(params(), context(override))(result)
+    expect(append).not.toHaveBeenCalled()
+    expect(await cards()).toEqual([])
+  }
+)

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { OrcaRuntimeService } from './orca-runtime'
-import { getDefaultWorkspaceSession } from '../../shared/constants'
-import { SSH_EXIT_UNCONFIRMED_REASON } from '../../shared/pty-liveness-verdict'
+import { getDefaultWorkspaceSession } from '../../shared/orca-profiles/constants'
+import { SSH_EXIT_UNCONFIRMED_REASON } from '../../shared/terminal/pty/lifecycle/pty-liveness-verdict'
 
 // The aggregate inventory only enumerates registered providers, so a dropped
 // relay clears `connected` for every one of its PTYs at once. Only the

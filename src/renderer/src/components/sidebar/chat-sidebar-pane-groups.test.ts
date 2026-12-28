@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { chatSidebarListItems } from './chat-sidebar-groups'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
 import { chatRow, chatState, chatTab, chatWorktree } from './chat-sidebar-test-fixtures'
-import type { Tab, TabGroupLayoutNode } from '../../../../shared/tab-types'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
+import type {
+  Tab,
+  TabGroupLayoutNode
+} from '../../../../shared/workspace-layout/tab-groups/tab-types'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { chatSessionKey } from './chat-sidebar-types'
 import { placeWorkspaceAtEdge } from '@/lib/workspace-split-layout'
 
@@ -135,9 +138,7 @@ describe('chat connectors follow pane layout', () => {
       restored,
       ''
     ).filter((item) => item.kind === 'chat')
-    expect(
-      restoredItems.map((item) => [item.row.agentType, item.row.title, item.subTab])
-    ).toEqual([
+    expect(restoredItems.map((item) => [item.row.agentType, item.row.title, item.subTab])).toEqual([
       ['claude', 'My Claude conversation name', false],
       ['codex', 'Manatal audit retitled by Codex', true]
     ])

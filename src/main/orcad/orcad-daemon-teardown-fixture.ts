@@ -7,14 +7,14 @@ import {
   buildProcessTableIndex,
   collectDescendantsFromIndex,
   type ProcessTableIndexOf
-} from '../../shared/process-table-index'
-import { removeTree } from '../../shared/windows-transient-lock-removal'
-import { parseLinuxStartTicks } from '../agent-hooks/managed-hook-owner-identity'
-import { DaemonEndpointOwnershipError } from '../daemon/daemon-endpoint-adoption'
-import { parseLinuxProcessState } from '../daemon/daemon-incarnation-evidence'
-import { readDaemonPidRecord } from '../daemon/daemon-endpoint-incarnation'
-import { readLinuxStat } from '../daemon/daemon-process-inspection'
-import { cleanupDaemonForProtocol } from '../daemon/daemon-protocol-cleanup'
+} from '../../shared/process-observation/tables/process-table-index'
+import { removeTree } from '../../shared/file-write/windows-transient-lock-removal'
+import { parseLinuxStartTicks } from '../agent-hooks/installation/locking/managed-hook-owner-identity'
+import { DaemonEndpointOwnershipError } from '../daemon/launch/daemon-endpoint-adoption'
+import { parseLinuxProcessState } from '../../shared/linux-process-state'
+import { readDaemonPidRecord } from '../daemon/endpoint/identity/daemon-endpoint-incarnation'
+import { readLinuxStat } from '../daemon/endpoint/identity/daemon-process-inspection'
+import { cleanupDaemonForProtocol } from '../daemon/launch/daemon-protocol-cleanup'
 import type { WindowsProcessIdentityRow } from '../windows/windows-process-table'
 import type { spawnProcess } from '@orca/process-host'
 
@@ -174,11 +174,15 @@ function collectDaemonDescendants(
   })
 }
 
-function readProfileDaemons(daemonDir: string): { pid: number; protocolVersion: number }[] {
+function readProfileDaemons(
+  daemonDir: string
+): { pid: number; protocolVersion: number; generation: string | null }[] {
   return (existsSync(daemonDir) ? readdirSync(daemonDir) : []).flatMap((name) => {
-    const match = /^daemon-v(\d+)\.pid$/u.exec(name)
+    const match = /^daemon-v(\d+)(?:-g([a-f0-9]{12}))?\.pid$/u.exec(name)
     const pid = match ? readDaemonPidRecord(join(daemonDir, name))?.pid : undefined
-    return pid && match ? [{ pid, protocolVersion: Number(match[1]) }] : []
+    return pid && match
+      ? [{ pid, protocolVersion: Number(match[1]), generation: match[2] ?? null }]
+      : []
   })
 }
 
@@ -244,9 +248,9 @@ export async function killProfileDaemons(userData: string): Promise<void> {
   )
   const results = await Promise.allSettled([
     waitForProcessExit(retiring),
-    ...daemons.map(async ({ pid, protocolVersion }) => {
+    ...daemons.map(async ({ pid, protocolVersion, generation }) => {
       try {
-        await cleanupDaemonForProtocol(daemonDir, protocolVersion, pid)
+        await cleanupDaemonForProtocol(daemonDir, protocolVersion, pid, { generation })
       } catch (error) {
         // Retirement may close authentication; only OS exit proof can complete cleanup.
         if (

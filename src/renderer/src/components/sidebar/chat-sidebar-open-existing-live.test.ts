@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
 import {
   chatRow,
@@ -27,13 +27,13 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock('@/store', () => ({ useAppStore: { getState: mocks.getState } }))
-vi.mock('@/lib/worktree-activation', () => ({
+vi.mock('../../lib/workspace/activation/worktree-activation', () => ({
   activateAndRevealWorkspace: mocks.activateWorkspace
 }))
-vi.mock('@/lib/structured-agent-session-tab-activation', () => ({
+vi.mock('../../lib/agent-session/structured-agent-session-tab-activation', () => ({
   activateStructuredAgentSessionTab: mocks.activateStructured
 }))
-vi.mock('@/lib/activate-tab-and-focus-pane', () => ({
+vi.mock('../../lib/workspace/tabs/activate-tab-and-focus-pane', () => ({
   activateTabAndFocusPane: mocks.focusPane
 }))
 vi.mock('./chat-sidebar-detach', () => ({

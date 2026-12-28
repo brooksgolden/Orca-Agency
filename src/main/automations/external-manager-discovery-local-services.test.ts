@@ -14,17 +14,17 @@ vi.mock('../../shared/child-process/run-process', () => ({ runProcess: mocks.run
 vi.mock('../../relay/hermes-service-catalog', () => ({
   readHermesServiceJobs: mocks.readHermesServiceJobs
 }))
-vi.mock('./external-manager-local-command', () => ({
+vi.mock('./external-managers/external-manager-local-command', () => ({
   isExternalAutomationCommandOnPath: mocks.isExternalAutomationCommandOnPath
 }))
 vi.mock('./hermes-cron-output', () => ({
   readHermesCronOutputRunsPage: vi.fn()
 }))
-vi.mock('../ssh/ssh-target-registry', () => ({
+vi.mock('../ssh/targets/ssh-target-registry', () => ({
   getActiveMultiplexer: vi.fn()
 }))
 
-import { listLocalManager } from './external-manager-discovery'
+import { listLocalManager } from './external-managers/external-manager-discovery'
 
 beforeEach(() => {
   mocks.existsSync.mockReturnValue(false)

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { callRuntimeRpc } from '@/runtime/runtime-rpc-client'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { verifyEmptyAgentComposer } from './agent-hibernation-composer-check'
-import type { AgentHibernationCandidate } from './agent-hibernation-planner'
-import type { RuntimeTerminalRead } from '../../../shared/runtime-types'
+import type { AgentHibernationCandidate } from './agent-session/hibernation/agent-hibernation-planner'
+import type { RuntimeTerminalRead } from '../../../shared/terminal/runtime/runtime-terminal-contracts'
 
-vi.mock('@/runtime/runtime-rpc-client', () => ({ callRuntimeRpc: vi.fn() }))
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: vi.fn() }))
 
 const candidate: AgentHibernationCandidate = {
   id: 'wt:tab:leaf',

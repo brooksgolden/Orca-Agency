@@ -1,5 +1,5 @@
-import { recordRendererCrashBreadcrumb } from './crash-breadcrumb-recorder'
-import { getTerminalOutputQueuePressure } from './pane-manager/pane-terminal-output-queue-registry'
+import { recordRendererCrashBreadcrumb } from '../diagnostics/crash-reporting/crash-breadcrumb-recorder'
+import { getTerminalOutputQueuePressure } from './pane-manager/terminal-output/pane-terminal-output-queue-registry'
 import { installTerminalLongFrameProbe } from './terminal-long-frame-probe'
 
 const TICK_MS = 100

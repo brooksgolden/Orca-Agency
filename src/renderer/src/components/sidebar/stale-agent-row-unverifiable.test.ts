@@ -1,11 +1,11 @@
 /** Silence with a live PTY is unverifiable, never proof of completion or current work; no-PTY rows may idle. */
 import { describe, expect, it } from 'vitest'
-import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
 
-import { makeTab } from '../../store/slices/store-session-test-harness'
-import { buildWorktreeAgentRows } from './worktree-agent-rows'
+import { makeTab } from '../../store/terminals/testing/terminal-tab.test-fixture'
+import { buildWorktreeAgentRows } from './workspace-card/activity/worktree-agent-rows'
 
-import { getCompactAgentSecondary } from './worktree-card-compact-agent-row'
+import { getCompactAgentSecondary } from './workspace-card/activity/worktree-card-compact-agent-row'
 
 const NOW = new Date('2026-05-04T12:00:00.000Z').getTime()
 const TAB_ID = 'tab-1'
@@ -36,11 +36,55 @@ describe('a stale entry on a pane Orca still holds', () => {
     const rows = buildWorktreeAgentRows({
       tabs: [makeTab({ id: TAB_ID, worktreeId: 'wt-1' })],
       entries: [replayed],
-      retained: [],
       ptyIdsByTabId: LIVE,
       now: NOW
     })
     expect(rows[0].state).toBe('unverifiable')
     expect(getCompactAgentSecondary(rows[0], NOW)).toBe('No update in 34m')
+  })
+
+  it('keeps a lead working while a recorded background subagent is still running', () => {
+    // Claude fires no hooks while a background agent runs, so the lead's evidence goes stale; the running child still holds it.
+    const rows = buildWorktreeAgentRows({
+      tabs: [makeTab({ id: TAB_ID, worktreeId: 'wt-1' })],
+      entries: [
+        entry({
+          subagents: [
+            {
+              id: 'a1',
+              state: 'working',
+              startedAt: NOW - SILENT_FOR_MS
+            }
+          ]
+        })
+      ],
+      ptyIdsByTabId: LIVE,
+      now: NOW
+    })
+    expect(rows[0].state).toBe('working')
+  })
+
+  it('keeps a lead working while a background shell is still running', () => {
+    const rows = buildWorktreeAgentRows({
+      tabs: [makeTab({ id: TAB_ID, worktreeId: 'wt-1' })],
+      entries: [entry({ workingMode: 'monitoring' })],
+      ptyIdsByTabId: LIVE,
+      now: NOW
+    })
+    expect(rows[0].state).toBe('working')
+  })
+
+  it('still decays a stale lead whose only recorded child is idle', () => {
+    const rows = buildWorktreeAgentRows({
+      tabs: [makeTab({ id: TAB_ID, worktreeId: 'wt-1' })],
+      entries: [
+        entry({
+          subagents: [{ id: 'a1', state: 'idle', startedAt: NOW - SILENT_FOR_MS }]
+        })
+      ],
+      ptyIdsByTabId: LIVE,
+      now: NOW
+    })
+    expect(rows[0].state).toBe('unverifiable')
   })
 })

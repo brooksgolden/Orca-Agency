@@ -1,6 +1,7 @@
-import { expect, test } from './helpers/orca-app'
-import { waitForSessionReady } from './helpers/store'
-import { retryTransientMainEvaluate } from './helpers/electron-main-evaluate-retry'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { waitForSessionReady } from './desktop/renderer-probes/store'
+import { retryTransientMainEvaluate } from './desktop/electron-fixtures/electron-main-evaluate-retry'
 
 test('terminal tab drags reach all four quadrants and preserve full-window edges', async ({
   orcaPage,

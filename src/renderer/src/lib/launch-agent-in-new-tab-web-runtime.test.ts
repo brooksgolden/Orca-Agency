@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Tab } from '../../../shared/tab-types'
+import type { Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
 
 const mocks = vi.hoisted(() => ({
   createTab: vi.fn(),
@@ -54,9 +54,13 @@ const store = {
 
 vi.mock('@/store', () => ({ useAppStore: { getState: () => store } }))
 vi.mock('sonner', () => ({ toast: { message: vi.fn(), error: vi.fn() } }))
-vi.mock('@/components/tab-bar/reconcile-order', () => ({ reconcileTabOrder: vi.fn(() => []) }))
-vi.mock('@/lib/agent-paste-draft', () => ({ pasteDraftWhenAgentReady: vi.fn() }))
-vi.mock('@/lib/telemetry', () => ({
+vi.mock('@/lib/workspace/tabs/order/reconcile-tab-order', () => ({
+  reconcileTabOrder: vi.fn(() => [])
+}))
+vi.mock('./agent-session/messaging/paste/agent-paste-draft', () => ({
+  pasteDraftWhenAgentReady: vi.fn()
+}))
+vi.mock('../diagnostics/telemetry/telemetry', () => ({
   track: vi.fn(),
   tuiAgentToAgentKind: (agent: string) => agent
 }))
@@ -85,12 +89,13 @@ describe('launchAgentInNewTab paired web runtime', () => {
         createdAt: 1
       }
     ]
-    const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
+    const { launchAgentInNewTab } =
+      await import('./agent-session/launch/new-tab/launch-agent-in-new-tab')
     launchAgentInNewTab({
       requestId: 'runtime-keep-existing',
       agent: 'claude',
       worktreeId: 'wt-1',
-      executionHostId: 'runtime:chosen',
+      selectedExecutionHostId: 'runtime:chosen',
       activate: false
     })
     await Promise.resolve()
@@ -113,12 +118,13 @@ describe('launchAgentInNewTab paired web runtime', () => {
       sortOrder: 0,
       createdAt: 1
     }))
-    const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
+    const { launchAgentInNewTab } =
+      await import('./agent-session/launch/new-tab/launch-agent-in-new-tab')
     launchAgentInNewTab({
       requestId: 'runtime-prune-legacy',
       agent: 'claude',
       worktreeId: 'wt-1',
-      executionHostId: 'runtime:chosen',
+      selectedExecutionHostId: 'runtime:chosen',
       activate: false
     })
     await Promise.resolve()
@@ -128,12 +134,13 @@ describe('launchAgentInNewTab paired web runtime', () => {
   })
   it('keeps a background launch on the chosen runtime without changing workspace selection', async () => {
     store.tabsByWorktree['wt-1'].push({ id: 'local-agent-tab', launchAgent: 'claude' })
-    const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
+    const { launchAgentInNewTab } =
+      await import('./agent-session/launch/new-tab/launch-agent-in-new-tab')
     launchAgentInNewTab({
       requestId: 'runtime-background-launch',
       agent: 'claude',
       worktreeId: 'wt-1',
-      executionHostId: 'runtime:chosen',
+      selectedExecutionHostId: 'runtime:chosen',
       activate: false
     })
     expect(mocks.createWebRuntimeSessionTerminal).toHaveBeenCalledWith(
@@ -163,7 +170,8 @@ describe('launchAgentInNewTab paired web runtime', () => {
 
   it('delegates agent quick launch to the host runtime', async () => {
     store.tabsByWorktree['wt-1'].push({ id: 'stale-agent-tab', launchAgent: 'claude' })
-    const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
+    const { launchAgentInNewTab } =
+      await import('./agent-session/launch/new-tab/launch-agent-in-new-tab')
 
     const result = launchAgentInNewTab({
       requestId: 'request-1',
@@ -197,7 +205,8 @@ describe('launchAgentInNewTab paired web runtime', () => {
   it('forwards prompt launch env and captured config to the host runtime', async () => {
     store.settings.agentDefaultArgs = { codex: '--model gpt-5 --reasoning-effort high' }
     store.settings.agentDefaultEnv = { codex: { CODEX_PROFILE: 'captured' } }
-    const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
+    const { launchAgentInNewTab } =
+      await import('./agent-session/launch/new-tab/launch-agent-in-new-tab')
 
     const result = launchAgentInNewTab({
       requestId: 'request-2',

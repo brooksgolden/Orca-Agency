@@ -14,16 +14,16 @@ import {
   NATIVE_CHAT_VISUAL_READER_SCROLL_TYPE,
   NATIVE_CHAT_VISUAL_SIZE_TYPE,
   NATIVE_CHAT_VISUAL_THEME_TYPE
-} from '../../../../shared/native-chat/native-chat-visual-shell'
+} from '../../../../shared/native-chat/visuals/native-chat-visual-shell'
 
 const openHttpLink = vi.fn()
-vi.mock('@/lib/http-link-routing', () => ({
+vi.mock('../../lib/browser/navigation/http-link-routing', () => ({
   openHttpLink: (...args: unknown[]) => openHttpLink(...args)
 }))
 
-import { NativeChatVisualFrame } from './NativeChatVisualFrame'
-import type { ReaderGesture } from './native-chat-autoscroll'
-import { acquireWebviewsDragPassthrough } from '../browser-pane/host-guest/webview-drag-passthrough'
+import { NativeChatVisualFrame } from './media/visuals/NativeChatVisualFrame'
+import type { ReaderGesture } from './viewport/scroll/native-chat-autoscroll'
+import { acquireWebviewsDragPassthrough } from '../browser-pane/host-guest/drag/webview-drag-passthrough'
 
 const visual = { revision: 'r1', html: '<p>chart</p>', path: '/v' }
 
@@ -286,7 +286,7 @@ describe('NativeChatVisualFrame', () => {
 
 it('keeps the same visual frame click-through during a pane drag and restores it afterward', async () => {
   const { acquireWebviewsDragPassthrough } =
-    await import('../browser-pane/host-guest/webview-drag-passthrough')
+    await import('../browser-pane/host-guest/drag/webview-drag-passthrough')
   const view = render(<Harness />)
   const original = frameOf(view.container)
   let release = () => {}

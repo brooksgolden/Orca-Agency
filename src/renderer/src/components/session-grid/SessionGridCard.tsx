@@ -3,17 +3,17 @@ import React, { useCallback, useRef } from 'react'
 import { Eye, EyeOff, GitBranch, Maximize2, X, GripVertical } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { AgentStateDot } from '@/components/AgentStateDot'
+import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
 import {
   TerminalTabAttentionBadgeGlyph,
   terminalTabAttentionBadgeLabel
 } from '@/components/tab-bar/terminal-tab-attention-badge-glyph'
-import { AgentTerminalPreview } from '../dashboard-popout/AgentTerminalPreview'
-import { DashboardHostBadge } from '../dashboard-popout/DashboardHostBadge'
+import { AgentTerminalPreview } from '../dashboard/terminal-preview/AgentTerminalPreview'
+import { DashboardHostBadge } from '../dashboard/board/DashboardHostBadge'
 import { PreviewStartingNotice } from '../dashboard-popout/preview-terminal-phase-overlay'
 import { useSessionGridCardTerminalInput } from './session-grid-card-terminal-input'
 import { useSessionGridCardRestore } from './use-session-grid-card-restore'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { SessionGridCardIdentityIcon, useSessionGridCardAgent } from './session-grid-card-agent'
 import { useSessionGridTerminalFocus } from './session-grid-terminal-focus'
 import { sessionGridVisibilityActionLabel } from './session-grid-visibility-labels'
@@ -21,7 +21,7 @@ import {
   sessionGridBranchMeta,
   sessionGridWorkspaceIdentity
 } from './session-grid-worktree-catalog'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
 import type { SessionGridItem } from '../../../../shared/session-grid-types'
 
@@ -76,8 +76,8 @@ export function SessionGridCard({
     },
     [onFocus]
   )
-  const sessionsGridZoom = useAppStore((s) => s.sessionsGridZoom)
-  const settings = useAppStore((s) => s.settings)
+  const sessionsGridZoom = useAppStoreKey('sessionsGridZoom')
+  const settings = useAppStoreKey('settings')
   const terminalInput = useSessionGridCardTerminalInput(item)
   const { restoring, failed, timedOut, restore, onPtyGone } = useSessionGridCardRestore(item)
   const agent = useSessionGridCardAgent(item)
@@ -202,7 +202,9 @@ export function SessionGridCard({
           />
 
           <div className="shrink-0" data-attention-badge={item.attentionBadge ?? 'none'}>
-            {item.attentionBadge ? (
+            {item.attentionBadge === 'done' ? (
+              <AgentStateDot state="done" size="sm" />
+            ) : item.attentionBadge ? (
               <>
                 <TerminalTabAttentionBadgeGlyph badge={item.attentionBadge} />
                 {/* Why sr-only and not a tooltip: this whole group is pointer-events-none

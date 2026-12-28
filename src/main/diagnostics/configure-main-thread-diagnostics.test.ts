@@ -46,7 +46,7 @@ vi.mock('./main-thread-file-capture', () => ({ createMainThreadFileCapture: mock
 vi.mock('./terminal-latency-file-capture', () => ({
   createTerminalLatencyFileCapture: mocks.latencyCapture
 }))
-vi.mock('../ipc/crash-reporting-renderer-breadcrumbs', () => ({
+vi.mock('../ipc/crash-reporting/crash-reporting-renderer-breadcrumbs', () => ({
   setTerminalLatencyCapture: mocks.setLatencyCapture,
   setTerminalProducerFlowCapture: mocks.setFlowCapture
 }))
@@ -55,7 +55,7 @@ vi.mock('../git/source-control/git-read-cache-invalidation', () => ({
   settledDiffCache: { stats: () => ({ hits: 3 }) }
 }))
 vi.mock('../memory/pty-registry', () => ({ listRegisteredPtys: mocks.listRegisteredPtys }))
-vi.mock('../crash-reporting/system-memory-details', () => ({
+vi.mock('../crash-reporting/memory/system-memory-details', () => ({
   getSystemMemoryDetails: mocks.getSystemMemoryDetails
 }))
 import { configureMainThreadDiagnostics } from './configure-main-thread-diagnostics'

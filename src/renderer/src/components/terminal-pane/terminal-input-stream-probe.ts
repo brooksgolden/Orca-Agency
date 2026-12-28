@@ -1,5 +1,5 @@
-import { recordRendererCrashBreadcrumb } from '@/lib/crash-breadcrumb-recorder'
-import { getTerminalOutputQueuePressure } from '@/lib/pane-manager/pane-terminal-output-queue-registry'
+import { recordRendererCrashBreadcrumb } from '@/diagnostics/crash-reporting/crash-breadcrumb-recorder'
+import { getTerminalOutputQueuePressure } from '@/lib/pane-manager/terminal-output/pane-terminal-output-queue-registry'
 
 const WINDOW_MS = 10_000
 const MIN_EVENTS = 6

@@ -1,19 +1,21 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { useAppStore } from '@/store'
 import {
-  getVisibleWorktreeIds,
   getVisibleWorktreeShortcutTargets,
-  setVisibleWorktreeIds,
   setVisibleWorktreeShortcutTargets
-} from './visible-worktrees'
+} from './worktree-list/listing/visible-worktrees'
 import type { AppState } from '@/store/types'
-import type { FolderWorkspace } from '../../../../shared/folder-workspace-types'
-import type { ProjectGroup } from '../../../../shared/project-group-types'
-import type { Repo } from '../../../../shared/repo-types'
+import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../shared/worktree/types'
-import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 
 const initialState = useAppStore.getInitialState()
+
+const getVisibleWorktreeIds = () => getVisibleWorktreeShortcutTargets().map((target) => target.id)
+const setVisibleWorktreeIds = (ids: string[] | null) =>
+  setVisibleWorktreeShortcutTargets(ids?.map((id) => ({ id })) ?? null)
 
 function makeWorktree(id: string, overrides: Partial<Worktree> = {}): Worktree {
   return {
@@ -106,13 +108,11 @@ function seedStore(worktrees: Worktree[], overrides: Partial<AppState> = {}): vo
     true
   )
   setVisibleWorktreeIds(null)
-  setVisibleWorktreeShortcutTargets(null)
 }
 
 describe('closed-sidebar Cmd+1-9 ordering (#9497)', () => {
   afterEach(() => {
     setVisibleWorktreeIds(null)
-    setVisibleWorktreeShortcutTargets(null)
     useAppStore.setState(initialState, true)
   })
 

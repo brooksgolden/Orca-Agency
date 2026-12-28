@@ -2,21 +2,10 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import type { IDisposable } from '@xterm/xterm'
-import {
-  WAKE_HIBERNATED_AGENTS_WORKTREE_EVENT,
-  type WakeHibernatedAgentsWorktreeDetail
-} from '@/constants/terminal'
-import { installTerminalPaneHibernationWakeListener } from './terminal-pane-hibernation-wake-listener'
+import { dispatchHibernatedAgentWake as dispatchWake } from '@/lib/agent-session/resume/hibernated-agent-wake-owners'
+import { listenForHibernatedAgentWake } from './mounting/hibernated-agent-wake-listener'
 
-function dispatchWake(detail: WakeHibernatedAgentsWorktreeDetail): void {
-  window.dispatchEvent(
-    new CustomEvent<WakeHibernatedAgentsWorktreeDetail>(WAKE_HIBERNATED_AGENTS_WORKTREE_EVENT, {
-      detail
-    })
-  )
-}
-
-describe('installTerminalPaneHibernationWakeListener', () => {
+describe('listenForHibernatedAgentWake', () => {
   it('wakes the armed bindings of its own worktree on the dispatcher event and records their claims', () => {
     const armed = { dispose: vi.fn(), wakeHibernatedAgentIfArmed: vi.fn(() => 'claude:sess-1') }
     const idle = { dispose: vi.fn(), wakeHibernatedAgentIfArmed: vi.fn(() => null) }
@@ -28,11 +17,12 @@ describe('installTerminalPaneHibernationWakeListener', () => {
         [3, plain]
       ])
     }
-    const dispose = installTerminalPaneHibernationWakeListener({
-      worktreeId: 'wt-1',
-      tabId: 'tab-1',
-      panePtyBindingsRef
-    })
+    const dispose = listenForHibernatedAgentWake(
+      'wt-1',
+      'tab-1',
+      () => panePtyBindingsRef.current.values(),
+      () => undefined
+    )
 
     const wokenClaimKeys = new Set<string>()
     dispatchWake({ worktreeId: 'wt-other', wokenClaimKeys })
@@ -42,8 +32,16 @@ describe('installTerminalPaneHibernationWakeListener', () => {
     expect(armed.wakeHibernatedAgentIfArmed).not.toHaveBeenCalled()
 
     dispatchWake({ worktreeId: 'wt-1', wokenClaimKeys })
-    expect(armed.wakeHibernatedAgentIfArmed).toHaveBeenCalledWith(wokenClaimKeys)
-    expect(idle.wakeHibernatedAgentIfArmed).toHaveBeenCalledWith(wokenClaimKeys)
+    expect(armed.wakeHibernatedAgentIfArmed).toHaveBeenCalledWith(
+      wokenClaimKeys,
+      undefined,
+      undefined
+    )
+    expect(idle.wakeHibernatedAgentIfArmed).toHaveBeenCalledWith(
+      wokenClaimKeys,
+      undefined,
+      undefined
+    )
     expect([...wokenClaimKeys]).toEqual(['claude:sess-1'])
 
     dispose()

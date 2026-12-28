@@ -6,12 +6,17 @@ import type {
 } from './drop-commit-context'
 import { commitWorktreePointerDrop } from './pointer-commit'
 import type { WorktreePointerDrag } from './row-state'
+import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
+import {
+  matchesDragPointerEnd,
+  matchesDragPointerMove,
+  trackIndependentPenContacts
+} from './drag-pointer-match'
 import {
   dispatchWorkspacePanePointerClear,
   dispatchWorkspacePanePointerDrop,
   dispatchWorkspacePanePointerMove
 } from '../../../workspace-split/workspace-pane-pointer-drag'
-import { addAppKeyListener, removeAppKeyListener } from '@/lib/app-keyboard-router'
 
 const SIDEBAR_POINTER_DRAG_THRESHOLD_PX = 4
 
@@ -36,7 +41,7 @@ export function useWorktreePointerDragWindowEvents(args: {
   useEffect(() => {
     const handlePointerMove = (event: PointerEvent): void => {
       const drag = worktreePointerDragRef.current
-      if (!drag || event.pointerId !== drag.pointerId) {
+      if (!drag || !matchesDragPointerMove(drag, event)) {
         return
       }
       drag.currentX = event.clientX
@@ -60,7 +65,7 @@ export function useWorktreePointerDragWindowEvents(args: {
 
     const handlePointerUp = (event: PointerEvent): void => {
       const drag = worktreePointerDragRef.current
-      if (!drag || event.pointerId !== drag.pointerId) {
+      if (!drag || !matchesDragPointerEnd(drag, event)) {
         return
       }
       drag.currentX = event.clientX
@@ -92,7 +97,7 @@ export function useWorktreePointerDragWindowEvents(args: {
 
     const handlePointerCancel = (event: PointerEvent): void => {
       const drag = worktreePointerDragRef.current
-      if (!drag || event.pointerId !== drag.pointerId) {
+      if (!drag || !matchesDragPointerEnd(drag, event)) {
         return
       }
       dispatchWorkspacePanePointerClear()
@@ -110,11 +115,15 @@ export function useWorktreePointerDragWindowEvents(args: {
     }
 
     addAppKeyListener('keydown', handleKeyDown)
+    const stopTrackingPenContacts = trackIndependentPenContacts(
+      () => worktreePointerDragRef.current
+    )
     window.addEventListener('pointermove', handlePointerMove, { capture: true })
     window.addEventListener('pointerup', handlePointerUp, { capture: true })
     window.addEventListener('pointercancel', handlePointerCancel, { capture: true })
     return () => {
       removeAppKeyListener('keydown', handleKeyDown)
+      stopTrackingPenContacts()
       window.removeEventListener('pointermove', handlePointerMove, { capture: true })
       window.removeEventListener('pointerup', handlePointerUp, { capture: true })
       window.removeEventListener('pointercancel', handlePointerCancel, { capture: true })

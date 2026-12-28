@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { WORKTREE_ID_SEPARATOR, type ParsedWorktreeId } from '../../shared/worktree/id'
+import { WORKTREE_ID_SEPARATOR } from '../../shared/terminal/pty/lifecycle/pty-session-id-format'
+import type { ParsedWorktreeId } from '../../shared/worktree/id'
 import type * as WorktreeIdModule from '../../shared/worktree/id'
 
 const counter = vi.hoisted(() => ({ splitCalls: 0 }))
@@ -16,7 +17,8 @@ vi.mock('../../shared/worktree/id', async (importOriginal) => {
   }
 })
 
-const { getLocalRepoForRegisteredWorktree } = await import('./local-worktree-runtime-options')
+const { getLocalRepoForRegisteredWorktree } =
+  await import('./worktrees/local-worktree-runtime-options')
 
 type TestRepo = { id: string; path: string; connectionId?: string; executionHostId?: string }
 

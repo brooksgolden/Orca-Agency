@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { getDefaultSettings } from '../../../../shared/constants'
+import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
 import {
   makeRepo as makeGridTestRepo,
   makeWorktree as makeGridTestWorktree
-} from '@/components/worktree-jump-palette-test-fixtures'
+} from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
 
 import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
@@ -32,10 +32,10 @@ const harness = vi.hoisted(() => ({
   onDone: vi.fn()
 }))
 
-vi.mock('@/lib/launch-agent-in-new-tab', () => ({
+vi.mock('../../lib/agent-session/launch/new-tab/launch-agent-in-new-tab', () => ({
   launchAgentInNewTab: harness.launchAgentInNewTab
 }))
-vi.mock('@/components/terminal/background-terminal-worktree-mount', () => ({
+vi.mock('../terminal/workspace-mounting/background-terminal-worktree-mount', () => ({
   requestBackgroundTerminalWorktreeMount: harness.backgroundMount
 }))
 

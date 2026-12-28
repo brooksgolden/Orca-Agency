@@ -1,11 +1,11 @@
-import type { AiVaultSession } from '../../../../shared/ai-vault-types'
+import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
 import type {
   ChatSidebarSessionEntry,
   ChatSidebarSessionSnapshot
 } from '../../../../shared/chat-sidebar-settings'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import type { AgentProviderSessionMetadata } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
-import { isAiVaultTitleAgent } from '../../../../shared/ai-vault-session-title'
+import { isAiVaultTitleAgent } from '../../../../shared/ai-vault/contracts/ai-vault-session-title'
 import { isClaudeTranscriptInProjectBucket } from '../../../../shared/claude-project-path'
 import {
   chatSessionKey,
@@ -24,6 +24,7 @@ export function chatSessionMap(
     const previous = result.get(key)
     // Why: provider renames from a fresh scan beat a remembered title for the same file.
     if (previous?.filePath === session.filePath && remembered.has(session)) {
+      result.set(key, retainChatSnapshotActivity(previous, session))
       continue
     }
     // Why: a moved Claude session retains its original file; scan order must not choose that stale copy.
@@ -36,6 +37,35 @@ export function chatSessionMap(
     }
   }
   return result
+}
+
+/** A stale scan must not roll back activity already recorded for the same transcript. */
+export function retainChatSnapshotActivity<T extends ChatSidebarSessionSnapshot>(
+  snapshot: T,
+  stored: ChatSidebarSessionSnapshot | undefined
+): T {
+  if (
+    !stored ||
+    snapshot.executionHostId !== stored.executionHostId ||
+    snapshot.agent !== stored.agent ||
+    snapshot.sessionId !== stored.sessionId ||
+    snapshot.filePath !== stored.filePath
+  ) {
+    return snapshot
+  }
+  const newerActivity =
+    (Date.parse(stored.updatedAt ?? stored.modifiedAt) || 0) >
+    (Date.parse(snapshot.updatedAt ?? snapshot.modifiedAt) || 0)
+  const newerPrompt =
+    (Date.parse(stored.lastHumanTurnAt ?? '') || 0) >
+    (Date.parse(snapshot.lastHumanTurnAt ?? '') || 0)
+  return newerActivity || newerPrompt
+    ? {
+        ...snapshot,
+        ...(newerActivity ? { updatedAt: stored.updatedAt, modifiedAt: stored.modifiedAt } : {}),
+        ...(newerPrompt ? { lastHumanTurnAt: stored.lastHumanTurnAt } : {})
+      }
+    : snapshot
 }
 
 // Why: live activity refreshes a remembered chat's time at most once a minute, not per hook ping.

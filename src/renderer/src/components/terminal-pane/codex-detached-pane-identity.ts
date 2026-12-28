@@ -1,6 +1,6 @@
-import type { AppState } from '@/store'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
-import { parseWorkspaceKey } from '../../../../shared/workspace-scope'
+import type { AppState } from '@/store/types'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 
 export function buildDetachedCodexPaneIdentityEnv(
   state: Pick<AppState, 'folderWorkspaces'>,

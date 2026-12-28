@@ -1,9 +1,9 @@
-import type { AgentStartupPlan } from '@/lib/tui-agent-startup'
-import type { ExecutionHostId } from '../../../shared/execution-host'
-import type { TuiAgent } from '../../../shared/tui-agent'
-import type { LaunchSource } from '../../../shared/telemetry-events'
-import type { StructuredAgentLaunchSettlement } from '@/lib/structured-agent-launch-settlement'
-import type { AgentSessionLaunchPlan } from '@/lib/agent-session-launch-plan'
+import type { AgentStartupPlan } from '../../../shared/agent-launch/startup/tui-agent-startup'
+import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
+import type { LaunchSource } from '../../../shared/telemetry/schemas/telemetry-property-schemas'
+import type { StructuredAgentLaunchSettlement } from '@/lib/agent-session/launch/continuation/structured-agent-launch-settlement'
+import type { AgentSessionLaunchPlan } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 
 export type LaunchAgentInNewTabArgs = {
   agent: TuiAgent

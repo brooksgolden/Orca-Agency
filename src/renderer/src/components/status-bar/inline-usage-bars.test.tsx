@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ProviderRateLimits } from '../../../../shared/rate-limit-types'
+import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 vi.mock('@/i18n/i18n', () => ({
   i18n: { language: 'en' },
+  getIntlLocale: () => 'en',
   translate: (_key: string, fallback: string, values?: Record<string, string>) => {
     let result = fallback
     for (const [key, value] of Object.entries(values ?? {})) {
@@ -13,7 +14,7 @@ vi.mock('@/i18n/i18n', () => ({
   }
 }))
 
-vi.mock('@/lib/agent-catalog', () => ({
+vi.mock('../../lib/agent-catalog/agent-catalog', () => ({
   AgentIcon: () => null
 }))
 
@@ -22,18 +23,15 @@ const mocks = vi.hoisted(() => ({
   showFableUsage: true
 }))
 
-vi.mock('../../store', () => ({
-  useAppStore: (
-    selector: (state: {
-      usagePercentageDisplay: 'used' | 'remaining'
-      settings: { showFableUsage: boolean }
-    }) => unknown
-  ) =>
-    selector({
-      usagePercentageDisplay: mocks.usagePercentageDisplay,
-      settings: { showFableUsage: mocks.showFableUsage }
-    })
-}))
+vi.mock('../../store', () => {
+  const getState = () => ({
+    usagePercentageDisplay: mocks.usagePercentageDisplay,
+    settings: { showFableUsage: mocks.showFableUsage }
+  })
+  const useAppStore = (selector: (state: ReturnType<typeof getState>) => unknown) =>
+    selector(getState())
+  return { useAppStore: Object.assign(useAppStore, { getState, subscribe: () => () => {} }) }
+})
 
 function claudeLimits(): ProviderRateLimits {
   return {
@@ -69,37 +67,37 @@ describe('InlineUsageBars', () => {
   })
 
   it('renders Claude Fable usage in inactive account preview rows', async () => {
-    const { InlineUsageBars } = await import('./InlineProviderUsage')
+    const { InlineUsageBars } = await import('./usage/InlineProviderUsage')
 
     const markup = renderToStaticMarkup(
       <InlineUsageBars limits={claudeLimits()} isFetching={false} />
     )
 
-    expect(markup).toContain('32% used 5h')
-    expect(markup).toContain('16% used wk')
-    expect(markup).toContain('42% used Fable')
+    expect(markup).toContain('aria-label="5h: 32% used"')
+    expect(markup).toContain('aria-label="wk: 16% used"')
+    expect(markup).toContain('aria-label="Fable: 42% used"')
   })
 
   it('hides Fable without losing the provider snapshot or other windows, and restores it', async () => {
-    const { InlineUsageBars } = await import('./InlineProviderUsage')
+    const { InlineUsageBars } = await import('./usage/InlineProviderUsage')
     const { visibleFableUsage } = await import('./fable-usage-visibility')
     const limits = claudeLimits()
     mocks.showFableUsage = false
     const markup = renderToStaticMarkup(<InlineUsageBars limits={limits} isFetching={false} />)
-    expect(markup).toContain('32% used 5h')
-    expect(markup).toContain('16% used wk')
+    expect(markup).toContain('aria-label="5h: 32% used"')
+    expect(markup).toContain('aria-label="wk: 16% used"')
     expect(markup).not.toContain('Fable')
     expect(limits.fableWeekly?.usedPercent).toBe(42)
     expect(visibleFableUsage(limits, false).fableWeekly).toBeNull()
     expect(visibleFableUsage(limits, true)).toBe(limits)
     mocks.showFableUsage = true
     expect(renderToStaticMarkup(<InlineUsageBars limits={limits} isFetching={false} />)).toContain(
-      '42% used Fable'
+      'aria-label="Fable: 42% used"'
     )
   })
 
   it('asks for a sign-in when another provider has no usage to show', async () => {
-    const { InlineUsageBars } = await import('./InlineProviderUsage')
+    const { InlineUsageBars } = await import('./usage/InlineProviderUsage')
     const limits: ProviderRateLimits = {
       provider: 'codex',
       session: null,
@@ -118,7 +116,7 @@ describe('InlineUsageBars', () => {
   it.each(['profile:idle', 'system', 'wsl:Ubuntu:system'])(
     'does not ask a Claude account with an expired usage token (%s) to sign in',
     async (authProvenance) => {
-      const { InlineUsageBars } = await import('./InlineProviderUsage')
+      const { InlineUsageBars } = await import('./usage/InlineProviderUsage')
       const limits: ProviderRateLimits = {
         provider: 'claude',
         session: null,
@@ -145,7 +143,7 @@ describe('InlineUsageBars', () => {
     { failureKind: 'missing-credentials' as const, label: 'Sign in to see usage' },
     { failureKind: 'network' as const, label: 'Network issue' }
   ])('labels a Claude row with no usage by its $failureKind failure', async (row) => {
-    const { InlineUsageBars } = await import('./InlineProviderUsage')
+    const { InlineUsageBars } = await import('./usage/InlineProviderUsage')
     const limits: ProviderRateLimits = {
       provider: 'claude',
       session: null,
@@ -162,7 +160,8 @@ describe('InlineUsageBars', () => {
   })
 
   it('renders the spend-cap monthly window for an inactive account without plan windows', async () => {
-    const { InlineUsageBars, isUnavailableInactiveUsage } = await import('./InlineProviderUsage')
+    const { InlineUsageBars, isUnavailableInactiveUsage } =
+      await import('./usage/InlineProviderUsage')
     const limits: ProviderRateLimits = {
       provider: 'claude',
       session: null,
@@ -175,13 +174,13 @@ describe('InlineUsageBars', () => {
 
     const markup = renderToStaticMarkup(<InlineUsageBars limits={limits} isFetching={false} />)
 
-    expect(markup).toContain('80% used 30d')
+    expect(markup).toContain('aria-label="30d: 80% used"')
     expect(markup).not.toContain('Sign in to see usage')
     expect(isUnavailableInactiveUsage({ ...limits, status: 'error' })).toBe(false)
   })
 
   it('keeps the monthly window out of rows that have plan windows', async () => {
-    const { InlineUsageBars } = await import('./InlineProviderUsage')
+    const { InlineUsageBars } = await import('./usage/InlineProviderUsage')
     const limits: ProviderRateLimits = {
       ...claudeLimits(),
       monthly: { usedPercent: 80, windowMinutes: 43_200, resetsAt: null, resetDescription: null }
@@ -192,8 +191,8 @@ describe('InlineUsageBars', () => {
     expect(markup).not.toContain('80% used')
   })
 
-  it('derives the collapsed session label from resetsAt (#5399)', async () => {
-    const { InlineUsageBars } = await import('./InlineProviderUsage')
+  it('derives the session reset countdown from resetsAt (#5399)', async () => {
+    const { InlineUsageBars } = await import('./usage/InlineProviderUsage')
 
     const limits = claudeLimits()
     // Buffer the floor-based countdown so snapshot-to-render delay cannot lose a minute.
@@ -201,25 +200,26 @@ describe('InlineUsageBars', () => {
 
     const markup = renderToStaticMarkup(<InlineUsageBars limits={limits} isFetching={false} />)
 
-    expect(markup).toContain('32% used 1h 20m')
-    expect(markup).not.toContain('32% used 5h')
-    expect(markup).toContain('16% used wk')
-    expect(markup).toContain('42% used Fable')
+    expect(markup).toContain('aria-label="5h: 32% used, resets in 1h 20m"')
+    expect(markup).toContain('>1h 20m</span>')
+    expect(markup).toContain('aria-label="wk: 16% used"')
+    expect(markup).toContain('aria-label="Fable: 42% used"')
   })
 
   it('shows "now" for an already-expired session reset', async () => {
-    const { InlineUsageBars } = await import('./InlineProviderUsage')
+    const { InlineUsageBars } = await import('./usage/InlineProviderUsage')
 
     const limits = claudeLimits()
     limits.session!.resetsAt = Date.now() - 1000
 
     const markup = renderToStaticMarkup(<InlineUsageBars limits={limits} isFetching={false} />)
 
-    expect(markup).toContain('32% used now')
+    expect(markup).toContain('aria-label="5h: 32% used, resets now"')
+    expect(markup).toContain('>now</span>')
   })
 
   it('keeps the footer meter for weekly-only Codex usage', async () => {
-    const { ProviderSegment } = await import('./StatusBar')
+    const { ProviderSegment } = await import('./usage/StatusBarProviderSegment')
     const limits: ProviderRateLimits = {
       provider: 'codex',
       session: null,
@@ -238,22 +238,24 @@ describe('InlineUsageBars', () => {
       <ProviderSegment p={limits} compact={false} display="used" />
     )
 
-    expect(markup).toContain('w-[48px] h-[6px]')
+    expect(markup).toContain('data-usage-bar="true"')
+    expect(markup).toContain('w-[48px]')
+    expect(markup).toContain('h-[6px]')
     expect(markup).toContain('width:37%')
     expect(markup).toContain('37% wk')
   })
 
   it('shows remaining copy and remaining meter fill', async () => {
     mocks.usagePercentageDisplay = 'remaining'
-    const { InlineUsageBars } = await import('./InlineProviderUsage')
+    const { InlineUsageBars } = await import('./usage/InlineProviderUsage')
 
     const markup = renderToStaticMarkup(
       <InlineUsageBars limits={claudeLimits()} isFetching={false} />
     )
 
-    expect(markup).toContain('68% left 5h')
-    expect(markup).toContain('84% left wk')
-    expect(markup).toContain('58% left Fable')
+    expect(markup).toContain('aria-label="5h: 68% left"')
+    expect(markup).toContain('aria-label="wk: 84% left"')
+    expect(markup).toContain('aria-label="Fable: 58% left"')
     expect(markup).toContain('width:68%')
     expect(markup).toContain('width:84%')
     expect(markup).toContain('width:58%')

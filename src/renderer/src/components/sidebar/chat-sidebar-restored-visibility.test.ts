@@ -1,3 +1,4 @@
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { describe, expect, it } from 'vitest'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
 import { chatSidebarPreferencePatch } from './chat-sidebar-identity'
@@ -56,7 +57,7 @@ describe.each(['claude', 'codex'] as const)('%s restored conversation visibility
 
   it('shows a short submitted turn before scanning and keeps it visible as Done after closing', () => {
     const state = setup()
-    const entry = state.agentStatusByPaneKey[paneKey]
+    const entry = state.agentStatusByPaneKey.get(paneKey)!
     entry.sessionBoundary = undefined
     entry.prompt = 'test'
     const rows = buildChatSidebarRows(state, [], 10_000)
@@ -64,7 +65,7 @@ describe.each(['claude', 'codex'] as const)('%s restored conversation visibility
     const patch = closedChatSidebarPatch(rows, [], state.settings!.chatSidebar!, 10_000)
     state.settings!.chatSidebar = { ...state.settings!.chatSidebar, ...patch }
     state.tabsByWorktree = {}
-    state.agentStatusByPaneKey = {}
+    state.agentStatusByPaneKey = acceptedAgentStatuses(Object.entries({}))
     expect(buildChatSidebarRows(state, [], 11_000)).toMatchObject([
       { tabId: null, completed: true }
     ])

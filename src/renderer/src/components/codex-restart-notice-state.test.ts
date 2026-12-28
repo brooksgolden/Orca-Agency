@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { awaitsCodexRestartAnswer, blocksCodexPaneInput } from './codex-restart-notice-state'
+import {
+  awaitsCodexRestartAnswer,
+  blocksCodexPaneInput
+} from './terminal-pane/account-restart/codex-restart-notice-state'
 
 describe('configuration restart notices', () => {
   const configuration = {

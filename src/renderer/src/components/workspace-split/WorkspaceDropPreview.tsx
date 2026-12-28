@@ -1,5 +1,5 @@
 import type { WorkspaceSplitEdge } from '@/lib/workspace-split-layout'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import type { WorkspaceQuadrant } from '@/lib/workspace-pane-placement'
 
 export function WorkspaceDropPreview({

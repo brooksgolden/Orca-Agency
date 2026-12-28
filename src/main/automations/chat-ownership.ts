@@ -1,7 +1,7 @@
 import type { Store } from '../persistence'
 import { isFinalAutomationRunStatus, type AutomationRun } from '../../shared/automations-types'
-import type { AgentHookProviderSessionIdentity } from '../agent-hooks/server'
-import { toSshExecutionHostId } from '../../shared/execution-host'
+import type { AgentHookProviderSessionIdentity } from '../agent-hooks/server/server-types'
+import { toSshExecutionHostId } from '../../shared/execution-host/execution-host'
 
 /** Keep origin after completion clears the run's terminal pointers. */
 export function recordAutomationChatOwnership(

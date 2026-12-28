@@ -2,10 +2,9 @@ import type React from 'react'
 import type { WorkspaceStatus } from '../../../../../../shared/worktree/types'
 import {
   clearWorkspaceKanbanSidebarDropTargetVisual,
-  isWorkspaceKanbanSidebarDropPointInBoard,
   updateWorkspaceKanbanSidebarDropTargetVisual
-} from '../../workspace-kanban-sidebar-drop'
-import { updateSidebarDragPreviewPosition } from '../../worktree-sidebar-pointer-drag-dom'
+} from '../../workspace-board/drag/workspace-kanban-sidebar-drop'
+import { updateSidebarDragPreviewPosition } from './worktree-sidebar-pointer-drag-dom'
 import {
   getPointerDropStatusTarget,
   isPointBesideSidebar,
@@ -33,7 +32,6 @@ export type WorktreePointerDragFrameArgs = {
   ctx: WorktreeDropCommitContext
   workspaceBoardOpen: boolean
   onWorkspaceBoardDragPreviewStart: () => void
-  onWorkspaceBoardDragPreviewCommit: () => void
   shouldShowWorkspaceBoardDropIndicator: ShouldShowWorkspaceBoardDropIndicator
   setWorktreeDragState: React.Dispatch<React.SetStateAction<WorktreeRowDragState>>
   setDragOverStatus: (status: WorkspaceStatus | null) => void
@@ -94,6 +92,9 @@ export function flushWorktreePointerDragFrame(args: WorktreePointerDragFrameArgs
     offsetX: drag.previewOffsetX,
     offsetY: drag.previewOffsetY
   })
+  if (drag.windowOnly) {
+    return
+  }
   if (!ctx.refreshWorktreeDragSession()) {
     ctx.clearWorktreeDrag()
     return
@@ -117,9 +118,6 @@ export function flushWorktreePointerDragFrame(args: WorktreePointerDragFrameArgs
     target: boardTarget,
     x: drag.currentX,
     y: drag.currentY
-  }
-  if (isWorkspaceKanbanSidebarDropPointInBoard(drag.currentX, drag.currentY)) {
-    args.onWorkspaceBoardDragPreviewCommit()
   }
   if (boardTarget.status || boardTarget.isPinDrop) {
     drag.reorderIntent = null
@@ -145,10 +143,10 @@ export function flushWorktreePointerDragFrame(args: WorktreePointerDragFrameArgs
           y: drag.currentY
         })
       : NO_WORKTREE_SIDEBAR_DROP_TARGET,
-    drag.draggedIds
+    drag.pickedCopies
   )
-  const lineageParentId = preferredStatusTarget.lineageParentId
-  if (lineageParentId) {
+  const lineageParentIdentity = preferredStatusTarget.lineageParentIdentity
+  if (lineageParentIdentity) {
     drag.reorderIntent = null
     updateLatestWorktreeStatusDropTarget(drag, preferredStatusTarget, null)
     clearWorkspaceKanbanSidebarDropTargetVisual()
@@ -163,7 +161,7 @@ export function flushWorktreePointerDragFrame(args: WorktreePointerDragFrameArgs
     args.setDragOverStatus(null)
     args.setPinDragOver(false)
     args.setWorktreeDragState((prev) =>
-      applyWorktreeLineageDropPreview(prev, lineageParentId, drag.currentY)
+      applyWorktreeLineageDropPreview(prev, lineageParentIdentity, drag.currentY)
     )
     return
   }

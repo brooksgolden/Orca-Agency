@@ -1,15 +1,15 @@
-import { describe, expect, it } from 'vitest'
-import { FLOATING_TERMINAL_WORKTREE_ID, getDefaultSettings } from '../../../shared/constants'
-import { resolveAutoAckTabTargets } from './agent-auto-ack-targets'
-import { acknowledgeViewedAutoAckTarget } from './agent-auto-ack-surfaces'
-import {
-  createTestStore,
-  makeTab,
-  makeTabGroup,
-  makeUnifiedTab
-} from '../store/slices/store-test-helpers'
-import { makePaneKey } from '../../../shared/stable-pane-id'
-import { structuredAgentSessionPaneKey } from '../../../shared/agent-session/view/structured-agent-session-projection'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
+import { resolveAutoAckTabTargets } from '../attention/agent-auto-ack-targets'
+import { acknowledgeViewedAutoAckTarget } from '../attention/agent-auto-ack-surfaces'
+import { setPresenceGated } from '../attention/agent-auto-ack-presence'
+import { onScreenAttentionTargets } from '../attention/on-screen-attention-scan'
+import { createTerminalAttentionSurface } from '../components/terminal-pane/notifications/terminal-attention-surface'
+import { createTestStore } from '../store/testing/app-store-test-fixture'
+import { makeTab } from '../store/terminals/testing/terminal-tab.test-fixture'
+import { makeTabGroup, makeUnifiedTab } from '../store/slices/tabs/tab-group.test-fixture'
+import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import { chatPaneKey } from '../../../shared/agent-session/view/chat-pane-address'
 import { workspaceHasLiveMarker } from '../store/slices/workspace-attention/workspace-live-markers'
 
 const WORKSPACE = 'wt-1'
@@ -19,7 +19,7 @@ const LEAF = '11111111-1111-4111-8111-111111111111'
 const TERMINAL_SUBJECT = makePaneKey(TERMINAL_TAB, LEAF)
 const CHAT_TAB = 'chat-tab'
 const SESSION = 'session-1'
-const CHAT_SUBJECT = structuredAgentSessionPaneKey(CHAT_TAB, SESSION)
+const CHAT_SUBJECT = chatPaneKey(SESSION)
 
 type TestStore = ReturnType<typeof createTestStore>
 
@@ -158,7 +158,9 @@ describe('the on-screen read in a workspace holding both a terminal and a struct
       resolveAutoAckTabTargets(
         seedMixedWorkspace({ visible: 'chat', unreadSubjectKeys: [] }).store.getState()
       )
-    ).toEqual([{ tabId: CHAT_TAB, worktreeId: WORKSPACE, surfaceKind: 'structured' }])
+    ).toEqual([
+      { tabId: CHAT_TAB, worktreeId: WORKSPACE, surfaceKind: 'structured', sessionId: SESSION }
+    ])
   })
 
   it('reading the visible terminal keeps the hidden chat unread', () => {
@@ -223,33 +225,152 @@ describe('the on-screen read in a workspace holding both a terminal and a struct
   })
 })
 
-function markChatGroupUnread(store: TestStore, groupId: string): void {
-  // Why: tab markers for completions sit behind the experimental attention setting.
-  store.setState({
-    settings: { ...getDefaultSettings('/home/test'), experimentalTerminalAttention: true }
-  })
-  store.getState().markAgentAttentionUnread({
-    workspaceId: WORKSPACE,
-    subjectKey: CHAT_SUBJECT,
-    groupId,
-    reason: 'agent-completion'
-  })
-}
-
 describe('tab marker container addressing', () => {
   it('accepts a structured chat addressed by its unified tab id', () => {
     const { store } = seedMixedWorkspace({ visible: 'chat', unreadSubjectKeys: [] })
 
-    markChatGroupUnread(store, CHAT_TAB)
+    store
+      .getState()
+      .markTerminalBell({ worktreeId: WORKSPACE, tabId: CHAT_TAB, paneKey: CHAT_SUBJECT })
 
-    expect(store.getState().unreadTerminalTabs[CHAT_TAB]).toBe('agent-completion')
+    expect(store.getState().unreadTerminalTabs[CHAT_TAB]).toBe('terminal-bell')
   })
 
   it('still refuses an id no open tab owns', () => {
     const { store } = seedMixedWorkspace({ visible: 'chat', unreadSubjectKeys: [] })
+    const UNKNOWN_TAB = 'tab-that-never-existed'
 
-    markChatGroupUnread(store, 'tab-that-never-existed')
+    // Why: the same visible chat, in the same store, is accepted below, so this refusal comes from
+    // the tab ownership check rather than from an early return (on-screen, muted or unready).
+    store.getState().markTerminalBell({
+      worktreeId: WORKSPACE,
+      tabId: UNKNOWN_TAB,
+      paneKey: makePaneKey(UNKNOWN_TAB, LEAF)
+    })
+    store
+      .getState()
+      .markTerminalBell({ worktreeId: WORKSPACE, tabId: CHAT_TAB, paneKey: CHAT_SUBJECT })
 
-    expect(store.getState().unreadTerminalTabs['tab-that-never-existed']).toBeUndefined()
+    expect(store.getState().unreadTerminalTabs[CHAT_TAB]).toBe('terminal-bell')
+    expect(store.getState().unreadTerminalTabs[UNKNOWN_TAB]).toBeUndefined()
+  })
+})
+
+const SECOND_LEAF = '22222222-2222-4222-8222-222222222222'
+const HIDDEN_SIBLING_PANE = makePaneKey(TERMINAL_TAB, SECOND_LEAF)
+
+/** The terminal tab split in two, with the tab marker and a completion marker on each pane. */
+function seedSplitTabWithMarkers(): TestStore {
+  const { store } = seedMixedWorkspace({ visible: 'terminal', unreadSubjectKeys: [] })
+  store.setState({
+    terminalLayoutsByTabId: {
+      [TERMINAL_TAB]: {
+        root: {
+          type: 'split',
+          direction: 'vertical',
+          first: { type: 'leaf', leafId: LEAF },
+          second: { type: 'leaf', leafId: SECOND_LEAF }
+        },
+        activeLeafId: LEAF,
+        expandedLeafId: null,
+        ptyIdsByLeafId: { [LEAF]: 'pty-1', [SECOND_LEAF]: 'pty-2' }
+      }
+    },
+    unreadTerminalTabs: { [TERMINAL_TAB]: 'terminal-bell' },
+    unreadAgentCompletionPanes: {
+      [TERMINAL_SUBJECT]: 'agent-completion',
+      [HIDDEN_SIBLING_PANE]: 'agent-completion'
+    }
+  })
+  return store
+}
+
+/** Runs the on-screen read for what is visible now, mapped the way the scan maps its targets. */
+function readVisibleScreen(store: TestStore): string[] {
+  const state = store.getState()
+  const targets = onScreenAttentionTargets(state, resolveAutoAckTabTargets(state))
+  const dismiss = vi.fn((_tabIds: string[], _paneKeys: string[]) => Promise.resolve())
+  // Why: dismissReadNotifications reads window.api.notifications.dismiss; the node environment has no window.
+  vi.stubGlobal('window', { api: { notifications: { dismiss } } })
+  try {
+    store
+      .getState()
+      .readOnScreenAttention(
+        { workspaceIds: [WORKSPACE], targets },
+        { screenArrived: false, markersRead: false }
+      )
+  } finally {
+    vi.unstubAllGlobals()
+  }
+  return dismiss.mock.calls.flatMap(([, paneKeys]) => paneKeys)
+}
+
+describe('a session-grid card clears only the pane it shows', () => {
+  beforeEach(() => {
+    // Why: the node environment has no native idle query, so presence must not gate the viewed check.
+    setPresenceGated(false)
+  })
+
+  afterEach(() => {
+    setPresenceGated(true)
+  })
+
+  it('leaves a hidden sibling marker and its notification when the grid card is read', () => {
+    const store = seedSplitTabWithMarkers()
+    store.setState({
+      activeView: 'sessions',
+      activeSessionGridTabId: TERMINAL_TAB,
+      activeSessionGridWorktreeId: WORKSPACE
+    })
+
+    const dismissed = readVisibleScreen(store)
+
+    expect(store.getState().unreadTerminalTabs[TERMINAL_TAB]).toBeUndefined()
+    expect(store.getState().unreadAgentCompletionPanes[TERMINAL_SUBJECT]).toBeUndefined()
+    expect(store.getState().unreadAgentCompletionPanes[HIDDEN_SIBLING_PANE]).toBe(
+      'agent-completion'
+    )
+    expect(workspaceStillHeld(store)).toBe(true)
+    expect(dismissed).toContain(TERMINAL_SUBJECT)
+    expect(dismissed).not.toContain(HIDDEN_SIBLING_PANE)
+  })
+
+  it('still clears the tab and every pane when the same tab is viewed in the terminal view', () => {
+    const store = seedSplitTabWithMarkers()
+
+    const dismissed = readVisibleScreen(store)
+
+    expect(store.getState().unreadTerminalTabs[TERMINAL_TAB]).toBeUndefined()
+    expect(store.getState().unreadAgentCompletionPanes).toEqual({})
+    expect(dismissed).toEqual(expect.arrayContaining([TERMINAL_SUBJECT, HIDDEN_SIBLING_PANE]))
+  })
+
+  it('counts only the shown pane as viewed when the tab is a session-grid card', () => {
+    const store = seedSplitTabWithMarkers()
+    store.setState({
+      activeView: 'sessions',
+      activeSessionGridTabId: TERMINAL_TAB,
+      activeSessionGridWorktreeId: WORKSPACE
+    })
+    const surface = createTerminalAttentionSurface(store.getState())
+
+    expect(surface.isSurfaceViewed({ workspaceId: WORKSPACE, surfaceKey: TERMINAL_SUBJECT })).toBe(
+      true
+    )
+    expect(
+      surface.isSurfaceViewed({ workspaceId: WORKSPACE, surfaceKey: HIDDEN_SIBLING_PANE })
+    ).toBe(false)
+  })
+
+  it('counts every split pane as viewed when the tab is shown in the terminal view', () => {
+    const store = seedSplitTabWithMarkers()
+    const surface = createTerminalAttentionSurface(store.getState())
+
+    expect(surface.isSurfaceViewed({ workspaceId: WORKSPACE, surfaceKey: TERMINAL_SUBJECT })).toBe(
+      true
+    )
+    expect(
+      surface.isSurfaceViewed({ workspaceId: WORKSPACE, surfaceKey: HIDDEN_SIBLING_PANE })
+    ).toBe(true)
   })
 })

@@ -10,7 +10,7 @@ import {
   writeWorkspaceSplitGroups,
   type WorkspaceLayoutNode
 } from './workspace-split-layout'
-import type { TabGroupLayoutNode } from '../../../shared/tab-types'
+import type { TabGroupLayoutNode } from '../../../shared/workspace-layout/tab-groups/tab-types'
 
 const pane = (
   workspaceId: string,

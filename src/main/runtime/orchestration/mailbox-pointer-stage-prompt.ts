@@ -1,13 +1,13 @@
 import type {
   OrchestrationMailboxPointerMessage,
   PointerDeliveryDependencies
-} from './mailbox-pointer-delivery-contract'
+} from './mailbox/terminal-pointer/mailbox-pointer-delivery-contract'
 import type {
   OrchestrationMailboxDeliveryFlight,
   OrchestrationMailboxPointerState
-} from './mailbox-pointer-state'
-import type { OrchestrationMessageWaiter } from './mailbox-pointer-eligibility'
-import type { OrchestrationMailboxPointerSubmitTarget } from './mailbox-pointer-submit'
+} from './mailbox/terminal-pointer/mailbox-pointer-state'
+import type { OrchestrationMessageWaiter } from './mailbox/terminal-pointer/mailbox-pointer-eligibility'
+import type { OrchestrationMailboxPointerSubmitTarget } from './mailbox/terminal-pointer/mailbox-pointer-submit'
 import {
   MAILBOX_POINTER_ENTER_ATTEMPTED,
   MAILBOX_POINTER_WRITE_ATTEMPTED
@@ -82,7 +82,7 @@ export function stageOrchestrationMailboxPointerPrompt<TWaiter extends Orchestra
           { ptyId, processIncarnation: args.expectedTarget.processIncarnation },
           [MAILBOX_POINTER_WRITE_ATTEMPTED, MAILBOX_POINTER_ENTER_ATTEMPTED]
         )
-      state.clearWatermark(mailboxHandle, newestSequence, ptyId)
+      state.clearWatermark(mailboxHandle, newestSequence, ptyId, flight)
       args.settle(ptyId, flight)
       args.redrive(mailboxHandle)
     })
@@ -98,7 +98,7 @@ export function stageOrchestrationMailboxPointerPrompt<TWaiter extends Orchestra
     if (!state.isCurrentFlight(ptyId, flight)) {
       return
     }
-    state.deactivateWatermark(mailboxHandle, newestSequence, ptyId)
+    state.deactivateWatermark(mailboxHandle, newestSequence, ptyId, flight)
     args.settle(ptyId, flight)
   }
 
@@ -114,7 +114,7 @@ export function stageOrchestrationMailboxPointerPrompt<TWaiter extends Orchestra
     } catch {
       // A failed preflight wrote no terminal bytes; startup recovery can still inspect the phase.
     }
-    state.clearWatermark(mailboxHandle, newestSequence, ptyId)
+    state.clearWatermark(mailboxHandle, newestSequence, ptyId, flight)
     args.settle(ptyId, flight)
   }
 }

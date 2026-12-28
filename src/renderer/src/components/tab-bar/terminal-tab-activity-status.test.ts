@@ -1,20 +1,17 @@
+import { AcceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  AGENT_STATUS_STALE_AFTER_MS,
-  type AgentStatusEntry
-} from '../../../../shared/agent-status-types'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
-import type { PaneForegroundAgentEntry } from '../../store/slices/pane-foreground-agent'
-import { selectForegroundAgentPaneIdsForWorktree } from '../sidebar/worktree-card-status-inputs'
+import { AGENT_STATUS_STALE_AFTER_MS } from '../../../../shared/agent-status/contracts/agent-status-freshness'
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
+import type { PaneForegroundAgentEntry } from '../../store/slices/agent-status/pane-authority/pane-foreground-agent'
+import { selectForegroundAgentPaneIdsForWorktree } from '../sidebar/workspace-card/activity/worktree-card-status-inputs'
 import {
   hasUnreadAgentCompletionForTerminalTab,
-  resetUnreadAgentCompletionTabIdsCacheForTest,
-  resetTerminalTabActivityFlagsCacheForTest,
   resolveTerminalTabActivityStatus,
   resolveTerminalTabAttentionBadge,
   terminalTabActivityToAgentDotState,
   terminalTabHasUnreadActivity
-} from './terminal-tab-activity-status'
+} from './terminal-tabs/terminal-tab-activity-status'
 
 const TAB_ID = 'tab-1'
 const FIRST_LEAF_ID = '11111111-1111-4111-8111-111111111111'
@@ -74,16 +71,12 @@ function foregroundPaneIdsFor(
 }
 
 beforeEach(() => {
-  resetTerminalTabActivityFlagsCacheForTest()
-  resetUnreadAgentCompletionTabIdsCacheForTest()
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
 })
 
 afterEach(() => {
   vi.useRealTimers()
-  resetTerminalTabActivityFlagsCacheForTest()
-  resetUnreadAgentCompletionTabIdsCacheForTest()
 })
 
 describe('resolveTerminalTabActivityStatus', () => {
@@ -96,7 +89,9 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: { id: TAB_ID, title: 'Codex - action required' },
-        agentStatusByPaneKey: { [done.paneKey]: done },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(Object.entries({ [done.paneKey]: done }))
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('active')
@@ -107,7 +102,9 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [working.paneKey]: working },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(Object.entries({ [working.paneKey]: working }))
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('working')
@@ -123,7 +120,9 @@ describe('resolveTerminalTabActivityStatus', () => {
       expect(
         resolveTerminalTabActivityStatus({
           tab: { id: TAB_ID, title: '✋ Gemini CLI' },
-          agentStatusByPaneKey: { [stale.paneKey]: stale },
+          agentStatusByPaneKey: new AcceptedAgentStatuses(
+            new Map(Object.entries({ [stale.paneKey]: stale }))
+          ),
           ptyIdsByTabId: LIVE_PTY,
           runtimePaneTitlesByTabId: surface === 'pane' ? { [TAB_ID]: { 1: '✋ Gemini CLI' } } : {}
         })
@@ -137,17 +136,23 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [monitoring.paneKey]: monitoring },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(Object.entries({ [monitoring.paneKey]: monitoring }))
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('monitoring')
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: {
-          [monitoring.paneKey]: monitoring,
-          [working.paneKey]: working
-        },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(
+            Object.entries({
+              [monitoring.paneKey]: monitoring,
+              [working.paneKey]: working
+            })
+          )
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('working')
@@ -159,10 +164,14 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: {
-          [working.paneKey]: working,
-          [waiting.paneKey]: waiting
-        },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(
+            Object.entries({
+              [working.paneKey]: working,
+              [waiting.paneKey]: waiting
+            })
+          )
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('permission')
@@ -173,7 +182,9 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [done.paneKey]: done },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(Object.entries({ [done.paneKey]: done }))
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('done')
@@ -193,7 +204,9 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [ended.paneKey]: ended },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(Object.entries({ [ended.paneKey]: ended }))
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe(status)
@@ -204,7 +217,9 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [stopped.paneKey]: stopped },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(Object.entries({ [stopped.paneKey]: stopped }))
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('interrupted')
@@ -218,7 +233,9 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [failed.paneKey]: failed, [finished.paneKey]: finished },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(Object.entries({ [failed.paneKey]: failed, [finished.paneKey]: finished }))
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('failed')
@@ -231,7 +248,9 @@ describe('resolveTerminalTabActivityStatus', () => {
       })
       return resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [held.paneKey]: held },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(Object.entries({ [held.paneKey]: held }))
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     }
@@ -251,10 +270,14 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: {
-          [interrupted.paneKey]: interrupted,
-          [finished.paneKey]: finished
-        },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(
+            Object.entries({
+              [interrupted.paneKey]: interrupted,
+              [finished.paneKey]: finished
+            })
+          )
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('interrupted')
@@ -266,7 +289,9 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: { id: TAB_ID, title: 'Codex working' },
-        agentStatusByPaneKey: { [stale.paneKey]: stale },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(Object.entries({ [stale.paneKey]: stale }))
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('working')
@@ -284,7 +309,7 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: { id: TAB_ID, title: 'Terminal 1' },
-        agentStatusByPaneKey: {},
+        agentStatusByPaneKey: new AcceptedAgentStatuses(new Map(Object.entries({}))),
         runtimePaneTitlesByTabId: { [TAB_ID]: { 1: '\u283c demo-repo' } },
         ptyIdsByTabId: LIVE_PTY,
         terminalLayout: {
@@ -324,7 +349,7 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: { id: TAB_ID, title: 'Terminal 1' },
-        agentStatusByPaneKey: {},
+        agentStatusByPaneKey: new AcceptedAgentStatuses(new Map(Object.entries({}))),
         runtimePaneTitlesByTabId: { [TAB_ID]: { 1: '\u283c demo-repo' } },
         ptyIdsByTabId: LIVE_PTY,
         terminalLayout: {
@@ -353,7 +378,7 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: { id: TAB_ID, title: 'Terminal 1' },
-        agentStatusByPaneKey: {},
+        agentStatusByPaneKey: new AcceptedAgentStatuses(new Map(Object.entries({}))),
         runtimePaneTitlesByTabId: { [TAB_ID]: { 1: '\u283c demo-repo', 2: 'repository' } },
         ptyIdsByTabId: LIVE_PTY,
         terminalLayout: {
@@ -376,7 +401,9 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: { id: TAB_ID, title: 'Codex working' },
-        agentStatusByPaneKey: { [restored.paneKey]: restored },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(Object.entries({ [restored.paneKey]: restored }))
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('active')
@@ -387,7 +414,9 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [restored.paneKey]: restored },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(Object.entries({ [restored.paneKey]: restored }))
+        ),
         runtimePaneTitlesByTabId: { [TAB_ID]: { 1: 'Codex working', 2: 'Claude working' } },
         ptyIdsByTabId: LIVE_PTY,
         terminalLayout: {
@@ -407,7 +436,9 @@ describe('resolveTerminalTabActivityStatus', () => {
   it('de-spins a stale working tab on an epoch bump without a new map reference', () => {
     // Freshness epochs can stale a row without replacing its map; invalidate cached flags so abandoned tabs stop spinning.
     const working = entry(FIRST_LEAF_ID, 'working')
-    const agentStatusByPaneKey = { [working.paneKey]: working }
+    const agentStatusByPaneKey = new AcceptedAgentStatuses(
+      new Map(Object.entries({ [working.paneKey]: working }))
+    )
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
@@ -443,7 +474,9 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [blocked.paneKey]: blocked },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(Object.entries({ [blocked.paneKey]: blocked }))
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('permission')
@@ -454,7 +487,9 @@ describe('resolveTerminalTabActivityStatus', () => {
     expect(
       resolveTerminalTabActivityStatus({
         tab: TAB,
-        agentStatusByPaneKey: { [working.paneKey]: working },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(Object.entries({ [working.paneKey]: working }))
+        ),
         ptyIdsByTabId: LIVE_PTY
       })
     ).toBe('working')

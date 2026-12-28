@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AgentHookServer, _internals } from './server'
-import { PANE } from './server.test-fixtures'
-import { AGENT_STATUS_STALE_AFTER_MS } from '../../shared/agent-status-types'
+import { AgentHookServer, _internals } from './server/agent-hook-server'
+import { PANE } from './server/testing/server.test-fixtures'
+import { AGENT_STATUS_STALE_AFTER_MS } from '../../shared/agent-status/contracts/agent-status-freshness'
 import { AGENT_WORKING_TITLE_REFRESH_AFTER_MS } from '../../shared/agent-working-title-freshness'
 import {
-  seedLegacyAgentStatusForTests,
+  admitLegacyAgentStatus,
   type HookListenerState
 } from '../../shared/agent-hook-listener/listener-state'
+import { AGENT_STATUS_2A_CURRENT_PRODUCER_MODE } from '../../shared/agent-status/transport/agent-status-legacy-adapter'
 
 const event = {
   paneKey: PANE,
@@ -111,7 +112,14 @@ describe('live working-title evidence in the authoritative store', () => {
       state: HookListenerState
     }
     const previous = { ...internal.state.lastStatusByPaneKey.get(PANE)!, ...override }
-    seedLegacyAgentStatusForTests(internal.state, previous)
+    expect(
+      admitLegacyAgentStatus(
+        internal.state,
+        'main-status-update',
+        previous,
+        AGENT_STATUS_2A_CURRENT_PRODUCER_MODE
+      )
+    ).toBe(true)
     vi.setSystemTime(1_001 + AGENT_STATUS_STALE_AFTER_MS)
     server.ingestTerminalStatus(event)
     expect(internal.state.lastStatusByPaneKey.get(PANE)).toEqual(previous)
@@ -132,7 +140,14 @@ describe('live working-title evidence in the authoritative store', () => {
         launchToken: 'retained-test-token',
         restoredUnconfirmed: true as const
       }
-      seedLegacyAgentStatusForTests(internal.state, previous)
+      expect(
+        admitLegacyAgentStatus(
+          internal.state,
+          'main-status-update',
+          previous,
+          AGENT_STATUS_2A_CURRENT_PRODUCER_MODE
+        )
+      ).toBe(true)
       const listener = vi.fn()
       server.setListener(listener)
       listener.mockClear()
@@ -175,7 +190,14 @@ describe('live working-title evidence in the authoritative store', () => {
         ...override,
         restoredUnconfirmed: true as const
       }
-      seedLegacyAgentStatusForTests(internal.state, previous)
+      expect(
+        admitLegacyAgentStatus(
+          internal.state,
+          'main-status-update',
+          previous,
+          AGENT_STATUS_2A_CURRENT_PRODUCER_MODE
+        )
+      ).toBe(true)
       vi.setSystemTime(1_001 + AGENT_STATUS_STALE_AFTER_MS)
       server.ingestTerminalStatus({ ...event, confirmRestoredWorkingTitle: true })
       expect(internal.state.lastStatusByPaneKey.get(PANE)).toEqual(previous)

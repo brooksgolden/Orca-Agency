@@ -1,5 +1,5 @@
 import { expect } from 'vitest'
-import { tokenizeStartupCommand } from './tui-agent-startup-shell'
+import { tokenizeStartupCommand } from './agent-launch/startup/tui-agent-startup-shell'
 
 // Decode target-shell script carriers for assertions: POSIX octal via printf %b or PowerShell UTF-16 base64.
 

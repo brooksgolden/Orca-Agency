@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { runExternalAutomationAction } from './external-manager'
-import { createExternalAutomation, updateExternalAutomation } from './external-manager-mutations'
-import { mapHermesJobs, mapOpenClawJobs } from './external-job-mappers'
+import { runExternalAutomationAction } from './external-managers/external-manager-mutations'
+import {
+  createExternalAutomation,
+  updateExternalAutomation
+} from './external-managers/external-manager-mutations'
+import { mapHermesJobs, mapOpenClawJobs } from './external-managers/openclaw-job-records'
 import { SSH_HOST_NOT_SERVED_MESSAGE } from '../providers/ssh-host-not-served-error'
 import type {
   ExternalAutomationAction,

@@ -1,5 +1,5 @@
 import type { Terminal } from '@xterm/xterm'
-import type { PtyTransport } from './pty-transport-types'
+import type { PtyTransport } from './pty-transport/pty-transport-types'
 
 export type TerminalDropPane = {
   id: number

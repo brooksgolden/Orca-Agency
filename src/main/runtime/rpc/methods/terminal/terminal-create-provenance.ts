@@ -1,5 +1,5 @@
 import type { OrcaRuntimeService } from '../../../orca-runtime'
-import type { RuntimeTerminalCreate } from '../../../../../shared/runtime-terminal-contracts'
+import type { RuntimeTerminalCreate } from '../../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 import { isAgentPane, recordAgentSpawnedChat } from '../../../../automations/agent-spawn-provenance'
 
 /**

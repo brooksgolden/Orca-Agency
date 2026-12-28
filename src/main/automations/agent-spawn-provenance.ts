@@ -1,6 +1,6 @@
 import type { Store } from '../persistence'
-import type { AgentHookProviderSessionIdentity } from '../agent-hooks/server'
-import { agentHookServer } from '../agent-hooks/server'
+import type { AgentHookProviderSessionIdentity } from '../agent-hooks/server/server-types'
+import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { createHumanSubmitTracker } from '../../shared/human-submit-signal'
 
 // Why: keys match the renderer's chatFallbackId and chatSessionKey, so the sidebar's existing

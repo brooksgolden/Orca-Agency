@@ -1,22 +1,22 @@
 /** Bare repoId::path IDs collide across hosts (STA-4343); folding both into local let the last writer permanently erase the other workspace’s tabs. */
 import { describe, expect, it, vi, type Mock } from 'vitest'
-import { getDefaultWorkspaceSession } from '../../../shared/constants'
-import type { TerminalTab } from '../../../shared/terminal-tab-types'
-import type { WorkspaceSessionState } from '../../../shared/workspace-session-state-types'
-import type { ExecutionHostId } from '../../../shared/execution-host'
-import { folderWorkspaceKey } from '../../../shared/workspace-scope'
+import { getDefaultWorkspaceSession } from '../../../shared/orca-profiles/constants'
+import type { TerminalTab } from '../../../shared/workspace-layout/terminal-tab-types'
+import type { WorkspaceSessionState } from '../../../shared/workspace-session/workspace-session-state-types'
+import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import {
   indexWorktreeHostClaims,
   mergeWorkspaceSessionsWithHostShadow
-} from './workspace-session-host-contention'
-import { pickPrimaryHostForClaims } from '../../../shared/workspace-session-contested-primary-host'
-import { fetchWorkspaceSessionWithRuntimeHostOwners } from './workspace-session-host-hydration'
+} from './workspace/persistence/workspace-session-host-contention'
+import { pickPrimaryHostForClaims } from '../../../shared/workspace-session/workspace-session-contested-primary-host'
+import { fetchWorkspaceSessionWithRuntimeHostOwners } from './workspace/persistence/workspace-session-host-hydration'
 import {
   buildHostIdByWorktreeId,
   patchWorkspaceSessionByHost,
   persistWorkspaceSessionByHost,
   type HostPersistenceState
-} from './workspace-session-host-persistence'
+} from './workspace/persistence/workspace-session-host-persistence'
 
 const SHARED_ID = 'repo-shared::/work/orca'
 const SSH_HOST: ExecutionHostId = 'ssh:build-box'

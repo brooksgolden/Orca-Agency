@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { selectPrE2eSpecs } from './pr-e2e-source-routing.mjs'
+import { selectPrE2eSpecs } from './workflow/source-routing/pr-e2e-source-routing.mjs'
 
 describe('terminal snapshot E2E routing', () => {
   it('runs host parking and CLI split journeys for capability and parking source', () => {

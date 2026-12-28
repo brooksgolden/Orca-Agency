@@ -1,22 +1,31 @@
 import { join } from 'node:path'
-import { getAppEnvironment } from '../../shared/app-environment'
-import { toWindowsWslPath } from '../../shared/wsl-paths'
-import { resolveLocalAccountRuntimeTarget } from '../../shared/local-account-runtime'
+import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { toWindowsWslPath } from '../../shared/file-access/wsl-paths'
+import { resolveLocalAccountRuntimeTarget } from '../../shared/agent-accounts/local-account-runtime'
 import type { Store } from '../persistence/loading-store/store'
-import { isWslDistroRunning } from '../wsl-background-distro-gate'
-import { getDefaultWslDistro, getWslHome } from '../wsl'
-import { ClaudeProfileRouter } from './claude-profile-router'
-import { ClaudeWslProfileRouter } from './claude-profile-wsl-router'
+import { isWslDistroRunning } from '../wsl/discovery/wsl-background-distro-gate'
+import { getDefaultWslDistro, getWslHome } from '../wsl/discovery/distro-catalog'
+import { ClaudeProfileRouter } from './profiles/routing/claude-profile-router'
+import { ClaudeWslProfileRouter } from './profiles/wsl/claude-profile-wsl-router'
 import {
   installClaudeObservedConfigDirs,
   installClaudeProfileRouter,
   installClaudeWslProfileRouter
-} from './claude-profile-installed-router'
-import { ClaudeObservedConfigDirs } from './claude-observed-config-dirs'
-import type { ClaudeAccountSelectionTarget } from './runtime-selection'
+} from './profiles/routing/claude-profile-installed-router'
+import { ClaudeObservedConfigDirs } from './profiles/routing/claude-observed-config-dirs'
+import {
+  findClaudeAccount,
+  getClaudeSelectionTargetForAccount,
+  type ClaudeAccountSelectionTarget
+} from './selection/runtime-selection'
+import { matchesTerminalAccountRuntime } from '../../shared/terminal-provider-account'
+import {
+  CLAUDE_INJECTED_CONFIG_DIR_ENV,
+  CLAUDE_PINNED_CONFIG_DIR_ENV,
+  CLAUDE_PROFILE_POINTER_ENV
+} from '../../shared/agent-accounts/claude/claude-profile-routing'
+import { addWslEnvKeys } from '../../shared/shell/wsl/wsl-env'
 import type { ClaudeRuntimeAuthPreparation } from './runtime-auth/runtime-auth-types'
-
-export type { ClaudeRuntimeAuthPreparation } from './runtime-auth/runtime-auth-types'
 
 /** `readPath` exposes a guest configDir to the host through UNC on WSL. */
 export type ClaudeAccountFolder = { configDir: string; readPath: string }
@@ -47,10 +56,72 @@ export class ClaudeRuntimeAuthService {
   }
 
   prepareForClaudeLaunch(
-    target?: ClaudeAccountSelectionTarget
+    target?: ClaudeAccountSelectionTarget,
+    accountOverride?: { accountId: string | null }
   ): Promise<ClaudeRuntimeAuthPreparation> {
+    if (accountOverride) {
+      return this.preparePinnedLaunch(this.resolveTarget(target), accountOverride.accountId)
+    }
     const wsl = this.wslRouteFor(target)
     return wsl ? wsl.router.prepareLaunch(wsl.distro) : this.router.prepareLaunch()
+  }
+
+  private async preparePinnedLaunch(
+    target: ClaudeAccountSelectionTarget,
+    accountId: string | null
+  ): Promise<ClaudeRuntimeAuthPreparation> {
+    const account =
+      accountId === null ? null : findClaudeAccount(this.store.getSettings(), accountId)
+    if (
+      accountId !== null &&
+      (!account ||
+        !matchesTerminalAccountRuntime(getClaudeSelectionTargetForAccount(account), target))
+    ) {
+      throw new Error('The chosen Claude account is no longer available.')
+    }
+    const wsl = this.wslRouteFor(target)
+    if (target.runtime === 'wsl' && !wsl) {
+      throw new Error('The chosen Claude account requires a WSL distribution.')
+    }
+    const route = wsl
+      ? await wsl.router.preparePinnedLaunch(wsl.distro, accountId)
+      : await this.preparePinnedHostLaunch(accountId)
+    if (accountId !== null && !findClaudeAccount(this.store.getSettings(), accountId)) {
+      throw new Error('The chosen Claude account was removed before launch.')
+    }
+    const home = route.wslLinuxConfigDir ?? route.configDir
+    const envPatch = {
+      CLAUDE_CONFIG_DIR: home,
+      [CLAUDE_INJECTED_CONFIG_DIR_ENV]: home,
+      [CLAUDE_PROFILE_POINTER_ENV]: '',
+      [CLAUDE_PINNED_CONFIG_DIR_ENV]: home
+    }
+    if (wsl) {
+      addWslEnvKeys(envPatch, [
+        'CLAUDE_CONFIG_DIR',
+        CLAUDE_INJECTED_CONFIG_DIR_ENV,
+        CLAUDE_PINNED_CONFIG_DIR_ENV
+      ])
+    }
+    return { ...route, envPatch }
+  }
+
+  private async preparePinnedHostLaunch(
+    accountId: string | null
+  ): Promise<ClaudeRuntimeAuthPreparation> {
+    if (accountId !== null && !this.router.accountLogin(accountId)) {
+      throw new Error('Sign in to the chosen Claude account before launching a terminal.')
+    }
+    const configDir =
+      accountId === null
+        ? await this.router.prepareSystemDefaultHome()
+        : await this.router.prepareReceivingAccount(accountId)
+    return {
+      configDir,
+      runtime: 'host',
+      envPatch: {},
+      provenance: accountId === null ? 'system' : `profile:${accountId}`
+    }
   }
 
   async prepareForRateLimitFetch(

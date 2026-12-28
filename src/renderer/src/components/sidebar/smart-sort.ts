@@ -1,23 +1,24 @@
-import type { Repo } from '../../../../shared/repo-types'
-import type { TerminalLayoutSnapshot, TerminalTab } from '../../../../shared/terminal-tab-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
+import type {
+  TerminalLayoutSnapshot,
+  TerminalTab
+} from '../../../../shared/workspace-layout/terminal-tab-types'
 import type {
   Worktree,
   WorkspaceStatus,
   WorkspaceStatusDefinition
 } from '../../../../shared/worktree/types'
-import { getWorkspaceStatus } from '../../../../shared/workspace-statuses'
-import type {
-  AgentStatusEntry,
-  MigrationUnsupportedPtyEntry
-} from '../../../../shared/agent-status-types'
-import { tabHasLivePty } from '../../../../shared/tab-has-live-pty'
+import { getWorkspaceStatus } from '../../../../shared/workspace/status/workspace-statuses'
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
+import type { MigrationUnsupportedPtyEntry } from '../../../../shared/agent-status/contracts/agent-status-ipc-payload'
+import { tabHasLivePty } from '../../../../shared/workspace-layout/terminal-surfaces/tab-has-live-pty'
 import { basename } from '@/lib/path'
 import {
   IDLE,
-  buildAttentionByWorktree,
   hasFreshAttributedAgentStatus,
   type WorktreeAttention
-} from '../../../../shared/sidebar-list/smart-attention'
+} from '../../../../shared/sidebar-list/sorting/smart-attention'
+import { buildAttentionByWorktree } from '../../../../shared/sidebar-list/sorting/smart-attention-scan'
 
 export type SortBy = 'name' | 'smart' | 'recent' | 'repo' | 'manual'
 

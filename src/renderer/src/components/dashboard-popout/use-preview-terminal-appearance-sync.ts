@@ -1,11 +1,11 @@
 import { useEffect, useMemo } from 'react'
 import type { Terminal } from '@xterm/xterm'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
-import type { MacOptionAsAlt } from '@/components/terminal-pane/terminal-shortcut-policy'
-import { composeActiveTerminalTheme } from '@/components/terminal-pane/terminal-appearance'
-import { getBuiltinTheme, resolveEffectiveTerminalAppearance } from '@/lib/terminal-theme'
-import { buildPreviewAppearanceOptions } from './preview-terminal-options'
-import { syncPreviewTerminalLigatures } from './preview-terminal-ligatures'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import type { MacOptionAsAlt } from '@/components/terminal-pane/input/keyboard/terminal-option-shortcut-policy'
+import { composeActiveTerminalTheme } from '@/components/terminal-pane/appearance/terminal-appearance'
+import { resolveEffectiveTerminalAppearance } from '@/lib/terminal/appearance/terminal-theme'
+import { buildPreviewAppearanceOptions } from '../standalone-terminal/rendering/preview-terminal-options'
+import { syncPreviewTerminalLigatures } from '../standalone-terminal/rendering/preview-terminal-ligatures'
 
 /** The effective theme for a preview; memoised because it keys the terminal's mount effect. */
 export function usePreviewTerminalTheme(
@@ -20,10 +20,7 @@ export function usePreviewTerminalTheme(
       return { terminalTheme: null, terminalMode: 'dark' as const }
     }
     const appearance = resolveEffectiveTerminalAppearance(settings, systemPrefersDark)
-    const theme = composeActiveTerminalTheme(
-      appearance.theme ?? getBuiltinTheme(appearance.themeName),
-      settings
-    )
+    const theme = composeActiveTerminalTheme(appearance.theme, settings)
     return { terminalTheme: theme, terminalMode: appearance.mode }
   }, [settings, systemPrefersDark])
 }
@@ -46,7 +43,7 @@ export function usePreviewTerminalAppearanceSync(args: {
     }
     Object.assign(
       terminal.options,
-      buildPreviewAppearanceOptions(settings, macOptionAsAlt === 'true', fontSize)
+      buildPreviewAppearanceOptions(settings, macOptionAsAlt === 'true', false, fontSize)
     )
     syncPreviewTerminalLigatures(terminal, settings)
     scheduleFitRef.current?.()

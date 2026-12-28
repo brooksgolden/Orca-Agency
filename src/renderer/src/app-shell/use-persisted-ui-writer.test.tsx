@@ -6,15 +6,15 @@ import { StrictMode, act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand/vanilla'
-import { getDefaultUIState } from '../../../shared/constants'
-import type { PersistedUIState } from '../../../shared/persisted-ui-state-types'
+import { getDefaultUIState } from '../../../shared/orca-profiles/constants'
+import type { PersistedUIState } from '../../../shared/orca-profiles/persisted-ui-state-types'
 import type { AppState } from '../store/types'
-import { createUIStore } from '../store/slices/ui-slice-test-harness'
+import { createUIStore } from '../store/slices/ui/ui-slice-test-harness'
 import {
   capturePersistedUIWriteBaseline,
   diffPersistedUIWriteFields
-} from '../store/slices/persisted-ui-write-baseline'
-import { usePersistedUIWriter } from './use-persisted-ui-writer'
+} from '../store/slices/ui/persisted-ui-write-baseline'
+import { usePersistedUIWriter } from './storage/use-persisted-ui-writer'
 
 const storeRef = vi.hoisted((): { current: StoreApi<AppState> | null } => ({ current: null }))
 

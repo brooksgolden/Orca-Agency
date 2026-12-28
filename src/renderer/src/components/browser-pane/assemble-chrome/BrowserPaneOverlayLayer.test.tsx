@@ -3,9 +3,9 @@ import { act, cleanup, render } from '@testing-library/react'
 import { Suspense } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BrowserTab as BrowserTabState } from '../../../../../shared/browser-workspace-types'
-import type { Tab, TabGroup } from '../../../../../shared/tab-types'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/constants'
+import type { BrowserWorkspace as BrowserTabState } from '../../../../../shared/browser/workspaces/browser-workspace-types'
+import type { Tab, TabGroup } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
 
 type MockAppState = {
   browserTabsByWorktree: Record<string, readonly BrowserTabState[]>
@@ -40,17 +40,17 @@ vi.mock('../../../store', () => {
   }
 })
 
-vi.mock('../host-guest/browser-automation-visibility', () => ({
+vi.mock('../host-guest/retention/browser-automation-visibility', () => ({
   useBrowserAutomationVisibilityForAny: (pageIds: readonly string[]) =>
     pageIds.some((pageId) => mocks.automationVisiblePageIds.has(pageId))
 }))
 
-vi.mock('@/lib/pane-manager/browser-mobile-driver-state', () => ({
+vi.mock('../../../runtime/browser/ownership/browser-mobile-driver-state', () => ({
   useBrowserMobileDriverForAny: (pageIds: readonly string[]) =>
     pageIds.some((pageId) => mocks.mobileDrivenPageIds.has(pageId))
 }))
 
-vi.mock('@/lib/pane-manager/browser-remote-viewer-state', () => ({
+vi.mock('../../../runtime/browser/ownership/browser-remote-viewer-state', () => ({
   useBrowserRemoteViewerForAny: (pageIds: readonly string[]) =>
     pageIds.some((pageId) => mocks.remotelyViewedPageIds.has(pageId))
 }))
@@ -77,12 +77,12 @@ import {
   applyClientHostedBrowserRows,
   clearClientHostedBrowserRowSelection,
   selectClientHostedBrowserRow
-} from '@/lib/pane-manager/client-hosted-browser-row-state'
+} from '../../../runtime/browser/client-hosting/client-hosted-browser-row-state'
 import BrowserPaneOverlayLayer, { RetainedBrowserPaneOverlayLayer } from './BrowserPaneOverlayLayer'
 import {
   admitBrowserPageMount,
   releaseBrowserPageMount
-} from '../host-guest/browser-page-mount-admission'
+} from '../host-guest/retention/browser-page-mount-admission'
 
 const HOST_ROW = {
   browserPageId: 'page-hosted',

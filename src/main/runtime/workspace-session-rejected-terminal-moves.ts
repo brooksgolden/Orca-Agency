@@ -1,8 +1,8 @@
-import type { TerminalTab } from '../../shared/terminal-tab-types'
-import type { WorkspaceSessionState } from '../../shared/workspace-session-state-types'
+import type { TerminalTab } from '../../shared/workspace-layout/terminal-tab-types'
+import type { WorkspaceSessionState } from '../../shared/workspace-session/workspace-session-state-types'
 import { rebaseTabGroups } from './workspace-session-tab-group-membership'
-import { pruneTabGroupLayoutAfterRetirement } from './mobile-session-terminal-retirement'
-import { collectTabGroupLayoutGroupIds } from '../../shared/workspace-layout/tab-group-moves'
+import { pruneTabGroupLayoutAfterRetirement } from './terminal/surface/mobile-session-terminal-retirement'
+import { collectTabGroupLayoutGroupIds } from '../../shared/workspace-layout/tab-groups/tab-group-moves'
 
 /** Restore only contested tabs, leaving unrelated renderer membership changes intact. */
 export function restoreRejectedWorkspaceTerminalMoves(

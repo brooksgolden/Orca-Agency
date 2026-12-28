@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { RuntimeTerminalRead } from '../../shared/runtime-terminal-read'
 import { isCodexCapacityScreen } from './codex-capacity-screen'
-import { HeadlessEmulator } from '../daemon/headless-emulator'
+import { HeadlessEmulator } from '../daemon/emulation/headless-emulator'
 
 // Screen text transcribed from the reported October 27 mobile frame; identifiers scrubbed.
 const captured = readFileSync(

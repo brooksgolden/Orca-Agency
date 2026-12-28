@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   buildNewWorkspaceProjectOptions,
   findActionableFolderProjectGroup
-} from './new-workspace-project-options'
-import type { ProjectGroup } from '../../../shared/project-group-types'
-import type { Project, ProjectHostSetup } from '../../../shared/project-types'
-import type { Repo } from '../../../shared/repo-types'
+} from './workspace/creation/new-workspace-project-options'
+import type { ProjectGroup } from '../../../shared/project/groups/project-group-types'
+import type { Project, ProjectHostSetup } from '../../../shared/project/project-types'
+import type { Repo } from '../../../shared/repository/repo-types'
 
 function repo(id: string, overrides: Partial<Repo> = {}): Repo {
   return {
@@ -388,7 +388,8 @@ describe('buildNewWorkspaceProjectOptions', () => {
 
 describe('buildNewWorkspaceCreateTargetOptions', () => {
   it('includes folder-backed repo groups and excludes organizational groups', async () => {
-    const { buildNewWorkspaceCreateTargetOptions } = await import('./new-workspace-project-options')
+    const { buildNewWorkspaceCreateTargetOptions } =
+      await import('./workspace/creation/new-workspace-project-options')
     const options = buildNewWorkspaceCreateTargetOptions({
       projects: [project()],
       projectHostSetups: [setup({ id: 'local-setup', repoId: 'local-repo' })],

@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react'
-import type { NativeChatComposerInput } from './native-chat-composer-input'
+import type { NativeChatComposerInput } from './composer/editor/native-chat-composer-input'
 
 type MountedComposer = {
   input: NativeChatComposerInput

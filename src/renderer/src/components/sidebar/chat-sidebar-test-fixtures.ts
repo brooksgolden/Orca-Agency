@@ -1,7 +1,9 @@
-import { createGlobalSettingsFixture } from '../../../../shared/global-settings-test-fixture'
-import type { AiVaultSession } from '../../../../shared/ai-vault-types'
+import { AcceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
+import { createGlobalSettingsFixture } from '../../../../shared/settings/global-settings-test-fixture'
+import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
 import type { Worktree } from '../../../../shared/worktree/types'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 import { chatSessionKey, type ChatSidebarRow, type ChatSidebarState } from './chat-sidebar-types'
 
 export const chatWorktree: Worktree = {
@@ -24,7 +26,11 @@ export const chatWorktree: Worktree = {
   isMainWorktree: true
 }
 
-export function chatState(overrides: Partial<ChatSidebarState> = {}): ChatSidebarState {
+export function chatState(
+  overrides: Partial<Omit<ChatSidebarState, 'agentStatusByPaneKey'>> & {
+    agentStatusByPaneKey?: Record<string, AgentStatusEntry> | AcceptedAgentStatuses
+  } = {}
+): ChatSidebarState {
   return {
     settings: createGlobalSettingsFixture(),
     repos: [
@@ -47,12 +53,14 @@ export function chatState(overrides: Partial<ChatSidebarState> = {}): ChatSideba
     runtimePaneTitlesByTabId: {},
     ptyIdsByTabId: {},
     paneForegroundAgentByPaneKey: {},
-    agentStatusByPaneKey: {},
-    retainedAgentsByPaneKey: {},
     migrationUnsupportedByPtyId: {},
     runtimeAgentOrchestrationByPaneKey: {},
     sleepingAgentSessionsByPaneKey: {},
-    ...overrides
+    ...overrides,
+    agentStatusByPaneKey:
+      overrides.agentStatusByPaneKey instanceof AcceptedAgentStatuses
+        ? overrides.agentStatusByPaneKey
+        : new AcceptedAgentStatuses(new Map(Object.entries(overrides.agentStatusByPaneKey ?? {})))
   }
 }
 

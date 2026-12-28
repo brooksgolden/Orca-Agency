@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { OrchestrationDb } from './db'
-import type { CoordinatorRuntime } from './coordinator-runtime-contract'
-import { dispatchTaskToWorker } from './coordinator-task-dispatch'
+import { OrchestrationDb } from './db/orchestration-db'
+import type { CoordinatorRuntime } from './coordinator/coordinator-runtime-contract'
+import { dispatchTaskToWorker } from './coordinator/dispatch/coordinator-task-dispatch'
 import { reattachDispatchConsumer } from './db/root-dispatch-test-fixture'
 
 const WORKER_PANE_KEY = 'tab_worker:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
@@ -60,6 +60,7 @@ async function dispatch(
     task: db.getTask(taskId)!,
     targetHandle: 'term_a',
     nestedWorkerMaxDepth: Number.MAX_SAFE_INTEGER,
+    starter: null,
     baseDrift: null,
     coordinatorHandle: 'coord',
     worktree: undefined,

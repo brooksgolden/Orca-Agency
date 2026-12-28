@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AiVaultSession } from '../../../shared/ai-vault-types'
+import type { AiVaultSession } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import {
   dropDeletedRemoteResumeCwd,
   prepareAiVaultSessionForFork,
   prepareAiVaultSessionForResume,
   prepareAiVaultSessionForTerminalResume
-} from './ai-vault-session-resume-preparation'
+} from './agent-session/resume/history/ai-vault-session-resume-preparation'
 
-import { RuntimeRpcCallError } from '@/runtime/runtime-rpc-result'
+import { RuntimeRpcCallError } from '../runtime/rpc/calls/runtime-rpc-result'
 
 const browseServerDir = vi.hoisted(() => vi.fn())
-vi.mock('@/runtime/runtime-server-directory-browser', () => ({
+vi.mock('../runtime/files/reads/runtime-server-directory-browser', () => ({
   browseRuntimeServerDirectory: browseServerDir
 }))
 

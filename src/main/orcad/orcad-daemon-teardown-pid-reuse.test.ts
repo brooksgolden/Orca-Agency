@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnProcess } from '@orca/process-host'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanupDaemonForProtocol } from '../daemon/daemon-protocol-cleanup'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { cleanupDaemonForProtocol } from '../daemon/launch/daemon-protocol-cleanup'
 import type { WindowsProcessIdentityRow } from '../windows/windows-process-table'
 import {
   __setDaemonProcessTableReaderForTests,
@@ -11,13 +11,14 @@ import {
   recordProfileDaemons
 } from './orcad-daemon-teardown-fixture'
 
-vi.mock('../daemon/daemon-protocol-cleanup', () => ({ cleanupDaemonForProtocol: vi.fn() }))
+vi.mock('../daemon/launch/daemon-protocol-cleanup', () => ({ cleanupDaemonForProtocol: vi.fn() }))
 
 // Windows preserves dead-parent PPIDs and reuses PIDs; older children can falsely claim the daemon.
 describe('daemon descendant walk under Windows pid reuse', () => {
   afterEach(() => {
     __setDaemonProcessTableReaderForTests()
     vi.useRealTimers()
+    vi.clearAllMocks()
   })
 
   async function exitedPid(): Promise<number> {
@@ -32,11 +33,15 @@ describe('daemon descendant walk under Windows pid reuse', () => {
     return child.pid
   }
 
-  function profile(pid: number, onTestFinished: (cleanup: () => void) => void): string {
+  function profile(
+    pid: number,
+    onTestFinished: (cleanup: () => void) => void,
+    filename = 'daemon-v1.pid'
+  ): string {
     const root = mkdtempSync(join(tmpdir(), 'orca-profile-reuse-'))
     onTestFinished(() => rmSync(root, { recursive: true, force: true }))
     mkdirSync(join(root, 'daemon'))
-    writeFileSync(join(root, 'daemon', 'daemon-v1.pid'), JSON.stringify({ pid }))
+    writeFileSync(join(root, 'daemon', filename), JSON.stringify({ pid }))
     return root
   }
 
@@ -62,6 +67,33 @@ describe('daemon descendant walk under Windows pid reuse', () => {
   const leaked = (names: string) => ({
     errors: [expect.objectContaining({ message: `Daemon descendants did not exit: ${names}` })]
   })
+
+  it.each([
+    { filename: 'daemon-v1.pid', protocol: 1, generation: null },
+    { filename: 'daemon-v54-g012345abcdef.pid', protocol: 54, generation: '012345abcdef' }
+  ])('targets the recorded endpoint in $filename', async ({ filename, protocol, generation }) => {
+    const daemonPid = await exitedPid()
+    const root = profile(daemonPid, onTestFinished, filename)
+    __setDaemonProcessTableReaderForTests(async () => [])
+    vi.mocked(cleanupDaemonForProtocol).mockResolvedValueOnce({ cleaned: true, killedCount: 0 })
+    await killProfileDaemons(root)
+    expect(cleanupDaemonForProtocol).toHaveBeenCalledExactlyOnceWith(
+      join(root, 'daemon'),
+      protocol,
+      daemonPid,
+      generation
+    )
+  })
+
+  it.each(['daemon-v54-gbad.pid', 'daemon-v54-g012345abcdef.pid.backup'])(
+    'ignores non-endpoint record %s',
+    async (filename) => {
+      const root = profile(await exitedPid(), onTestFinished, filename)
+      __setDaemonProcessTableReaderForTests(async () => [])
+      await killProfileDaemons(root)
+      expect(cleanupDaemonForProtocol).not.toHaveBeenCalled()
+    }
+  )
 
   it('ignores a process that predates the daemon whose pid it names as parent', async ({
     onTestFinished

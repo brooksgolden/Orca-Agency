@@ -1,6 +1,5 @@
 import type { WebContents } from 'electron'
-import type { TerminalPreviewOutputStream } from './terminal-preview-output-stream'
-import { abortWhenRendererGone } from './renderer-lifetime-abort'
+import type { TerminalPreviewOutputStream } from './terminal-views/terminal-preview-output-stream'
 
 const SURFACE_ID_MAX_LENGTH = 256
 
@@ -24,7 +23,10 @@ export function previewSurfaceIdOf(value: unknown): string | null {
  * stream, snapshot boundary and grid claim, so releasing one surface hands the
  * pty to whichever surface is still watching it, not back to the host pane.
  */
-export class TerminalPreviewSurfaceRegistry {
+type PreviewRenderer = Pick<WebContents, 'id' | 'send' | 'isDestroyed'>
+type Lifetime = { signal: AbortSignal; dispose(): void }
+
+export class TerminalPreviewSurfaceRegistry<T extends PreviewRenderer> {
   private readonly streamsByContents = new Map<
     number,
     Map<string, Map<string, TerminalPreviewOutputStream>>
@@ -36,19 +38,22 @@ export class TerminalPreviewSurfaceRegistry {
   // and each surface releases only its own viewer.
   private readonly claimsByContents = new Map<number, Map<string, Map<string, symbol>>>()
   // Why: stable's renderer-lifetime helper also covers document replacement and renderer crash, not only destruction.
-  private readonly rendererLifetimes = new Map<number, ReturnType<typeof abortWhenRendererGone>>()
+  private readonly rendererLifetimes = new Map<number, Lifetime>()
 
   constructor(
-    private readonly releaseViewer: (contentsId: number, ptyId: string, surfaceId: string) => void
+    private readonly releaseViewer: (contentsId: number, ptyId: string, surfaceId: string) => void,
+    private readonly watchRendererGone: (contents: T) => Lifetime
   ) {}
 
   /** Registers renderer-lifetime cleanup on first sight of a webContents. */
-  observe(contents: WebContents): void {
+  observe(contents: T): void {
     if (!this.streamsByContents.has(contents.id)) {
       this.streamsByContents.set(contents.id, new Map())
-      const lifetime = abortWhenRendererGone(contents)
+      const lifetime = this.watchRendererGone(contents)
       this.rendererLifetimes.set(contents.id, lifetime)
-      lifetime.signal.addEventListener('abort', () => this.disposeContents(contents.id), { once: true })
+      lifetime.signal.addEventListener('abort', () => this.disposeContents(contents.id), {
+        once: true
+      })
     }
   }
 
@@ -62,7 +67,6 @@ export class TerminalPreviewSurfaceRegistry {
 
   /** Replaces (disposing) any stream the same surface already had for the pty. */
   setStream(stream: TerminalPreviewOutputStream): void {
-    this.observe(stream.contents)
     const perPty = this.streamsByContents.get(stream.contents.id)!
     let surfaces = perPty.get(stream.ptyId)
     if (!surfaces) {

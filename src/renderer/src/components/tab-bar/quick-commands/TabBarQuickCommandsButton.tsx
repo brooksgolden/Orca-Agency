@@ -1,0 +1,223 @@
+import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
+import React, { useEffect, useMemo, useState } from 'react'
+import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
+import { useAppStore } from '@/store/index'
+import { useAppStoreEntry, useAppStoreKey } from '@/store/use-app-store-keys'
+import { getTerminalQuickCommandHostPromptMaxLength } from '@/lib/terminal/quick-commands/terminal-quick-command-host-prompt-limit'
+import { createTerminalQuickCommandDraft } from '@/components/terminal-quick-commands/terminal-quick-command-dialog-draft'
+
+const LazyTerminalQuickCommandDialog = lazyWithRetry(
+  () =>
+    import('@/components/terminal-quick-commands/TerminalQuickCommandDialog').then((module) => ({
+      default: module.TerminalQuickCommandDialog
+    })),
+  { reloadKey: 'tab-bar-terminal-quick-command-dialog' }
+)
+import {
+  getTerminalQuickCommandScope,
+  isTerminalQuickCommandComplete
+} from '../../../../../shared/terminal/quick-commands/terminal-quick-commands'
+import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
+import { runQuickCommandInNewTab } from '@/lib/terminal/quick-commands/run-quick-command-in-new-tab'
+import type { TerminalQuickCommand } from '../../../../../shared/terminal/quick-commands/terminal-quick-command-types'
+import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
+import { useTranslate } from '@/i18n/use-translate'
+import { TabBarQuickCommandsMenu } from './TabBarQuickCommandsMenu'
+import { useQuickCommandEditorPresence } from './quick-command-editor-presence'
+import {
+  flattenTerminalQuickCommandHosts,
+  type HostedTerminalQuickCommand,
+  useTerminalQuickCommandHosts
+} from '@/lib/terminal/quick-commands/use-terminal-quick-command-hosts'
+import {
+  getRepoExecutionHostId,
+  type ExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
+import { useProjectHostSetupProjection } from '@/store/projects/use-project-host-setup-projection'
+import { terminalQuickCommandMatchesWorkspaceProject } from '../../../../../shared/terminal/quick-commands/terminal-quick-command-project-scope'
+
+type TabBarQuickCommandsButtonProps = {
+  worktreeId: string
+  groupId: string
+  isFocused: boolean
+  /** Set by the shortcut host: open immediately and report when menu and editor are both closed. */
+  initialMenuOpen?: boolean
+  /** Focus when the shortcut fired, restored when a shortcut-opened menu closes. */
+  initialFocusOrigin?: HTMLElement | null
+  onIdle?: () => void
+}
+
+export function TabBarQuickCommandsButton({
+  worktreeId,
+  groupId,
+  isFocused,
+  initialMenuOpen = false,
+  initialFocusOrigin,
+  onIdle
+}: TabBarQuickCommandsButtonProps): React.JSX.Element | null {
+  const t = useTranslate()
+  const recentId = useAppStoreEntry(
+    'recentQuickCommandIdByGroup',
+    groupId,
+    (entry) => entry ?? null
+  )
+  const repos = useAppStoreKey('repos')
+  const projectHostSetupProjection = useProjectHostSetupProjection()
+  const { executionHostId, hosts, refreshRemoteHost, remoteHostLoadFailed, remoteHostPending } =
+    useTerminalQuickCommandHosts(worktreeId)
+  const confirm = useConfirmationDialog()
+  // Floating terminals have a synthetic workspace ID without a repo; never treat that sentinel as a run target.
+  const repoId = useMemo(() => {
+    if (worktreeId === FLOATING_TERMINAL_WORKTREE_ID) {
+      return null
+    }
+    const candidate = getRepoIdFromWorktreeId(worktreeId)
+    return repos.some((r) => r.id === candidate) ? candidate : null
+  }, [worktreeId, repos])
+
+  const { repoCommands, globalCommands } = useMemo(() => {
+    const repoList: HostedTerminalQuickCommand[] = []
+    const globalList: HostedTerminalQuickCommand[] = []
+    for (const entry of flattenTerminalQuickCommandHosts(hosts)) {
+      const { command } = entry
+      if (!isTerminalQuickCommandComplete(command)) {
+        continue
+      }
+      const scope = getTerminalQuickCommandScope(command)
+      if (scope.type === 'global') {
+        globalList.push(entry)
+      } else if (
+        scope.type === 'repo' &&
+        terminalQuickCommandMatchesWorkspaceProject(command, {
+          commandHostId: entry.hostId,
+          projectHostSetups: projectHostSetupProjection.setups,
+          targetHostId: executionHostId,
+          targetRepoId: repoId
+        })
+      ) {
+        repoList.push(entry)
+      }
+    }
+    return { repoCommands: repoList, globalCommands: globalList }
+  }, [executionHostId, hosts, projectHostSetupProjection.setups, repoId])
+
+  // Prefer group history across scopes, then the first repo command, then a global command.
+  const mostRecent = useMemo(() => {
+    if (recentId) {
+      const match =
+        repoCommands.find((entry) => entry.key === recentId) ??
+        globalCommands.find((entry) => entry.key === recentId) ??
+        repoCommands.find((entry) => entry.command.id === recentId) ??
+        globalCommands.find((entry) => entry.command.id === recentId)
+      if (match) {
+        return match
+      }
+    }
+    return repoCommands[0] ?? globalCommands[0] ?? null
+  }, [repoCommands, globalCommands, recentId])
+
+  const [editor, setEditor] = useState<
+    | { mode: 'add'; command: TerminalQuickCommand; hostId: ExecutionHostId }
+    | { mode: 'edit'; command: TerminalQuickCommand; hostId: ExecutionHostId }
+    | null
+  >(null)
+  const hasOpenedEditor = useLatchedOpen(editor !== null)
+  const [menuShown, setMenuShown] = useState(initialMenuOpen)
+  useEffect(() => {
+    if (onIdle && !menuShown && editor === null) {
+      onIdle()
+    }
+  }, [editor, menuShown, onIdle])
+  useQuickCommandEditorPresence(worktreeId, editor !== null)
+
+  const addRepoCommand = (hostId: ExecutionHostId): void => {
+    setEditor({
+      mode: 'add',
+      hostId,
+      command: createTerminalQuickCommandDraft({ type: 'repo', repoId: repoId ?? '' })
+    })
+  }
+
+  const handleSaveCommand = async (next: TerminalQuickCommand): Promise<boolean> =>
+    editor ? await useAppStore.getState().upsertTerminalQuickCommand(editor.hostId, next) : false
+
+  const handleDeleteCommand = async (entry: HostedTerminalQuickCommand): Promise<void> => {
+    const { command } = entry
+    const confirmed = await confirm({
+      title: t('common.delete', 'Delete'),
+      description: [
+        command.label,
+        t(
+          'auto.components.tab.bar.TabBarQuickCommandsButton.3220e2da27',
+          'This quick command will be removed from your saved list.'
+        )
+      ].join('\n'),
+      confirmLabel: t('auto.components.tab.bar.TabBarQuickCommandsButton.be8f0ff166', 'Delete'),
+      confirmVariant: 'destructive'
+    })
+    if (!confirmed) {
+      return
+    }
+    void useAppStore.getState().deleteTerminalQuickCommand(entry.hostId, command.id)
+  }
+
+  const handleRun = (entry: HostedTerminalQuickCommand): void => {
+    runQuickCommandInNewTab({
+      command: entry.command,
+      worktreeId,
+      groupId,
+      historyId: entry.key
+    })
+  }
+  const editorPromptMaxLength = useAppStoreWithHostStatuses((_state, statuses) =>
+    editor ? getTerminalQuickCommandHostPromptMaxLength(statuses, editor.hostId) : undefined
+  )
+  const editorRepos = editor?.hostId.startsWith('runtime:')
+    ? repos.filter((repo) => getRepoExecutionHostId(repo) === editor.hostId)
+    : repos
+
+  // Without a repository there is no quick-command run target.
+  if (!repoId) {
+    return null
+  }
+
+  return (
+    <>
+      <TabBarQuickCommandsMenu
+        isFocused={isFocused}
+        repoCommands={repoCommands}
+        globalCommands={globalCommands}
+        mostRecent={mostRecent}
+        addHosts={hosts}
+        hostLoadFailed={remoteHostLoadFailed}
+        hostOwnershipPending={remoteHostPending}
+        onMenuOpen={refreshRemoteHost}
+        onAddCommand={addRepoCommand}
+        onEditCommand={(entry) =>
+          setEditor({ mode: 'edit', command: entry.command, hostId: entry.hostId })
+        }
+        onDeleteCommand={(entry) => void handleDeleteCommand(entry)}
+        onRunCommand={handleRun}
+        initialOpen={initialMenuOpen}
+        initialFocusOrigin={initialFocusOrigin}
+        onOpenStateChange={setMenuShown}
+      />
+      {hasOpenedEditor ? (
+        <React.Suspense fallback={null}>
+          <LazyTerminalQuickCommandDialog
+            open={editor !== null}
+            mode={editor?.mode ?? 'add'}
+            command={editor?.command ?? createTerminalQuickCommandDraft({ type: 'repo', repoId })}
+            hostId={editor?.hostId}
+            repos={editorRepos}
+            agentPromptMaxLength={editorPromptMaxLength}
+            onOpenChange={(open) => !open && setEditor(null)}
+            onSave={handleSaveCommand}
+          />
+        </React.Suspense>
+      ) : null}
+    </>
+  )
+}

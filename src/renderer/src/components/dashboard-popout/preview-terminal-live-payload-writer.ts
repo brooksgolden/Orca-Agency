@@ -1,5 +1,5 @@
-import type { TerminalPreviewDataPayload } from '../../../../shared/terminal-preview'
-import { terminalPreviewApiFor } from './terminal-preview-api'
+import type { TerminalPreviewDataPayload } from '../../../../shared/terminal/replay/terminal-preview'
+import { terminalPreviewApiFor } from '../dashboard/terminal-preview/transport/terminal-preview-api'
 
 type LivePayload = Extract<TerminalPreviewDataPayload, { type: 'data' }>
 

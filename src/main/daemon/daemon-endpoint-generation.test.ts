@@ -1,15 +1,18 @@
-import './mock-descendant-sweep'
+import './pty-subprocess/testing/mock-descendant-sweep'
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { daemonEndpointGeneration } from './daemon-endpoint-generation'
-import { createLegacyDaemonAdapters, legacyDaemonEndpoints } from './daemon-legacy-adapters'
-import { getDaemonPidPath, getDaemonSocketPath, getDaemonTokenPath } from './daemon-spawner'
-import { PROTOCOL_VERSION } from './types'
-import { DaemonServer } from './daemon-server'
-import { DaemonPtyAdapter } from './daemon-pty-adapter'
-import { createMockSubprocess } from './daemon-pty-adapter-test-harness'
+import {
+  createLegacyDaemonAdapters,
+  legacyDaemonEndpoints
+} from './providers/routing/daemon-legacy-adapters'
+import { getDaemonPidPath, getDaemonSocketPath, getDaemonTokenPath } from './launch/daemon-spawner'
+import { PROTOCOL_VERSION } from './protocol/daemon-protocol-version'
+import { DaemonServer } from './server/daemon-server'
+import { DaemonPtyAdapter } from './providers/adapter/daemon-pty-adapter'
+import { createMockSubprocess } from './providers/testing/daemon-pty-adapter-harness.test-fixture'
 
 describe('Windows daemon endpoint generation', () => {
   const directories: string[] = []
@@ -40,7 +43,7 @@ describe('Windows daemon endpoint generation', () => {
 
   it.runIf(process.platform === 'win32')(
     'discovers prior generations without adopting the current host',
-    () => {
+    async () => {
       const directory = mkdtempSync(join(tmpdir(), 'orca-daemon-generations-'))
       directories.push(directory)
       const oldGeneration = daemonEndpointGeneration('1.4.1030', 'x64')
@@ -57,7 +60,7 @@ describe('Windows daemon endpoint generation', () => {
         writeFileSync(join(directory, filename), '{}')
       }
 
-      const endpoints = legacyDaemonEndpoints(directory, currentGeneration)
+      const endpoints = await legacyDaemonEndpoints(directory, currentGeneration)
       expect(endpoints).toContainEqual({ protocolVersion: PROTOCOL_VERSION, generation: null })
       expect(endpoints).toContainEqual({
         protocolVersion: PROTOCOL_VERSION,
@@ -114,7 +117,13 @@ describe('Windows daemon endpoint generation', () => {
           })
           originalAdapter.dispose()
           discovered.push(
-            ...(await createLegacyDaemonAdapters(directory, historyPath, currentGeneration))
+            ...(await createLegacyDaemonAdapters(
+              directory,
+              historyPath,
+              undefined,
+              undefined,
+              currentGeneration
+            ))
           )
           const legacy = discovered.find((adapter) => adapter.hasPty(session.id)) ?? discovered[0]
           expect(legacy).toBeDefined()

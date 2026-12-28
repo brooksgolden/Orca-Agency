@@ -38,11 +38,11 @@ vi.mock('electron', () => ({
   }
 }))
 
-vi.mock('./feedback', () => ({
+vi.mock('./feedback/feedback', () => ({
   submitFeedback: vi.fn()
 }))
 
-vi.mock('../crash-reporting/crash-breadcrumb-store', () => ({
+vi.mock('../crash-reporting/breadcrumbs/crash-breadcrumb-store', () => ({
   getCrashBreadcrumbSnapshot: vi.fn(() => []),
   recordCoalescedCrashBreadcrumb: (...args: unknown[]) =>
     recordCoalescedCrashBreadcrumbMock(...args),
@@ -62,12 +62,12 @@ vi.mock('../observability/tracer', () => ({
   startSpan: startSpanMock
 }))
 
-import { registerCrashReportingHandlers } from './crash-reporting'
+import { registerCrashReportingHandlers } from './crash-reporting/crash-reporting'
 import {
   recordTerminalProducerFlowTransition,
   setTerminalLatencyCapture,
   setTerminalProducerFlowCapture
-} from './crash-reporting-renderer-breadcrumbs'
+} from './crash-reporting/crash-reporting-renderer-breadcrumbs'
 
 function registerHandlersWithStubStore(): void {
   registerCrashReportingHandlers({

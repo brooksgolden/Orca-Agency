@@ -1,4 +1,4 @@
 #!/usr/bin/env sh
 # Use the repository config so dependency packages cannot override the hook.
 # Bound large stable merges so validation does not exhaust desktop memory.
-pnpm exec lint-staged --config package.json --concurrent 2
+pnpm exec lint-staged --config package.json --concurrent 2 --quiet

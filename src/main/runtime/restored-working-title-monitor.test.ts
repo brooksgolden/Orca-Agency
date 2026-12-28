@@ -1,15 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { OrcaRuntimeService } from './orca-runtime-test-mocks.spec'
-import {
-  makeRuntimeStoreWithWorkspaceSession,
-  TEST_WORKTREE_ID
-} from './orca-runtime-test-fixtures.spec'
-import { getDefaultWorkspaceSession } from '../../shared/constants'
-import { makePaneKey } from '../../shared/stable-pane-id'
-import type { AgentStatusIpcPayload } from '../../shared/agent-status-ipc-payload'
-import type { PtyProcessInfo } from '../providers/pty-process-info'
+import { OrcaRuntimeService } from './orca-runtime'
+import { partialRuntimeStore } from './construction/test-context/runtime-store-partial-fixture'
+import { getDefaultWorkspaceSession } from '../../shared/orca-profiles/constants'
+import { makePaneKey } from '../../shared/workspace-layout/stable-pane-id'
+import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
+import type { PtyProcessInfo } from '../providers/pty/process-info'
 import fixture from './__fixtures__/codex-compact-recovery-titles.json'
 
+const TEST_WORKTREE_ID = 'repo-1::/tmp/worktree-a'
 const tabId = 'tab-1'
 const leafId = '11111111-1111-4111-8111-111111111111'
 const paneKey = makePaneKey(tabId, leafId)
@@ -53,7 +51,18 @@ function setup(graphReady = true) {
     },
     terminalPtyIncarnationsByPaneKey: { [paneKey]: incarnationId }
   }
-  const persisted = makeRuntimeStoreWithWorkspaceSession(session)
+  let current: ReturnType<typeof getDefaultWorkspaceSession> = session
+  const persisted = {
+    runtimeStore: partialRuntimeStore({
+      getWorkspaceSession: (hostId) =>
+        hostId == null || hostId === 'local' ? current : getDefaultWorkspaceSession(),
+      getWorkspaceSessionHostIds: () => ['local']
+    }),
+    getSession: () => current,
+    setSession: (next: ReturnType<typeof getDefaultWorkspaceSession>) => {
+      current = next
+    }
+  }
   const row: AgentStatusIpcPayload = {
     paneKey,
     worktreeId: TEST_WORKTREE_ID,

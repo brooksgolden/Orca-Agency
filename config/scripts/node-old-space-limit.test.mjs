@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { appendBuildOldSpaceOption, getBuildOldSpaceSizeMb } from './node-old-space-limit.mjs'
+import {
+  appendBuildOldSpaceOption,
+  getBuildOldSpaceSizeMb
+} from './tool-invocation/node-old-space-limit.mjs'
 
 const gib = 1024 * 1024 * 1024
 

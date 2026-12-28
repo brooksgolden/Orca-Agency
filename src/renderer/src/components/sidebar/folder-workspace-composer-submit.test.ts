@@ -1,21 +1,24 @@
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { makeProjectGroup, makeFolderWorkspace } from './folder-workspace-composer-submit-fixtures'
-import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
-import type * as NewWorkspaceModule from '@/lib/new-workspace'
+import {
+  makeProjectGroup,
+  makeFolderWorkspace
+} from './workspace-creation/folder/folder-workspace-composer-submit-fixtures'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import type * as NewWorkspaceModule from '../../lib/workspace/creation/new-workspace'
 
 const mocks = vi.hoisted(() => ({
   activateAndRevealFolderWorkspace: vi.fn(),
   ensureAgentStartupInTerminal: vi.fn()
 }))
 
-vi.mock('@/lib/worktree-activation', async (importOriginal) => {
+vi.mock('../../lib/workspace/activation/worktree-activation', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>()
   return { ...actual, activateAndRevealFolderWorkspace: mocks.activateAndRevealFolderWorkspace }
 })
 
-vi.mock('@/lib/new-workspace', async (importOriginal) => {
+vi.mock('../../lib/workspace/creation/new-workspace', async (importOriginal) => {
   const actual = await importOriginal<typeof NewWorkspaceModule>()
   return {
     ...actual,
@@ -24,10 +27,10 @@ vi.mock('@/lib/new-workspace', async (importOriginal) => {
 })
 
 import { useAppStore } from '@/store'
-import {
-  getFolderWorkspaceAgentLaunchFact,
-  submitFolderWorkspaceCreate
-} from './folder-workspace-composer-submit'
+import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
+import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
+import { getFolderWorkspaceAgentLaunchFact } from './workspace-creation/folder/folder-workspace-agent-startup'
+import { submitFolderWorkspaceCreate } from './workspace-creation/folder/folder-workspace-composer-submit'
 
 const ISSUE_URL = 'https://github.com/stablyai/orca/issues/42'
 const linkedIssue = {
@@ -81,7 +84,7 @@ describe('submitFolderWorkspaceCreate', () => {
   })
 
   it('closes the composer after creation even when reveal fails', async () => {
-    const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace())
+    const createFolderWorkspace = vi.fn(async () => makeCreatedFolderWorkspace())
     const onOpenChange = vi.fn()
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     mocks.activateAndRevealFolderWorkspace.mockImplementation(() => {
@@ -110,6 +113,7 @@ describe('submitFolderWorkspaceCreate', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
     expect(mocks.activateAndRevealFolderWorkspace).toHaveBeenCalledWith('folder-workspace-1', {
       agent: null,
+      backendStartupTerminalSpawned: false,
       runtimeEnvironmentId: null
     })
     expect(consoleError).toHaveBeenCalledWith(
@@ -119,7 +123,7 @@ describe('submitFolderWorkspaceCreate', () => {
   })
 
   it('marks a blank folder workspace for first-input rename when launching an agent with a note', async () => {
-    const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace())
+    const createFolderWorkspace = vi.fn(async () => makeCreatedFolderWorkspace())
     const onOpenChange = vi.fn()
 
     await submitFolderWorkspaceCreate({
@@ -167,7 +171,7 @@ describe('submitFolderWorkspaceCreate', () => {
   })
 
   it('does not mark first-input rename when the folder workspace has an explicit name', async () => {
-    const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace())
+    const createFolderWorkspace = vi.fn(async () => makeCreatedFolderWorkspace())
 
     await submitFolderWorkspaceCreate({
       projectGroup: makeProjectGroup(),
@@ -192,7 +196,7 @@ describe('submitFolderWorkspaceCreate', () => {
   })
 
   it('does not mark first-input rename when a linked work item owns the folder workspace name', async () => {
-    const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace())
+    const createFolderWorkspace = vi.fn(async () => makeCreatedFolderWorkspace())
     const linkedWorkItem = {
       provider: 'github' as const,
       type: 'issue' as const,
@@ -225,7 +229,7 @@ describe('submitFolderWorkspaceCreate', () => {
   })
 
   it('creates a Jira folder workspace with its bound source context', async () => {
-    const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace())
+    const createFolderWorkspace = vi.fn(async () => makeCreatedFolderWorkspace())
     const linkedWorkItem = {
       provider: 'jira' as const,
       type: 'issue' as const,
@@ -271,7 +275,7 @@ describe('submitFolderWorkspaceCreate', () => {
   })
 
   it('keeps linked Codex context out of submitted startup and pastes it as a draft', async () => {
-    const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace())
+    const createFolderWorkspace = vi.fn(async () => makeCreatedFolderWorkspace())
     const linkedWorkItem = {
       provider: 'github' as const,
       type: 'pr' as const,
@@ -320,7 +324,7 @@ describe('submitFolderWorkspaceCreate', () => {
 
   it('pastes the linked draft for remote Codex folder workspaces', async () => {
     const createFolderWorkspace = vi.fn(async () =>
-      makeFolderWorkspace({
+      makeCreatedFolderWorkspace({
         connectionId: 'ssh-1',
         folderPath: '/home/alice/platform/Trust remote folder draft'
       })
@@ -379,7 +383,7 @@ describe('submitFolderWorkspaceCreate', () => {
   })
 
   it('delivers non-linked follow-up prompts for agents that need stdin after launch', async () => {
-    const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace())
+    const createFolderWorkspace = vi.fn(async () => makeCreatedFolderWorkspace())
 
     await submitFolderWorkspaceCreate({
       projectGroup: makeProjectGroup(),
@@ -408,7 +412,7 @@ describe('submitFolderWorkspaceCreate', () => {
   })
 
   it('uses native draft launch for linked agents with prefill support', async () => {
-    const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace())
+    const createFolderWorkspace = vi.fn(async () => makeCreatedFolderWorkspace())
     const linkedWorkItem = {
       provider: 'gitlab' as const,
       type: 'mr' as const,
@@ -439,7 +443,7 @@ describe('submitFolderWorkspaceCreate', () => {
   })
 
   it('uses native prefill for link-only Linear folder workspace drafts', async () => {
-    const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace())
+    const createFolderWorkspace = vi.fn(async () => makeCreatedFolderWorkspace())
     const linkedWorkItem = {
       provider: 'linear' as const,
       type: 'issue' as const,
@@ -501,7 +505,7 @@ describe('submitFolderWorkspaceCreate', () => {
   })
 
   it('keeps explicit blank linked folder creates free of agent startup and draft paste', async () => {
-    const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace())
+    const createFolderWorkspace = vi.fn(async () => makeCreatedFolderWorkspace())
     const linkedWorkItem = {
       provider: 'github' as const,
       type: 'issue' as const,
@@ -532,6 +536,7 @@ describe('submitFolderWorkspaceCreate', () => {
     })
     expect(mocks.activateAndRevealFolderWorkspace).toHaveBeenCalledWith('folder-workspace-1', {
       agent: null,
+      backendStartupTerminalSpawned: false,
       runtimeEnvironmentId: null
     })
     expect(mocks.ensureAgentStartupInTerminal).not.toHaveBeenCalled()
@@ -544,11 +549,17 @@ describe('submitFolderWorkspaceCreate', () => {
   ])(
     'keeps chat naming $expected without a first-input rename',
     async ({ chatMode, name, expected }) => {
-      const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace())
+      const settings = getDefaultSettings('/tmp')
+      useAppStore.setState({
+        settings: {
+          ...settings,
+          chatSidebar: { ...settings.chatSidebar, view: chatMode ? 'chats' : 'workspaces' }
+        }
+      })
+      const createFolderWorkspace = vi.fn(async () => makeCreatedFolderWorkspace())
 
       await submitFolderWorkspaceCreate({
         projectGroup: makeProjectGroup(),
-        chatMode,
         name,
         lastAutoName: '',
         linkedWorkItem: null,
@@ -571,13 +582,15 @@ describe('submitFolderWorkspaceCreate', () => {
   )
 
   it('quotes quick-agent startup for POSIX when the folder group is a local WSL UNC path', async () => {
-    const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace())
+    const createFolderWorkspace = vi.fn(async () => makeCreatedFolderWorkspace())
     const projectGroup = {
       ...makeProjectGroup(),
       parentPath: '\\\\wsl.localhost\\Ubuntu\\home\\alice\\platform'
     }
 
-    expect(getFolderWorkspaceAgentLaunchFact(useAppStore.getState(), projectGroup)).toMatchObject({
+    expect(
+      getFolderWorkspaceAgentLaunchFact(useAppStore.getState(), readRuntimeStatuses(), projectGroup)
+    ).toMatchObject({
       platform: 'linux'
     })
 
@@ -598,14 +611,14 @@ describe('submitFolderWorkspaceCreate', () => {
       'folder-workspace-1',
       expect.objectContaining({
         startup: expect.objectContaining({
-          command: `claude 'Use Bob'"'"'s POSIX startup'`
+          command: `claude '--' 'Use Bob'"'"'s POSIX startup'`
         })
       })
     )
   })
 
   it('quotes quick-agent startup for the Windows OS the SSH relay reported', async () => {
-    const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace())
+    const createFolderWorkspace = vi.fn(async () => makeCreatedFolderWorkspace())
     const projectGroup = {
       ...makeProjectGroup(),
       connectionId: 'ssh-windows',
@@ -626,7 +639,9 @@ describe('submitFolderWorkspaceCreate', () => {
       ])
     })
 
-    expect(getFolderWorkspaceAgentLaunchFact(useAppStore.getState(), projectGroup)).toMatchObject({
+    expect(
+      getFolderWorkspaceAgentLaunchFact(useAppStore.getState(), readRuntimeStatuses(), projectGroup)
+    ).toMatchObject({
       platform: 'win32'
     })
 
@@ -647,7 +662,7 @@ describe('submitFolderWorkspaceCreate', () => {
       'folder-workspace-1',
       expect.objectContaining({
         startup: expect.objectContaining({
-          command: "claude 'Use Bob''s Windows startup'"
+          command: "claude '--' 'Use Bob''s Windows startup'"
         })
       })
     )
@@ -659,7 +674,9 @@ describe('submitFolderWorkspaceCreate', () => {
       connectionId: 'ssh-1',
       executionHostId: 'ssh:ssh-1'
     }
-    const createFolderWorkspace = vi.fn(async () => makeFolderWorkspace({ connectionId: 'ssh-1' }))
+    const createFolderWorkspace = vi.fn(async () =>
+      makeCreatedFolderWorkspace({ connectionId: 'ssh-1' })
+    )
     const onOpenChange = vi.fn()
 
     await submitFolderWorkspaceCreate({
@@ -686,6 +703,7 @@ describe('submitFolderWorkspaceCreate', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
     expect(mocks.activateAndRevealFolderWorkspace).toHaveBeenCalledWith('folder-workspace-1', {
       agent: null,
+      backendStartupTerminalSpawned: false,
       runtimeEnvironmentId: null
     })
   })
@@ -741,7 +759,7 @@ describe('submitFolderWorkspaceCreate native-chat launch draft', () => {
       quickAgent: 'codex',
       autoRenameBranchFromWork: false,
       agentCmdOverrides: {},
-      createFolderWorkspace: vi.fn(async () => makeFolderWorkspace()),
+      createFolderWorkspace: vi.fn(async () => makeCreatedFolderWorkspace()),
       onOpenChange: vi.fn()
     })
 
@@ -758,7 +776,7 @@ describe('submitFolderWorkspaceCreate native-chat launch draft', () => {
       quickAgent: 'claude',
       autoRenameBranchFromWork: false,
       agentCmdOverrides: {},
-      createFolderWorkspace: vi.fn(async () => makeFolderWorkspace()),
+      createFolderWorkspace: vi.fn(async () => makeCreatedFolderWorkspace()),
       onOpenChange: vi.fn()
     })
 
@@ -779,7 +797,7 @@ describe('submitFolderWorkspaceCreate native-chat launch draft', () => {
       quickAgent: 'codex',
       autoRenameBranchFromWork: false,
       agentCmdOverrides: {},
-      createFolderWorkspace: vi.fn(async () => makeFolderWorkspace()),
+      createFolderWorkspace: vi.fn(async () => makeCreatedFolderWorkspace()),
       onOpenChange: vi.fn()
     })
 
@@ -803,7 +821,7 @@ describe('submitFolderWorkspaceCreate native-chat launch draft', () => {
       quickAgent: 'codex',
       autoRenameBranchFromWork: false,
       agentCmdOverrides: {},
-      createFolderWorkspace: vi.fn(async () => makeFolderWorkspace()),
+      createFolderWorkspace: vi.fn(async () => makeCreatedFolderWorkspace()),
       onOpenChange: vi.fn()
     })
 
@@ -840,7 +858,7 @@ describe('folder-workspace draft: seeded set == chat-opening set', () => {
       quickAgent,
       autoRenameBranchFromWork: false,
       agentCmdOverrides: {},
-      createFolderWorkspace: vi.fn(async () => makeFolderWorkspace()),
+      createFolderWorkspace: vi.fn(async () => makeCreatedFolderWorkspace()),
       onOpenChange: vi.fn()
     })
 
@@ -853,3 +871,7 @@ describe('folder-workspace draft: seeded set == chat-opening set', () => {
     }
   })
 })
+
+function makeCreatedFolderWorkspace(overrides?: Parameters<typeof makeFolderWorkspace>[0]) {
+  return { folderWorkspace: makeFolderWorkspace(overrides) }
+}

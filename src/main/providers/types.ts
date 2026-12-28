@@ -6,14 +6,12 @@
 
 export type {
   IPtyProvider,
-  PtyBackgroundStreamEvent,
-  PtyDataEvent,
-  PtyProcessInfo,
   PtyProviderBufferSnapshot,
-  PtySpawnOptions,
-  PtySpawnResult,
-  PtyTransientFact
-} from './pty-provider-contract'
+  PtySpawnOptions
+} from './pty/provider-contract'
+export type { PtyBackgroundStreamEvent, PtyDataEvent, PtyTransientFact } from './pty/events'
+export type { PtyProcessInfo } from './pty/process-info'
+export type { PtySpawnResult } from './pty/spawn-result'
 
 // ─── Filesystem Provider ────────────────────────────────────────────
 
@@ -25,8 +23,9 @@ export type {
   FileUploadSession,
   IFilesystemProvider,
   TerminalArtifactAccessOptions
-} from './filesystem-provider-contract'
+} from './filesystem/provider-contract'
 
 // ─── Git Provider ───────────────────────────────────────────────────
 
-export type { GitProviderStatusOptions, IGitProvider } from './git-provider-contract'
+export type { GitProviderStatusOptions } from './git/status-options'
+export type { IGitProvider } from './git/provider-contract'

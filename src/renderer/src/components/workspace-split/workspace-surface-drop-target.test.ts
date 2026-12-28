@@ -2,14 +2,21 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { workspaceSurfaceDropTarget } from './workspace-surface-drop-target'
 import { isLocalTabDrop } from './workspace-local-tab-drop'
-import { createTestStore, makeWorktree, seedStore } from '@/store/slices/store-test-helpers'
-import { createTabsSliceMockApi } from '@/store/slices/tabs-slice-test-harness'
+import { createTestStore, seedStore } from '@/store/testing/app-store-test-fixture'
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
 import { workspacePaneBounds, workspacePaneKey } from '@/lib/workspace-group-layout'
 
+// Why: layout writes now go to the main-owned layout over RPC, which this renderer-only test does not run. A call that never settles keeps the local geometry under test, instead of a refused call rolling the workspace split back.
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
+  callRuntimeRpc: () => new Promise(() => {})
+}))
 const mocked = vi.hoisted(() => ({ getState: vi.fn() }))
 vi.mock('@/store', () => ({ useAppStore: { getState: mocked.getState } }))
 vi.mock('sonner', () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }))
-createTabsSliceMockApi()
+Object.defineProperty(window, 'api', {
+  configurable: true,
+  value: { worktrees: { updateMeta: vi.fn().mockResolvedValue({}) }, ui: { set: vi.fn() } }
+})
 let store: ReturnType<typeof createTestStore>
 let root: HTMLDivElement
 let surface: HTMLDivElement

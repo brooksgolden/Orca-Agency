@@ -1,7 +1,7 @@
 import type { Terminal } from '@xterm/xterm'
-import type { DashboardCardTerminalInput } from '../../../../shared/dashboard-snapshot'
+import type { DashboardCardTerminalInput } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import { registerDictationPreviewTarget } from '../dictation/dictation-preview-target'
-import { createPreviewTextPaster } from './preview-terminal-paste'
+import { createPreviewTextPaster } from '../standalone-terminal/input/preview-terminal-paste'
 
 export function installPreviewTerminalDictation(args: {
   ptyId: string

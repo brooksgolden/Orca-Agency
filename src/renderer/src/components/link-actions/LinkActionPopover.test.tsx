@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { BROWSER_TERMINAL_LINK_ACTIONS_SETTINGS_TARGET_ID } from '@/lib/settings-navigation-types'
+import { BROWSER_TERMINAL_LINK_ACTIONS_SETTINGS_TARGET_ID } from '../settings/navigation/settings-navigation-types'
 import type { LinkActionRequest } from './link-action-request'
 
 const mocks = vi.hoisted(() => ({
@@ -262,7 +262,7 @@ describe('LinkActionPopover', () => {
     const request: LinkActionRequest = {
       anchorX: 100,
       anchorY: 200,
-      destination: 'C:\\Users\\example-user\\dev\\project\\example.ts',
+      destination: 'C:\\Users\\demo\\dev\\project\\example.ts',
       kind: 'file',
       primary: { label: 'Open file', run: vi.fn() },
       restoreFocus: vi.fn()
@@ -282,6 +282,36 @@ describe('LinkActionPopover', () => {
     expect(mocks.toastSuccess).toHaveBeenCalledWith('Copied file path')
     expect(onClose).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['C:/Users/demo/My Folder/file.md', 'C:\\Users\\demo\\My Folder\\file.md'],
+    ['D:/Projects/My Folder/', 'D:\\Projects\\My Folder\\'],
+    ['//server/share/My Folder/file.md', '\\\\server\\share\\My Folder\\file.md'],
+    ['/srv/project/file.md', '/srv/project/file.md']
+  ])(
+    'copies the resolved file path using its filesystem separators: %s',
+    async (path, expected) => {
+      vi.stubGlobal('navigator', { userAgent: 'Windows' })
+      Object.assign(window, { api: { ui: { writeClipboardText: mocks.writeClipboardText } } })
+      mocks.writeClipboardText.mockResolvedValue(undefined)
+      render(
+        <LinkActionPopover
+          request={{
+            anchorX: 100,
+            anchorY: 200,
+            destination: 'displayed/path.md:10',
+            copyValue: path,
+            kind: 'file',
+            primary: { label: 'Open file', run: vi.fn() },
+            restoreFocus: vi.fn()
+          }}
+          onClose={vi.fn()}
+        />
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Copy file path' }))
+      await waitFor(() => expect(mocks.writeClipboardText).toHaveBeenCalledWith(expected))
+    }
+  )
 
   it('does not offer copy actions for non-copyable destinations', () => {
     vi.stubGlobal('navigator', { userAgent: 'Macintosh' })

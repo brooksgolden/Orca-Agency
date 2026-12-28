@@ -1,10 +1,10 @@
 import type { PtyProviderBufferSnapshot } from '../providers/types'
 import { describe, expect, it, vi } from 'vitest'
-import type * as GitUsernameModule from '../git/git-username'
+import type * as GitUsernameModule from '../git/repositories/git-username'
 import { OrcaRuntimeService } from './orca-runtime'
-import { HeadlessEmulator } from '../daemon/headless-emulator'
+import { HeadlessEmulator } from '../daemon/emulation/headless-emulator'
 
-vi.mock('../git/worktree', () => ({
+vi.mock('./rpc/methods/workspaces/worktree', () => ({
   listWorktrees: vi.fn().mockResolvedValue([
     {
       path: '/tmp/worktree-a',
@@ -17,32 +17,33 @@ vi.mock('../git/worktree', () => ({
   listWorktreesStrict: vi.fn().mockResolvedValue([])
 }))
 
-vi.mock('../hooks', () => ({
+vi.mock('../workspace-hooks/hooks', () => ({
   getEffectiveHooks: vi.fn().mockReturnValue(null),
   runHook: vi.fn().mockResolvedValue({ success: true, output: '' })
 }))
-vi.mock('../worktree-runner-script', () => ({ createSetupRunnerScript: vi.fn() }))
+vi.mock('../workspace-hooks/worktree-runner-script', () => ({ createSetupRunnerScript: vi.fn() }))
 
-vi.mock(import('../ipc/worktree-logic'), async (importOriginal) => {
+vi.mock(import('../ipc/worktrees/paths/worktree-logic'), async (importOriginal) => {
   const actual = await importOriginal()
   return { ...actual, computeWorktreePath: vi.fn(), ensurePathWithinWorkspace: vi.fn() }
 })
 
-vi.mock('../ipc/registered-worktree-roots-cache', () => ({
+vi.mock('../ipc/worktrees/removal/registered-worktree-roots-cache', () => ({
   invalidateAuthorizedRootsCache: vi.fn()
 }))
 
-vi.mock(import('../git/repo'), async (importOriginal) => {
-  const actual = await importOriginal()
-  return {
-    ...actual,
-    getDefaultBaseRef: vi.fn().mockReturnValue('origin/main'),
-    getBranchConflictKind: vi.fn().mockResolvedValue(null)
-  }
-})
+vi.mock(import('../git/refs/resolution/repo-default-base-ref'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getDefaultBaseRefAsync: vi.fn().mockResolvedValue('origin/main')
+}))
 
-vi.mock('../git/git-username', async () => {
-  const actual = await vi.importActual<typeof GitUsernameModule>('../git/git-username')
+vi.mock(import('../git/refs/resolution/repo-branch-conflict'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getBranchConflictKind: vi.fn().mockResolvedValue(null)
+}))
+
+vi.mock('../git/repositories/git-username', async () => {
+  const actual = await vi.importActual<typeof GitUsernameModule>('../git/repositories/git-username')
   return { ...actual, resolveLocalGitUsername: vi.fn(async () => '') }
 })
 
@@ -68,6 +69,9 @@ const store = {
   getAllWorktreeMeta: () => ({}),
   getWorktreeMeta: () => undefined,
   getGitHubCache: () => ({ pr: {}, issue: {} }),
+  setWorktreeMetaBatch: (): never => {
+    throw new Error('unexpected metadata batch')
+  },
   setWorktreeMeta: (): never => {
     throw new Error('Unexpected setWorktreeMeta in snapshot fixture')
   },

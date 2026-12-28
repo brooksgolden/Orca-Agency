@@ -2,10 +2,10 @@ import {
   makeProjectGroup,
   makeRepo as makeGridTestRepo,
   makeWorktree as makeGridTestWorktree
-} from '@/components/worktree-jump-palette-test-fixtures'
-import { makeFolderWorkspace as makeGridTestFolderWorkspace } from '@/store/slices/worktrees-slice-test-fixtures'
+} from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
+import { makeFolderWorkspace as makeGridTestFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
 import { describe, expect, it } from 'vitest'
-import type { ProjectGroup } from '../../../../shared/project-group-types'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import {
   buildSessionGridWorktreeCatalog,
   sessionGridWorktreeLabel

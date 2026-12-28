@@ -3,8 +3,8 @@ import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { closeTestStores, createSqliteTestStore } from '../persistence/persistence-test-harness'
-import { getDefaultWorkspaceSession } from '../../shared/constants'
-import type { WorkspaceSessionState } from '../../shared/workspace-session-state-types'
+import { getDefaultWorkspaceSession } from '../../shared/orca-profiles/constants'
+import type { WorkspaceSessionState } from '../../shared/workspace-session/workspace-session-state-types'
 
 vi.mock('electron', () => ({
   app: {

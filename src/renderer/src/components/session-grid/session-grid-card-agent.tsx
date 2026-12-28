@@ -1,17 +1,19 @@
 import React, { useMemo } from 'react'
-import { useAppStore } from '@/store'
-import { useTabAgent } from '@/lib/use-tab-agent'
-import { AgentIcon } from '@/lib/agent-catalog'
-import { ShellIcon } from '@/components/tab-bar/shell-icons'
-import { cn } from '@/lib/utils'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useTabAgent } from '@/lib/agent-session/tab-identity/use-tab-agent'
+import { AgentIcon } from '@/components/agent/icons/AgentIcon'
+import { ShellIcon } from '@/components/terminal/shells/ShellIcon'
+import { cn } from '@/lib/class-names'
 import type { SessionGridItem } from '../../../../shared/session-grid-types'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
-import type { TerminalAgent } from '../../../../shared/terminal-agent'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
+import type { TerminalAgent } from '../../../../shared/agent-status/identity/terminal-agent'
 
 /** The tab bar's agent identity for a card, resolved from the store tab behind `item.tabId`. */
 export function useSessionGridCardAgent(item: SessionGridItem): TerminalAgent | null {
-  const storeTab = useAppStore(
-    (s) => s.tabsByWorktree[item.worktreeId]?.find((tab) => tab.id === item.tabId) ?? null
+  const storeTab = useAppStoreKey(
+    'tabsByWorktree',
+    (tabsByWorktree) =>
+      tabsByWorktree[item.worktreeId]?.find((tab) => tab.id === item.tabId) ?? null
   )
   // Why: hooks cannot be skipped, so a card whose tab is mid-close resolves against what the item still knows.
   const tab = useMemo<TerminalTab>(

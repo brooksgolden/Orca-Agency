@@ -1,6 +1,6 @@
-import type { DashboardCardHostKind } from './dashboard-snapshot'
-import type { ExecutionHostId } from './execution-host'
-import type { TerminalTab } from './terminal-tab-types'
+import type { DashboardCardHostKind } from './agent-status/presentation/dashboard-snapshot'
+import type { ExecutionHostId } from './execution-host/execution-host'
+import type { TerminalTab } from './workspace-layout/terminal-tab-types'
 
 export type SessionGridLayoutPreset = 'auto' | '1x2' | '2x1' | '2x2' | '3x1' | '3x2' | '3x3'
 

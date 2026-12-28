@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
 import { chatSession, chatState, chatTab, chatWorktree } from './chat-sidebar-test-fixtures'
 import fixture from '../../../../main/runtime/__fixtures__/codex-action-required-titles.json'
-import { extractLastOscTitle } from '../../../../shared/agent-detection'
+import { extractLastOscTitle } from '../../../../shared/agent-status/title/osc-title-extraction'
 
 describe('native Codex input waits without hook evidence', () => {
   it.each(fixture.frames)(

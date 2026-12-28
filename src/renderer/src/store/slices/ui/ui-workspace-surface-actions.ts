@@ -1,5 +1,5 @@
 import type { UISlice, UISliceSet } from './ui-slice-contract'
-import { createBrowserUuid } from '@/lib/browser-uuid'
+import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { placeWorkspaceSurface } from '@/lib/workspace-group-layout'
 import { effectiveWorkspaceLayouts } from '@/lib/workspace-surface-state'
 import { projectTabDrop } from '../tabs/tabs-drop-actions'

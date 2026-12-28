@@ -1,8 +1,8 @@
 import { createElement, useEffect, type ReactNode } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadTerminalAccessoryLayout } from '../terminal/terminal-accessory-layout'
-import type { CustomKey } from '../terminal/terminal-custom-keys'
+import { loadTerminalAccessoryLayout } from '../terminal/key-input/terminal-accessory-layout'
+import type { CustomKey } from '../terminal/key-input/terminal-custom-keys'
 
 const CUSTOM_KEYS = 'orca:custom-accessory-keys'
 
@@ -36,7 +36,9 @@ const hosts = vi.hoisted(() => {
   return { View: make('View'), Text: make('Text'), Pressable: make('Pressable') }
 })
 const geometry = vi.hoisted(() => ({ keyboard: 0, duo: true, hasFoldDivision: false }))
-vi.mock('../platform/keyboard-occlusion', () => ({ useKeyboardOcclusion: () => geometry.keyboard }))
+vi.mock('../platform/keyboard/keyboard-occlusion', () => ({
+  useKeyboardOcclusion: () => geometry.keyboard
+}))
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({
     top: geometry.hasFoldDivision ? 82 : 0,
@@ -58,7 +60,7 @@ vi.mock('../layout/reserved-regions', () => ({
   })
 }))
 import { SideRailProvider, useSideRailStrip } from '../layout/side-rail'
-import { usePageFoldDivision } from '../mobile-web-shell/page-fold-division'
+import { usePageFoldDivision } from '../mobile-web-shell/page-geometry/page-fold-division'
 let drawnHeight: number | null = null
 let pagePadAvailable: boolean | undefined
 function GeometryProbe() {
@@ -76,7 +78,7 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: <T,>(styles: T) => styles, absoluteFillObject: {} },
   Platform: { OS: 'ios', select: (options: Record<string, unknown>) => options.ios }
 }))
-vi.mock('./MobileSwitch', () => ({ MobileSwitch: hosts.View }))
+vi.mock('./controls/MobileSwitch', () => ({ MobileSwitch: hosts.View }))
 vi.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void) => useEffect(effect, [effect])
 }))
@@ -85,7 +87,7 @@ vi.mock('lucide-react-native', () => ({
   ChevronRight: hosts.View,
   X: hosts.View
 }))
-vi.mock('./BottomDrawer', () => ({ BottomDrawer: hosts.View }))
+vi.mock('./bottom-drawer/BottomDrawer', () => ({ BottomDrawer: hosts.View }))
 const lists = vi.hoisted(() => {
   const held: {
     custom: { items: CustomKey[]; onReorder: (ids: string[]) => void } | null
@@ -93,7 +95,7 @@ const lists = vi.hoisted(() => {
   } = { custom: null, builtIn: null }
   return held
 })
-vi.mock('./DragReorderList', () => ({
+vi.mock('./reorder/DragReorderList', () => ({
   DragReorderList: (props: {
     items: { id: string }[]
     renderRow: (item: { id: string }) => ReactNode
@@ -110,7 +112,7 @@ vi.mock('./DragReorderList', () => ({
   }
 }))
 
-import { TerminalShortcutSettings } from './TerminalShortcutSettings'
+import { TerminalShortcutSettings } from '../terminal/shortcuts/settings/TerminalShortcutSettings'
 
 const keys: CustomKey[] = ['a', 'b', 'c'].map((name) => ({
   id: `custom-${name}`,

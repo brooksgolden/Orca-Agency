@@ -1,5 +1,6 @@
-import { expect, test } from './helpers/orca-app'
-import { retryTransientMainEvaluate } from './helpers/electron-main-evaluate-retry'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { retryTransientMainEvaluate } from './desktop/electron-fixtures/electron-main-evaluate-retry'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 

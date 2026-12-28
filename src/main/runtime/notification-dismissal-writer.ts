@@ -1,8 +1,12 @@
 import { existsSync } from 'node:fs'
-import { Worker } from 'node:worker_threads'
-import { currentWorkerEntryLayout, resolveWorkerThreadEntryPath } from '../worker-thread-entry-path'
-import { WorkerThreadRequestQueue } from '../worker-thread-request-queue'
-import type { WorkerThreadFactory } from '../lazy-worker-thread-host'
+import type { Worker } from 'node:worker_threads'
+import {
+  currentWorkerEntryLayout,
+  resolveWorkerThreadEntryPath
+} from '../worker-threads/worker-thread-entry-path'
+import { WorkerThreadRequestQueue } from '../worker-threads/worker-thread-request-queue'
+import type { WorkerThreadFactory } from '../worker-threads/lazy-worker-thread-host'
+import { spawnWorkerThread } from '../worker-threads/worker-thread-spawn'
 
 export type NotificationDismissalWriteRequest = { id: number; path: string; value: unknown }
 export type NotificationDismissalWriteResponse = { id: number; ok: boolean; error?: string }
@@ -17,7 +21,7 @@ function defaultWorkerFactory(): Worker {
   if (!existsSync(entry)) {
     throw new Error('Notification dismissal writer entry is missing')
   }
-  return new Worker(entry)
+  return spawnWorkerThread(entry, { name: 'orca-notification-dismissal-writer' })
 }
 
 /** Preserve secure-file's ACL-before-publish contract while its Windows commands run off main. */

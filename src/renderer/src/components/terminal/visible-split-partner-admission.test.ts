@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
-import { registerRuntimeTerminalTab } from '@/runtime/mounted-terminal-tab-registry'
-import { applyTerminalColdActivation } from '../terminal-cold-activation'
-import { shouldMountBackgroundWorktreeTab } from './background-terminal-worktree-mount'
+import { registerRuntimeTerminalTab } from '@/runtime/hosted-terminals/mounted-surfaces/mounted-terminal-tab-registry'
+import { applyTerminalColdActivation } from './workspace-mounting/terminal-cold-activation'
+import { shouldMountBackgroundWorktreeTab } from './workspace-mounting/background-terminal-worktree-mount'
 import {
   clearLocalStartupPtyLiveness,
   findSavedPtyTabMounts,
@@ -11,7 +11,7 @@ import {
   noteLocalStartupPtySpawned,
   refreshLocalStartupPtyLiveness
 } from './local-startup-pty-liveness'
-import type { TerminalParkingFoundation } from '../use-terminal-parking-foundation'
+import type { TerminalParkingFoundation } from './workspace-mounting/use-terminal-parking-foundation'
 
 const PRIMARY = 'repo::/primary'
 const PARTNER = 'repo::/partner'

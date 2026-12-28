@@ -3,8 +3,8 @@ import {
   createCodexMailboxPointerPromptGuard,
   createRuntimeCodexMailboxPointerPromptDeliveryHooks
 } from './codex-mailbox-pointer-prompt-guard'
-import type { OrchestrationMailboxPointerSubmitTarget } from './mailbox-pointer-submit'
-import { OrchestrationDb } from './db'
+import type { OrchestrationMailboxPointerSubmitTarget } from './mailbox/terminal-pointer/mailbox-pointer-submit'
+import { OrchestrationDb } from './db/orchestration-db'
 
 const target = {
   terminal: {

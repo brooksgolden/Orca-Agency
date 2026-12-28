@@ -1,13 +1,17 @@
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
-import type { PaneForegroundAgentEntry } from '../../store/slices/pane-foreground-agent'
-import { resolveProtectedMultilinePasteOptionsForPane } from './terminal-agent-paste-bracketing'
-import { pasteTerminalText } from './terminal-bracketed-paste'
-import { executeTerminalPastePlan } from './terminal-paste-executor'
-import { planTerminalPaste } from './terminal-paste-coordinator'
-import type { TerminalPasteTarget, TerminalPasteTextOptions } from './terminal-paste-model'
-import { resolveTerminalPasteRuntime } from './terminal-paste-runtime'
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
+import type { PaneForegroundAgentEntry } from '../../store/slices/agent-status/pane-authority/pane-foreground-agent'
+import { resolveProtectedMultilinePasteOptionsForPane } from './input/paste/terminal-agent-paste-bracketing'
+import { pasteTerminalText } from './input/paste/terminal-bracketed-paste'
+import { executeTerminalPastePlan } from './input/paste/terminal-paste-executor'
+import { planTerminalPaste } from './input/paste/terminal-paste-coordinator'
+import type {
+  TerminalPasteTarget,
+  TerminalPasteTextOptions
+} from './input/paste/terminal-paste-model'
+import { resolveTerminalPasteRuntime } from './input/paste/terminal-paste-runtime'
 
 const TAB_ID = 'tab-1'
 const AGENT_LEAF = '11111111-1111-4111-8111-111111111111'
@@ -41,7 +45,7 @@ function decide(
   return resolveProtectedMultilinePasteOptionsForPane({
     isWindowsClient: false,
     hostPlatform: 'linux',
-    agentStatusByPaneKey: CODEX_ON_AGENT_LEAF,
+    agentStatusByPaneKey: acceptedAgentStatuses(Object.entries(CODEX_ON_AGENT_LEAF)),
     paneForegroundAgentByPaneKey: {},
     tabId: TAB_ID,
     leafId: AGENT_LEAF,
@@ -59,15 +63,19 @@ describe('resolveProtectedMultilinePasteOptionsForPane', () => {
   })
 
   it('keeps the existing Windows-client behaviour for non-agent panes', () => {
-    expect(decide({ isWindowsClient: true, agentStatusByPaneKey: {}, leafId: SHELL_LEAF })).toEqual(
-      { forceBracketedPasteForMultiline: true }
-    )
+    expect(
+      decide({
+        isWindowsClient: true,
+        agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({})),
+        leafId: SHELL_LEAF
+      })
+    ).toEqual({ forceBracketedPasteForMultiline: true })
   })
 
   it('brackets on a process-confirmed agent even with no status row', () => {
     expect(
       decide({
-        agentStatusByPaneKey: {},
+        agentStatusByPaneKey: acceptedAgentStatuses(Object.entries({})),
         paneForegroundAgentByPaneKey: {
           [AGENT_PANE_KEY]: foregroundEntry({ agent: 'codex', shellForeground: false })
         }
@@ -78,9 +86,11 @@ describe('resolveProtectedMultilinePasteOptionsForPane', () => {
   it('vetoes a row rehydrated from disk across an app restart', () => {
     expect(
       decide({
-        agentStatusByPaneKey: {
-          [AGENT_PANE_KEY]: agentEntry({ restoredUnconfirmed: true })
-        }
+        agentStatusByPaneKey: acceptedAgentStatuses(
+          Object.entries({
+            [AGENT_PANE_KEY]: agentEntry({ restoredUnconfirmed: true })
+          })
+        )
       })
     ).toBeUndefined()
   })
@@ -89,9 +99,11 @@ describe('resolveProtectedMultilinePasteOptionsForPane', () => {
     // Idle live agents can stay done past the freshness TTL and still require paste brackets.
     expect(
       decide({
-        agentStatusByPaneKey: {
-          [AGENT_PANE_KEY]: agentEntry({ state: 'done', updatedAt: 0, stateStartedAt: 0 })
-        }
+        agentStatusByPaneKey: acceptedAgentStatuses(
+          Object.entries({
+            [AGENT_PANE_KEY]: agentEntry({ state: 'done', updatedAt: 0, stateStartedAt: 0 })
+          })
+        )
       })
     ).toEqual({ forceBracketedPasteForMultiline: true })
   })
@@ -141,10 +153,10 @@ describe('resolveProtectedMultilinePasteOptionsForPane', () => {
         hostPlatform: 'win32',
         paneForegroundAgentByPaneKey: {
           [AGENT_PANE_KEY]: foregroundEntry({
-          agent: 'codex',
-          agentEvidence: 'process-read',
-          routingTrusted: true,
-          routingRevoked: true
+            agent: 'codex',
+            agentEvidence: 'process-read',
+            routingTrusted: true,
+            routingRevoked: true
           })
         }
       })
@@ -155,9 +167,11 @@ describe('resolveProtectedMultilinePasteOptionsForPane', () => {
     expect(
       decide({
         hostPlatform: 'win32',
-        agentStatusByPaneKey: {
-          [AGENT_PANE_KEY]: agentEntry({ agentType: 'pi' })
-        }
+        agentStatusByPaneKey: acceptedAgentStatuses(
+          Object.entries({
+            [AGENT_PANE_KEY]: agentEntry({ agentType: 'pi' })
+          })
+        )
       })
     ).toEqual({ forceBracketedPasteForMultiline: true })
   })

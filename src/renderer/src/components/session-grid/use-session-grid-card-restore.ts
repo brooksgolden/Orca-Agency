@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { requestBackgroundTerminalWorktreeMount } from '@/components/terminal/background-terminal-worktree-mount'
-import {
-  WAKE_HIBERNATED_AGENTS_WORKTREE_EVENT,
-  type WakeHibernatedAgentsWorktreeDetail
-} from '@/constants/terminal'
+import { requestBackgroundTerminalWorktreeMount } from '@/components/terminal/workspace-mounting/background-terminal-worktree-mount'
+import { dispatchHibernatedAgentWake } from '@/lib/agent-session/resume/hibernated-agent-wake-owners'
 import type { SessionGridItem } from '../../../../shared/session-grid-types'
 
 // A timeout offers retry, never a process-exit verdict.
@@ -35,11 +32,7 @@ export function useSessionGridCardRestore(item: RestoreTarget): {
     setFailedKey(null)
     setTimedOutKey(null)
     setRestoringKey(key)
-    window.dispatchEvent(
-      new CustomEvent<WakeHibernatedAgentsWorktreeDetail>(WAKE_HIBERNATED_AGENTS_WORKTREE_EVENT, {
-        detail: { worktreeId, tabIds: [tabId], wokenClaimKeys: new Set() }
-      })
-    )
+    dispatchHibernatedAgentWake({ worktreeId, tabIds: [tabId], wokenClaimKeys: new Set() })
     requestBackgroundTerminalWorktreeMount({ worktreeId, tabIds: [tabId] })
   }, [key, tabId, worktreeId])
 

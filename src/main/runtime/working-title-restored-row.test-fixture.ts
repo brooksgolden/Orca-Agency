@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { makeAgentStatusStoreWiring } from './agent-status-store-wiring.test-fixture'
-import type { AgentStatusObservedPaneIdentities } from './agent-status-observed-pane-identity'
+import type { AgentStatusObservedPaneIdentities } from './terminal/identity/agent-status-observed-pane-identity'
 
 export function restoreWorkingRow(context: {
   wiring: ReturnType<typeof makeAgentStatusStoreWiring>

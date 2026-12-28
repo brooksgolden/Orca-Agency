@@ -10,7 +10,7 @@ const {
   collectRuntimeClosure,
   runCli,
   verifySkillsCliRuntime
-} = require('./verify-skills-cli-runtime.cjs')
+} = require('./runtime-verification/skills-cli/verify-skills-cli-runtime.cjs')
 
 async function writeSkillsCliFixture(outDir, handlerSource) {
   const cliDir = join(outDir, 'cli')

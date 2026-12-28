@@ -1,15 +1,16 @@
 import { useCallback, useEffect } from 'react'
 import type React from 'react'
 import type { Worktree } from '../../../../../../shared/worktree/types'
+import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
-import { acquireWebviewsDragPassthrough } from '../../../browser-pane/host-guest/webview-drag-passthrough'
+import { hasWorkspaceKanbanSidebarDropBoard } from '../../workspace-board/drag/workspace-kanban-sidebar-drop'
+import { acquireWebviewsDragPassthrough } from '../../../browser-pane/host-guest/drag/webview-drag-passthrough'
 import {
   createSidebarDragPreview,
   isSidebarPointerDragBlocked,
   setSidebarPointerDragDocumentStyles
-} from '../../worktree-sidebar-pointer-drag-dom'
-import { getWorktreeSidebarDragRectsForGroup } from '../../worktree-sidebar-drag-autoscroll'
-import { getWorktreeSidebarDragGrab } from '../../worktree-sidebar-drag-geometry'
+} from './worktree-sidebar-pointer-drag-dom'
+import { getWorktreeSidebarDragGrab } from './worktree-sidebar-drag-geometry'
 import type {
   ShouldShowWorkspaceBoardDropIndicator,
   WorktreeDropCommitContext,
@@ -73,7 +74,6 @@ export function useWorktreePointerDrag(args: {
       ctx,
       workspaceBoardOpen,
       onWorkspaceBoardDragPreviewStart,
-      onWorkspaceBoardDragPreviewCommit,
       shouldShowWorkspaceBoardDropIndicator,
       setWorktreeDragState,
       setDragOverStatus,
@@ -81,7 +81,6 @@ export function useWorktreePointerDrag(args: {
     })
   }, [
     ctx,
-    onWorkspaceBoardDragPreviewCommit,
     onWorkspaceBoardDragPreviewStart,
     setDragOverStatus,
     setPinDragOver,
@@ -130,6 +129,7 @@ export function useWorktreePointerDrag(args: {
         draggingWorktreeId: drag.worktreeKey,
         sourceGroupKey: drag.sourceGroupKey,
         draggedIds: drag.draggedIds,
+        pickedCopies: drag.pickedCopies,
         draggedCopies: drag.draggedCopies,
         reorderDraggedIds: drag.reorderDraggedIds,
         reorderDraggedKeys: drag.reorderDraggedKeys,
@@ -142,13 +142,15 @@ export function useWorktreePointerDrag(args: {
       setWorktreeDragState({
         draggingWorktreeId: drag.worktreeKey,
         sourceGroupKey: drag.sourceGroupKey,
-        lineageDropTargetId: null,
+        lineageDropTargetIdentity: null,
         dropIndex: null,
         dropIndicatorY: null,
         previewOffsetsByWorktreeId: EMPTY_WORKTREE_DRAG_PREVIEW_OFFSETS,
         pointerY: drag.currentY
       })
-      startWorktreePointerAutoscroll()
+      if (!drag.windowOnly) {
+        startWorktreePointerAutoscroll()
+      }
       scheduleWorktreePointerDragFrame(drag)
     },
     [
@@ -170,14 +172,26 @@ export function useWorktreePointerDrag(args: {
       if (isSidebarPointerDragBlocked(event.target, sourceRow)) {
         return
       }
-      const sourceGroupKey = session.groupKeyByRowKey.get(rowKey)
+      const groupKey = session.groupKeyByRowKey.get(rowKey)
+      // Folder rows have no reorder group, but can still move between desktop windows.
+      const windowOnly =
+        !groupKey &&
+        Boolean(window.api?.ownership?.dropTarget) &&
+        parseWorkspaceKey(worktreeId)?.type === 'folder'
+      const sourceGroupKey = windowOnly ? rowKey : groupKey
       const container = scrollRef.current
       if (!sourceGroupKey || !container) {
         return
       }
-      const rects = getWorktreeSidebarDragRectsForGroup(container, sourceGroupKey)
-      // Why: the board is opened only from its explicit toolbar button, never by starting a drag.
-      // Stable's drag-start board preview was not adopted (Agency keeps the terminal pane clear).
+      const worktreeKey = getWorktreeHostIdentity(worktree)
+      const rects = session.getRects(sourceGroupKey, [], worktreeKey)
+      if (
+        !session.hasSidebarDropTarget(sourceGroupKey) &&
+        !hasWorkspaceKanbanSidebarDropBoard() &&
+        !window.api?.ownership?.dropTarget
+      ) {
+        return
+      }
       const draggedCopies = draggedWorktreeCopiesOf(
         worktree,
         selectedWorktrees,
@@ -189,18 +203,24 @@ export function useWorktreePointerDrag(args: {
       const reorderDraggedKeys = uniqueDraggedKeys(reorderDraggedCopies)
       const reorderUnitDraggedKeys = session.getReorderUnitDraggedKeys(
         sourceGroupKey,
-        reorderDraggedKeys
+        reorderDraggedKeys,
+        worktreeKey
       )
       worktreePointerDragRef.current = {
         pointerId: event.pointerId,
+        pointerType: event.pointerType,
+        aliasedPointerId: null,
+        ignoredPenPointerIds: new Set(),
         sourceRow,
+        windowOnly,
         startX: event.clientX,
         startY: event.clientY,
         currentX: event.clientX,
         currentY: event.clientY,
         worktreeId,
-        worktreeKey: getWorktreeHostIdentity(worktree),
+        worktreeKey,
         draggedIds,
+        pickedCopies: draggedCopies,
         draggedCopies: reorderDraggedCopies,
         reorderDraggedIds,
         reorderDraggedKeys,

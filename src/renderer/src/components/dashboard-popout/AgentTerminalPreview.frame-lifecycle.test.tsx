@@ -3,10 +3,10 @@
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ITerminalOptions } from '@xterm/xterm'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
-import { createGlobalSettingsFixture } from '../../../../shared/global-settings-test-fixture'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { createGlobalSettingsFixture } from '../../../../shared/settings/global-settings-test-fixture'
 import { useAppStore } from '@/store'
-import { AgentTerminalPreview } from './AgentTerminalPreview'
+import { AgentTerminalPreview } from '../dashboard/terminal-preview/AgentTerminalPreview'
 
 type PreviewInstance = {
   options: ITerminalOptions
@@ -74,32 +74,34 @@ vi.mock('@xterm/xterm', () => ({
     }
   }
 }))
-vi.mock('@/components/terminal-pane/terminal-user-input-signal', () => ({
+vi.mock('../terminal-pane/input/terminal-user-input-signal', () => ({
   subscribeToTerminalUserInput: () => ({ dispose: vi.fn() })
 }))
-vi.mock('@/components/terminal-pane/use-system-prefers-dark', () => ({
+vi.mock('../../hooks/theme/use-system-prefers-dark', () => ({
   useSystemPrefersDark: () => false
 }))
 vi.mock('@/lib/keyboard-layout/use-effective-mac-option-as-alt', () => ({
   useEffectiveMacOptionAsAlt: (value: string) => value
 }))
-vi.mock('./preview-terminal-ligatures', () => ({ syncPreviewTerminalLigatures: vi.fn() }))
-vi.mock('./preview-terminal-compatibility', () => ({
+vi.mock('../standalone-terminal/rendering/preview-terminal-ligatures', () => ({
+  syncPreviewTerminalLigatures: vi.fn()
+}))
+vi.mock('../standalone-terminal/rendering/preview-terminal-compatibility', () => ({
   installPreviewTerminalCompatibility: () => vi.fn()
 }))
-vi.mock('./preview-terminal-ime-bridge', () => ({
+vi.mock('../standalone-terminal/input/preview-terminal-ime-bridge', () => ({
   installPreviewImeBridge: () => ({ claimKeyEvent: () => false, dispose: vi.fn() })
 }))
-vi.mock('./preview-terminal-key-handler', () => ({
+vi.mock('../standalone-terminal/input/preview-terminal-key-handler', () => ({
   installPreviewTerminalKeyHandler: () => vi.fn()
 }))
-vi.mock('@/components/terminal-pane/terminal-native-copy-gutter', () => ({
+vi.mock('../terminal-pane/clipboard/terminal-native-copy-gutter', () => ({
   installTerminalNativeCopyGutterTrim: () => ({ dispose: vi.fn() })
 }))
-vi.mock('./preview-terminal-app-menu-clipboard', () => ({
+vi.mock('../standalone-terminal/input/preview-terminal-app-menu-clipboard', () => ({
   installPreviewTerminalAppMenuClipboard: () => vi.fn()
 }))
-vi.mock('./preview-terminal-right-click-paste', () => ({
+vi.mock('../standalone-terminal/input/preview-terminal-right-click-paste', () => ({
   installPreviewTerminalRightClickPaste: () => vi.fn()
 }))
 

@@ -1,5 +1,5 @@
-import { SettingsSwitchRow } from './SettingsFormControls'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import { SettingsSwitchRow } from './form-controls/SettingsFormControls'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { translate } from '@/i18n/i18n'
 
 export function CodexCapacityRecoverySetting({

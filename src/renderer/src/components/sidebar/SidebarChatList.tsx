@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useShallow } from 'zustand/react/shallow'
+import { useShallow } from '@/store/shallow'
 import { toast } from 'sonner'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -13,8 +14,8 @@ import {
   DialogTitle,
   DialogFooter
 } from '@/components/ui/dialog'
-import { useNow } from '@/hooks/use-now'
-import { useAiVaultSessionLaunchActions } from '../right-sidebar/ai-vault-session-launch-actions'
+import { useNow } from '@/lib/window-activity/use-now'
+import { useAiVaultSessionLaunchActions } from '../right-sidebar/ai-vault/session-actions/ai-vault-session-launch-actions'
 import { ChatSidebarRow } from './ChatSidebarRow'
 import type { ChatSidebarRow as Row } from './chat-sidebar-types'
 import { useChatSidebarData } from './use-chat-sidebar-data'
@@ -38,15 +39,10 @@ const NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End'])
 
 export default function SidebarChatList({ onOpen }: { onOpen?: () => void }) {
   const { rows, state, history } = useChatSidebarData()
-  const splits = useAppStore((s) => s.workspaceSplitGroups)
-  const collapsedGroups = useAppStore((s) => s.collapsedGroups)
+  const splits = useAppStoreKey('workspaceSplitGroups')
+  const collapsedGroups = useAppStoreKey('collapsedGroups')
   const toggleSection = useChatSidebarSectionToggle()
-  const panes = useAppStore(
-    useShallow((s) => ({
-      groupsByWorktree: s.groupsByWorktree,
-      layoutByWorktree: s.layoutByWorktree
-    }))
-  )
+  const panes = useAppStoreFields(['groupsByWorktree', 'layoutByWorktree'], (fields) => fields)
   const now = useNow(30_000)
   const [query, setQuery] = useState('')
   const [renaming, setRenaming] = useState<Row | null>(null)
@@ -56,19 +52,20 @@ export default function SidebarChatList({ onOpen }: { onOpen?: () => void }) {
   const target = useAppStore(useShallow(activeChatTarget))
   const visibleTabIds = useAppStore(useShallow(visibleChatTabIds))
   const visibleTabIdSet = useMemo(() => new Set(visibleTabIds), [visibleTabIds])
-  const focused = useAppStore(
-    useShallow((s) => ({
-      worktreeId: s.activeView === 'terminal' ? s.activeWorktreeId : null,
-      hostId: s.activeWorkspaceExecutionHostId ?? 'local'
-    }))
+  const focusFields = useAppStoreFields(
+    ['activeView', 'activeWorktreeId', 'activeWorkspaceExecutionHostId'],
+    (fields) => fields
   )
-  const targetState = useAppStore(
-    useShallow((s) => ({
-      worktreesByRepo: s.worktreesByRepo,
-      repos: s.repos,
-      projectGroups: s.projectGroups,
-      folderWorkspaces: s.folderWorkspaces
-    }))
+  const focused = useMemo(
+    () => ({
+      worktreeId: focusFields.activeView === 'terminal' ? focusFields.activeWorktreeId : null,
+      hostId: focusFields.activeWorkspaceExecutionHostId ?? 'local'
+    }),
+    [focusFields]
+  )
+  const targetState = useAppStoreFields(
+    ['worktreesByRepo', 'repos', 'projectGroups', 'folderWorkspaces'],
+    (fields) => fields
   )
   const { handleResume } = useAiVaultSessionLaunchActions({
     activeWorktree: null,
@@ -122,9 +119,10 @@ export default function SidebarChatList({ onOpen }: { onOpen?: () => void }) {
         splits,
         collapsedGroups,
         focused,
-        visibleTabIdSet
+        visibleTabIdSet,
+        now
       ),
-    [rows, state, panes, query, splits, collapsedGroups, focused, visibleTabIdSet]
+    [rows, state, panes, query, splits, collapsedGroups, focused, visibleTabIdSet, now]
   )
   useRevealWorkingChatFolders(
     items,

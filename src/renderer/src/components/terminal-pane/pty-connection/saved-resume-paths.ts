@@ -1,6 +1,6 @@
 import type { ChatSidebarSessionSnapshot } from '../../../../../shared/chat-sidebar-settings'
 import { isClaudeTranscriptInProjectBucket } from '../../../../../shared/claude-project-path'
-import { parseWslUncPath, toLinuxPath } from '../../../../../shared/wsl-paths'
+import { parseWslUncPath, toLinuxPath } from '../../../../../shared/file-access/wsl-paths'
 
 export function savedResumePaths(
   saved: ChatSidebarSessionSnapshot,

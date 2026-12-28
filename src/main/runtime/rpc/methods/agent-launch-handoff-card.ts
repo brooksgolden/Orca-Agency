@@ -1,12 +1,13 @@
-import type { AgentLaunchResult } from '../../../../shared/agent-launch-intent'
+import type { AgentLaunchResult } from '../../../../shared/agent-launch/contracts/agent-launch-intent'
+import { isOrcaSessionId } from '../../../../shared/agent-session/identity/orca-session-address'
+import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../../shared/agent-session/identity/orca-session-address-prefix'
+import type { AgentLaunchParams } from '../../../../shared/rpc-contract/agent-launch/agent-launch-params'
 import {
-  isOrcaSessionId,
-  ORCA_SESSION_ADDRESS_PREFIX
-} from '../../../../shared/orca-session-address'
-import type { AgentLaunchParams } from '../../../../shared/rpc-contract/agent-launch-params'
-import { prepareAgentCreationCard, startedAgentSender } from '../../orchestration/worker-start-card'
+  prepareAgentCreationCard,
+  startedAgentSender
+} from '../../orchestration/workers/launch/worker-start-card'
 import type { RpcContext } from '../core'
-import { isAgentRpcCaller } from '../rpc-caller-identity'
+import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 
 /** An agent that hands work to another from its chat leaves a card there linking to it.
  *  Display bookkeeping: nothing here refuses, holds or fails the launch, whose result passes through. */

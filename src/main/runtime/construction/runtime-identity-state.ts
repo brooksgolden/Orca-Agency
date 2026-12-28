@@ -1,84 +1,85 @@
-/* eslint-disable max-lines -- Why: Runtime identity construction reconciles chat, terminal, and mobile snapshot identity in one initialization unit. */
+import type * as savedChatOpen from '../agent-session/records/local-agent-session-record-store-startup-open'
+import type * as SessionState from './runtime-session-state-types'
 import { randomUUID } from 'node:crypto'
-import { reconcileChatTabIdentities } from '../agent-session/agent-session-tab-identity'
-import { preserveTerminalRetirementProofs } from '../mobile-session-terminal-retirement-proof'
-import { stampMobileSnapshotVersion } from '../mobile-session-snapshot-version'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../shared/layout-owner-switch'
-import { startedMainTerminalSurfaces } from '../terminal/surface/main-terminal-surfaces'
 import { mainBindsUnendedTerminal } from '../terminal/surface/main-pane-verdict'
-import {
-  headlessMobileSnapshotContentUnchanged,
-  mobileSnapshotIdentityUnchanged
-} from '../mobile-session-snapshot-equality'
-import type { TuiAgent } from '../../../shared/tui-agent'
-import type { TerminalAgent } from '../../../shared/terminal-agent'
-import { isTuiAgent } from '../../../shared/tui-agent-config'
-import type { RuntimeStore } from '../runtime-store-contract'
-import type { RuntimeClientSettingsController } from '../runtime-client-settings'
-import type { RuntimeAutomationController } from '../runtime-automation-controller'
-import { RuntimeArtifactController } from '../runtime-artifact-controller'
-import type { OrchestrationEnvironmentTransport } from '../orchestration/environment-transport'
-import type { RuntimeOrchestrationFederation } from '../runtime-orchestration-federation'
+import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
+import { isTuiAgent } from '../../../shared/agent-launch/catalog/tui-agent-config'
+import type { RuntimeStore } from './runtime-store-contract'
+import type { RuntimeClientSettingsController } from '../client/settings/runtime-client-settings'
+import type { RuntimeAutomationController } from '../integrations/automations/runtime-automation-controller'
+import { RuntimeArtifactController } from '../artifacts/runtime-artifact-controller'
+import type { OrchestrationEnvironmentTransport } from '../orchestration/federation/environment-transport'
+import type { LazyRuntimeOrchestrationFederation } from '../orchestration/federation/lazy-runtime-orchestration-federation'
 import type {
   RuntimeGraphStatus,
   RuntimeMobileSessionCreateTerminalResult,
-  RuntimeMobileSessionTabsResult,
-  RuntimeMobileSessionTabsSnapshot,
-  RuntimeSyncedTab,
+  RuntimeMobileSessionTabsSnapshot
+} from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import type {
   RuntimeTerminalFocus,
   RuntimeTerminalResolvePane,
   RuntimeWorktreeTerminalSleepResult
-} from '../../../shared/runtime-types'
+} from '../../../shared/terminal/runtime/runtime-terminal-contracts'
 import {
   RUNTIME_GRAPH_RELOAD_TIMEOUT_MS,
   RuntimeGraphReloadLifecycle
-} from '../runtime-graph-reload-lifecycle'
-import { ClientHostedPageReconciliationWindow } from '../client-hosted-page-reconciliation-window'
-import { ClientSessionTabSelectionStore } from '../client-session-tab-selection'
-import { WorktreeTerminalMutationLock } from '../worktree-terminal-mutation-lock'
-import { RemoteRuntimeTerminalCreateIdempotency } from '../remote-runtime-terminal-create-idempotency'
-import type { PtyIncarnationId } from '../../../shared/pty-incarnation'
-import type { MobileSessionTabsNotifyCoalescer } from '../mobile-session-tabs-notify-coalescer'
-import { createMobileSessionTabsNotifyCoalescer } from '../mobile-session-tabs-notify-coalescer'
-import type { MobileSessionTabsAgentStatusHeartbeat } from '../mobile-session-tabs-agent-status-heartbeat'
-import { createMobileSessionTabsAgentStatusHeartbeat } from '../mobile-session-tabs-agent-status-heartbeat'
-import { TerminalFocusNavigationCoalescer } from '../terminal-focus-navigation-coalescer'
+} from '../session-graph/runtime-graph-reload-lifecycle'
+import { ClientHostedPageReconciliationWindow } from '../browser/client-pages/client-hosted-page-reconciliation-window'
+import { ClientSessionTabSelectionStore } from '../client/navigation/client-session-tab-selection'
+import { WorktreeTerminalMutationLock } from '../workspaces/lifecycle/worktree-terminal-mutation-lock'
+import { RemoteRuntimeTerminalCreateIdempotency } from '../terminal/identity/remote-runtime-terminal-create-idempotency'
+import { WorktreeCreateIdempotencyLedger } from '../workspaces/creation/worktree-create-idempotency'
+import type { PtyIncarnationId } from '../../../shared/terminal/pty/lifecycle/pty-incarnation'
+
+import type { KeyedTrailingEdgeCoalescer } from '../client/events/keyed-trailing-edge-coalescer'
+import { createMobileSessionTabsNotifyCoalescer } from '../session-lifecycle/publication/mobile-session-tabs-notify-coalescer'
+
+import { MobileSessionSnapshotsByWorktree } from '../session-tabs/publication/mobile-session-snapshots-by-worktree'
+import { createMobileSessionTabsAgentStatusHeartbeat } from '../session-lifecycle/publication/mobile-session-tabs-agent-status-heartbeat'
+import { TerminalFocusNavigationCoalescer } from '../terminal/focus/terminal-focus-navigation-coalescer'
 import type {
   PtyControllerInventory,
   RuntimePtyController
-} from '../runtime-pty-controller-contract'
+} from '../terminal/lifecycle/runtime-pty-controller-contract'
 import type {
   RuntimeLeafRecord,
   PtyRegistrationClaim,
   RuntimeWorktreeTerminalSleepState
-} from '../runtime-terminal-state-records'
-import type { TerminalHandleRecord } from '../runtime-terminal-contracts'
-import { parseAppSshPtyId } from '../../providers/ssh-pty-id'
-import { toSshExecutionHostId } from '../../../shared/execution-host'
-import type { PtyIncarnationHandleRecord } from '../orca-runtime-core'
-import { MailPointerRepointScheduler } from '../orchestration/mail-pointer-repoint-scheduler'
+} from '../terminal/records/runtime-terminal-state-records'
+import { MailPointerRepointScheduler } from '../orchestration/mailbox/notifications/mail-pointer-repoint-scheduler'
 import { RuntimeTerminalWaiterRegistry } from '../terminal/wait/terminal-waiter-registry'
-import { RuntimeTerminalWriter } from '../runtime-terminal-writer'
-import { createRuntimeCodexCapacityRecovery } from '../runtime-codex-capacity-recovery'
-import { writeRefused } from '../../../shared/pty-write-settlement'
-import { RuntimeTerminalIdlePolls } from '../terminal/wait/terminal-idle-polls'
-import { TerminalIntentionalStops } from '../terminal-intentional-stops'
-import { TerminalRunFactsRegister, type TerminalSpawnCommit } from '../terminal-run-facts'
-import type { TuiIdleEvidenceSource } from '../tui-idle-evidence-source'
-import { hasTerminalCommandPainted } from '../terminal-command-paint'
+import { writeRefused } from '../../../shared/terminal/pty/lifecycle/pty-write-settlement'
+import { TerminalIntentionalStops } from '../terminal/stop/terminal-intentional-stops'
 import {
-  TUI_IDLE_DEFAULT_TIMEOUT_MS,
+  TerminalRunFactsRegister,
+  type TerminalSpawnCommit
+} from '../terminal/lifecycle/terminal-run-facts'
+import type { TuiIdleEvidenceSource } from '../terminal/wait/tui-idle-evidence-source'
+import {
+  awaitsTerminalLaunchPaint,
+  hasTerminalCommandPainted
+} from '../terminal/input/terminal-command-paint-record'
+import { parseAppSshPtyId } from '../../../shared/remote-runtime/ssh/ssh-pty-id'
+import { toSshExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { createRuntimeCodexCapacityRecovery } from '../runtime-codex-capacity-recovery'
+import {
   TUI_IDLE_POLL_INTERVAL_MS,
   TUI_IDLE_QUIESCENCE_MS
-} from '../orca-runtime-postlude'
-import { RuntimeTerminalWait as RuntimeTerminalWaitController } from '../terminal/wait/terminal-wait'
-import type { PtyLivenessVerdict } from '../../../shared/pty-liveness-verdict'
+} from '../terminal/wait/terminal-idle-policy'
+import { LazyRuntimeTerminalWait, LazyRuntimeTerminalWriter } from './lazy-runtime-terminal-io'
+import type { PtyLivenessVerdict } from '../../../shared/terminal/pty/lifecycle/pty-liveness-verdict'
 import type { HostScopedWorktreeKey } from '../../../shared/worktree/host-qualified-identity'
+import type { MobileSessionTabSubscription } from './mobile-session-tab-subscription'
+export type { MobileSessionTabSubscription } from './mobile-session-tab-subscription'
+import { AttachedWindowPublishers } from '../session-graph/attached-window-publishers'
+import { OrcaRuntimeAbstractMembers } from './runtime-identity-abstract-members'
 
-import { RuntimeConstructionServices } from './runtime-construction-services'
+export type ClientHostedPageObservation = MobileSessionTabSubscription | symbol
 
-export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServices {
-  protected abstract claimIdleShellPromptForPty(ptyId: string): Promise<boolean>
+export abstract class OrcaRuntimeWithRuntimeId extends OrcaRuntimeAbstractMembers {
+  protected getLeafKey(tabId: string, leafId: string): string {
+    return `${tabId}::${leafId}`
+  }
   protected readonly runtimeId = randomUUID()
 
   protected readonly startedAt = Date.now()
@@ -93,13 +94,13 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
 
   protected readonly orchestrationEnvironmentTransport!: OrchestrationEnvironmentTransport | null
 
-  protected readonly orchestrationFederation!: RuntimeOrchestrationFederation
-
-  protected rendererGraphEpoch = 0
+  protected readonly orchestrationFederation!: LazyRuntimeOrchestrationFederation
 
   protected graphStatus: RuntimeGraphStatus = 'unavailable'
 
   protected authoritativeWindowId: number | null = null
+
+  protected readonly windowPublishers = new AttachedWindowPublishers()
 
   protected headlessGraphFallbackAvailable = false
 
@@ -120,35 +121,21 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
     onTimeout: (_revision, windowId) => this.handleGraphReloadTimeout(windowId)
   })
 
-  protected tabs = new Map<string, RuntimeSyncedTab>()
-
   protected legacyStructuredSessionTabIds: readonly string[] = []
 
-  mobileSessionTabsByWorktree = new Map<string, RuntimeMobileSessionTabsSnapshot>()
+  mobileSessionTabsByWorktree = new MobileSessionSnapshotsByWorktree()
 
-  storeMobileSessionSnapshot(
+  /** Active scoped title authority during an in-flight graph install, so row writes record prior authority. */
+  protected activeScopedTitleAuthority: SessionState.ScopedTitleAuthorityObserver | null = null
+
+  /** Version-only bump for an already-stored snapshot without re-projecting main order or retirement proofs. */
+  protected bumpMobileSessionSnapshotVersion(
     worktreeId: string,
-    snapshot: RuntimeMobileSessionTabsSnapshot
+    stored: RuntimeMobileSessionTabsSnapshot
   ): RuntimeMobileSessionTabsSnapshot {
-    const existing = this.mobileSessionTabsByWorktree.get(worktreeId)
-    snapshot = reconcileChatTabIdentities(snapshot, existing)
-    if (ORCA_LAYOUT_OWNER_IS_MAIN) {
-      const merged = startedMainTerminalSurfaces(this)?.withMainOrder(snapshot) ?? snapshot
-      // Main-order-only rebuilds are no-ops unless occupant/publication/retirement evidence changed.
-      if (
-        existing &&
-        mobileSnapshotIdentityUnchanged(existing, snapshot) &&
-        headlessMobileSnapshotContentUnchanged(existing, merged) &&
-        !headlessMobileSnapshotContentUnchanged(snapshot, merged)
-      ) {
-        return existing
-      }
-      snapshot = merged
-    }
-    snapshot = preserveTerminalRetirementProofs(snapshot, existing)
-    const stamped = stampMobileSnapshotVersion(snapshot, existing)
-    this.mobileSessionTabsByWorktree.set(worktreeId, stamped)
-    return stamped
+    const bumped = { ...stored, snapshotVersion: stored.snapshotVersion + 1 }
+    this.mobileSessionTabsByWorktree.set(worktreeId, bumped)
+    return bumped
   }
 
   protected structuredAgentSessionTabRestorePromise: Promise<void> | null = null
@@ -156,6 +143,8 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
   protected structuredAgentSessionInventoryUnverifiable = false
 
   protected structuredAgentSessionStartupRestorePromise: Promise<void> | null = null
+
+  protected structuredAgentSessionStartupOpen?: savedChatOpen.AgentSessionRecordStoreStartupOpen
 
   protected mobileSessionTabsChangeSequence = 0
 
@@ -171,25 +160,17 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
   )
 
   // Main touches advance stored versions; compare renderer resends against the last accepted renderer stamp.
+  // Its occupant and inventory let a later frame name that inventory instead of resending every row.
   protected acceptedRendererMobileSnapshotByWorktree = new Map<
     string,
-    {
-      publicationEpoch: string
-      rendererVersion: number
-      rendererTabCount: number
-      rendererTabIdentityKeys: ReadonlySet<string>
-    }
+    SessionState.AcceptedRendererMobileSnapshot
   >()
 
   // Recreated path ids need occupant fences against pre-delete renderer frames.
   // Clear on successor instance acceptance; identity-less frames remain renderer-generation-fenced.
   protected readonly removedMobileSessionWorktreeIds = new Map<
     string,
-    {
-      removedPublicationEpoch?: string
-      // Rejected frames still count as renderer-published; suppress unchanged-list resync loops.
-      rejectedPublication?: boolean
-    }
+    SessionState.RemovedMobileSessionWorktree
   >()
 
   protected clientSessionTabSelections = new ClientSessionTabSelectionStore()
@@ -219,27 +200,17 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
 
   protected terminalPaneRecoveryByIdentity = new Map<string, Promise<RuntimeTerminalResolvePane>>()
 
-  // Mobile connection migration retries reuse the same mutation's worktree create.
-  protected worktreeCreateByMutationId = new Map<string, Promise<unknown>>()
+  // Mobile connection migration and CLI timeout retries reuse the same mutation's worktree create.
+  protected readonly worktreeCreateIdempotency = new WorktreeCreateIdempotencyLedger()
 
   // #7587: hidden renderer graph-sync can time out after a live PTY spawns.
   // In-flight mobile creates let the spawn publish main-side; ordinary renderer spawns must not.
   protected pendingMobileTerminalCreatesByKey = new Map<
     string,
-    {
-      activate: boolean
-      paired: boolean
-      selectIfNoActiveTab: boolean
-      viewMode?: 'terminal' | 'chat'
-      /** Retain launch delivery over bare renderer PTYs; silent settlement would lose the command (STA-3214). */
-      startupCommand?: string
-    }
+    SessionState.PendingMobileTerminalCreate
   >()
 
-  protected mobileSessionTabListeners = new Set<{
-    listener: (snapshot: RuntimeMobileSessionTabsResult, changeSequence: number) => void
-    clientNavigationId?: string
-  }>()
+  protected mobileSessionTabListeners = new Set<MobileSessionTabSubscription>()
 
   protected pendingMobileSessionTabsChangeSequenceByWorktree = new Map<string, number>()
 
@@ -249,7 +220,7 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
   // The candidate receipt owns its exit evidence until publication or cancellation.
   protected pendingPtyRegistrationIncarnations = new Map<string, PtyRegistrationClaim>()
 
-  readonly intentionalPtyStops = new TerminalIntentionalStops()
+  readonly intentionalPtyStops = new TerminalIntentionalStops((...s) => this.onPtyStopSettled(...s))
 
   readonly terminalRunFacts = new TerminalRunFactsRegister()
 
@@ -266,7 +237,8 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
       },
       terminalRunFacts: runtime.terminalRunFacts,
       readTerminal: (...args) => runtime.readTerminal(...args),
-      readLaunchedAgentForeground: (...args) => runtime.readLaunchedAgentForeground(...args),
+      readLaunchedAgentForeground: (ptyId, agent) =>
+        runtime.readLaunchedAgentForeground(ptyId, agent),
       sendTerminal: (...args) => runtime.sendTerminal(...args),
       getPtyOutputSequence: (ptyId) => runtime.getPtyOutputSequence(ptyId),
       getPtyLifecycleGeneration: (ptyId) => runtime.getPtyLifecycleGeneration(ptyId),
@@ -281,15 +253,16 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
     this.intentionalPtyStops.noteSpawnCommit(commit.id)
   }
 
-  protected readonly mobileSessionTabsNotifyCoalescer: MobileSessionTabsNotifyCoalescer =
+  protected readonly mobileSessionTabsNotifyCoalescer: KeyedTrailingEdgeCoalescer =
     createMobileSessionTabsNotifyCoalescer((worktreeId) =>
       this.flushScheduledMobileSessionTabsChanged(worktreeId)
     )
 
-  protected readonly mobileSessionTabsAgentStatusHeartbeat: MobileSessionTabsAgentStatusHeartbeat =
+  protected readonly mobileSessionTabsAgentStatusHeartbeat =
     createMobileSessionTabsAgentStatusHeartbeat(
-      (ptyId) => this.getMobileSessionWorktreeIdsForPty(ptyId),
-      (worktreeId) => this.touchMobileSessionTabsForWorktree(worktreeId)
+      (ptyId) => this.mobileSessionTabsByWorktree.worktreeIdsForPty(ptyId),
+      // Agent status is shown in the host's list alone (`scheduleSessionTabListAgentStatusHeartbeat`).
+      (worktreeId) => this.touchSessionTabList({ workspaceId: worktreeId, holder: undefined })
     )
 
   // Concurrent focus requests share one host reveal; the latest pane wins.
@@ -299,12 +272,6 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
   protected pendingMobileSessionPtyAggregateInventoryRefresh: Promise<PtyControllerInventory | null> | null =
     null
 
-  /** Rank launch authority first, then foreground evidence for agents Orca did not launch. */
-  protected getPaneTerminalAgent(ptyId: string | null | undefined): TerminalAgent | null {
-    const pty = ptyId ? this.ptysById.get(ptyId) : undefined
-    return pty?.launchAgent ?? pty?.foregroundAgent ?? pty?.launchCommandAgent ?? null
-  }
-
   protected getPaneAgentForTuiIdle(ptyId: string | null | undefined): TuiAgent | null {
     const agent = this.getPaneTerminalAgent(ptyId)
     return isTuiAgent(agent) ? agent : null
@@ -312,15 +279,8 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
 
   protected deliveryRecheckTimersByPtyId = new Map<string, ReturnType<typeof setTimeout>>()
 
-  // Sequence authoritative graph statements to distinguish absent surfaces from unpublished ones.
-  protected graphSequence = 0
-
-  protected leaves = new Map<string, RuntimeLeafRecord>()
-
   // Index per-keystroke output by PTY so redraw cost does not scale with all open terminals.
-  protected leavesByPtyId = new Map<string, RuntimeLeafRecord[]>()
-
-  handles = new Map<string, TerminalHandleRecord>()
+  protected leavesByPtyId = new Map<string, readonly RuntimeLeafRecord[]>()
 
   /** Tab and pane identity behind a live terminal handle, for chat provenance; null when unknown here. */
   terminalPaneIdentity(handle: string): { tabId: string; paneKey: string; hostId: string } | null {
@@ -337,12 +297,6 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
     }
   }
 
-  protected handleByLeafKey = new Map<string, string>()
-
-  protected handleByPtyId = new Map<string, string>()
-
-  protected handleByPtyIncarnation = new Map<string, PtyIncarnationHandleRecord>()
-
   // Fence predecessor aliases until the announced replacement's spawn commit binds its pane.
   protected pendingPtyHandleReplacementFences = new Map<
     string,
@@ -357,15 +311,13 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
     this.repointPendingMessagesForHandle(handle)
   )
 
-  protected syntheticTerminalHandles = new Set<string>()
-
   protected detachedPreAllocatedLeaves = new Map<string, RuntimeLeafRecord>()
 
   protected graphSyncCallbacks: (() => void)[] = []
 
   protected readonly terminalWaiters = new RuntimeTerminalWaiterRegistry()
 
-  protected readonly terminalWriter = new RuntimeTerminalWriter(
+  protected readonly terminalWriter = new LazyRuntimeTerminalWriter([
     (ptyId, data, inputKind) => this.ptyController?.write(ptyId, data, inputKind) ?? false,
     (ptyId) => this.getPtyWriteHostPlatform(ptyId),
     (ptyId) => this.getPtyAgent(ptyId),
@@ -373,7 +325,7 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
       this.ptyController?.writeWithSettlement?.(ptyId, data, inputKind) ??
       writeRefused('provider_cannot_settle'),
     (ptyId) => this.claimIdleShellPromptForPty(ptyId)
-  )
+  ])
 
   // Every tui-idle site must rank the same pane evidence identically.
   protected readonly tuiIdleEvidenceSource: TuiIdleEvidenceSource = {
@@ -385,31 +337,20 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
     getHookTurn: (ptyId, agent) => this.readTuiIdleHookTurnForPty(ptyId, agent),
     readScreenLines: (ptyId) => this.readLiveTerminalScreenLines(ptyId),
     readRuledScreen: (ptyId) => this.readRuledScreen(ptyId),
-    getOutputClockAt: (ptyId) => this.readOutputClockAt(ptyId)
+    readCaughtUpRuledScreen: (ptyId) => this.readCaughtUpRuledScreen(ptyId),
+    getOutputClockAt: (ptyId) => this.readOutputClockAt(ptyId),
+    isSettledForDelivery: (ptyId) => this.isAgentSettledForDelivery(ptyId),
+    hasEmptyInputComposer: (ptyId) =>
+      this.readCaughtUpComposerTypedText(ptyId) === '' && !this.isPtyAwaitingUserInput(ptyId),
+    readCursorLineContext: (ptyId, rows) => this.readCaughtUpCursor(ptyId, rows),
+    hasUnexpectedLaunchComposerText: (ptyId, readScreen) =>
+      this.hasUnexpectedLaunchComposerText(ptyId, readScreen),
+    readScreenClearingBlockedTail: (ptyId) => this.readScreenClearingBlockedTailForPty(ptyId)
   }
 
-  protected readonly terminalIdlePolls = new RuntimeTerminalIdlePolls({
-    ...this.tuiIdleEvidenceSource,
-    intervalMs: TUI_IDLE_POLL_INTERVAL_MS,
-    getForegroundProcess: (ptyId) => this.ptyController?.getForegroundProcess(ptyId) ?? null,
-    hasCommandPainted: (ptyId) => {
-      const pty = this.ptysById.get(ptyId)
-      return pty === undefined || hasTerminalCommandPainted(pty)
-    },
-    // Runtime emulator reads avoid a provider round trip on every poll.
-    readVisibleScreen: (ptyId) =>
-      this.headlessTerminals.has(ptyId)
-        ? this.readHeadlessVisibleTerminalState(ptyId).then(
-            (screen) => screen?.lines.join('\n') ?? null
-          )
-        : null,
-    resolve: (waiter, result) => this.terminalWaiters.resolve(waiter, result)
-  })
-
-  protected readonly terminalWait = new RuntimeTerminalWaitController(
+  protected readonly terminalWait = new LazyRuntimeTerminalWait(
     {
       ...this.tuiIdleEvidenceSource,
-      defaultTimeoutMs: TUI_IDLE_DEFAULT_TIMEOUT_MS,
       getTerminalPty: (handle, condition) =>
         condition === 'exit'
           ? this.getExitWaitPtyForHandle(handle)
@@ -421,9 +362,27 @@ export abstract class OrcaRuntimeWithRuntimeId extends RuntimeConstructionServic
         this.startTuiIdleVisibleReadProbe(waiter, waiterTimeoutMs, agent)
     },
     this.terminalWaiters,
-    this.terminalIdlePolls
+    {
+      ...this.tuiIdleEvidenceSource,
+      intervalMs: TUI_IDLE_POLL_INTERVAL_MS,
+      getOutputSequence: (ptyId) => this.getPtyOutputSequence(ptyId),
+      getForegroundProcess: (ptyId) => this.ptyController?.getForegroundProcess(ptyId) ?? null,
+      hasCommandPainted: (ptyId) => hasTerminalCommandPainted(this.ptysById.get(ptyId) ?? {}),
+      awaitsLaunchPaint: (ptyId) => awaitsTerminalLaunchPaint(this.ptysById.get(ptyId) ?? {}),
+      // Runtime emulator reads avoid a provider round trip on every poll.
+      readVisibleScreen: (ptyId) =>
+        this.headlessTerminals.has(ptyId)
+          ? this.readHeadlessVisibleTerminalState(ptyId).then(
+              (screen) => screen?.lines.join('\n') ?? null
+            )
+          : null,
+      resolve: (waiter, result) => this.terminalWaiters.resolve(waiter, result),
+      requestReattachedRepaint: (ptyId) => this.requestReattachedRepaint(ptyId),
+      confirmRestTitle: (ptyId, agent) => this.confirmReattachedRestTitle(ptyId, agent)
+    }
   )
 
+  protected ptyControllerGeneration = 0
   protected ptyController: RuntimePtyController | null = null
 
   protected readonly ptyLivenessVerdictByPtyId = new Map<

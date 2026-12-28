@@ -1,9 +1,9 @@
-import { openRoutedHttpLink } from '@/lib/http-link-destinations'
-import * as browserLinkOpen from './terminal-file-link-browser-open'
-import * as editorRevealFlash from '@/components/tab-group/editor-reveal-flash'
+import { openRoutedHttpLink } from '@/lib/browser/navigation/http-link-destinations'
+import * as browserLinkOpen from './links/files/terminal-file-link-browser-open'
+import * as editorRevealFlash from '@/components/tab-group/editor-reveal/editor-reveal-flash'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { activateAndRevealWorkspace } from '@/lib/worktree-activation'
-import { openDetectedFilePath } from './terminal-link-handlers'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import { openDetectedFilePath } from './links/files/terminal-file-open-routing'
 import { createTerminalLinkTestDoubles } from './terminal-link-handlers-test-fixtures'
 import {
   createDeferred,
@@ -35,20 +35,20 @@ vi.mock('@/store', () => ({
 
 vi.mock('sonner', () => ({ toast: { error: toastErrorMock } }))
 
-vi.mock('@/lib/language-detect', () => ({
+vi.mock('../../../../shared/editor-language/editor-language-detect', () => ({
   detectLanguage: () => 'plaintext'
 }))
 
-vi.mock('@/lib/worktree-activation', () => ({
+vi.mock('@/lib/workspace/activation/worktree-activation', () => ({
   activateAndRevealWorkspace: vi.fn(),
   activateAndRevealWorktree: vi.fn()
 }))
 
-vi.mock('@/lib/connection-context', () => ({
+vi.mock('@/lib/workspace/ownership/connection-context', () => ({
   getConnectionId: vi.fn(() => null)
 }))
 
-vi.mock('@/lib/runtime-workspace-file-route', () => ({
+vi.mock('@/lib/files/access/runtime-workspace-file-route', () => ({
   findWorkspaceFileRoute: findWorkspaceFileRouteMock
 }))
 

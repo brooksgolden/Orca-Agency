@@ -5,7 +5,7 @@ import { encodeClaudeProjectPath } from '../../shared/claude-project-path'
 import type {
   AiVaultPrepareSessionResumeArgs,
   AiVaultPrepareSessionResumeResult
-} from '../../shared/ai-vault-resume-preparation'
+} from '../../shared/ai-vault/resume/ai-vault-resume-preparation'
 
 /** Prepare only a closed chat; the original transcript remains intact if launch fails. */
 export async function prepareClaudeFolderResume(

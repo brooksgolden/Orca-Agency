@@ -12,10 +12,10 @@ import {
   Terminal
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import CommentMarkdown from '@/components/sidebar/CommentMarkdown'
-import { cn } from '@/lib/utils'
-import { isRunnableAutomationSchedule } from '../../../../shared/automation-schedule-parsing'
-import { formatUiAutomationSchedule } from './automation-schedule-label'
+import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
+import { cn } from '@/lib/class-names'
+import { isRunnableAutomationSchedule } from '../../../../shared/automations/scheduling/automation-schedule-parsing'
+import { formatUiAutomationSchedule } from './details/automation-schedule-label'
 import { translate } from '@/i18n/i18n'
 import { parseHermesOutput, type ParsedHermesSection } from './hermes-cron-output-parse'
 

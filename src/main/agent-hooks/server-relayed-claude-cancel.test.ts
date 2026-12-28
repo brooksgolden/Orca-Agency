@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RelayAgentHookServer } from '../../wsl-guest/agent-hook-server'
-import { AgentHookServer, _internals } from './server'
-import { buildBody, PANE } from './server.test-fixtures'
+import { RelayAgentHookServer } from '../../wsl-guest/agent-hooks/server/agent-hook-server'
+import { AgentHookServer, _internals } from './server/agent-hook-server'
+import { buildBody, PANE } from './server/testing/server.test-fixtures'
 import { hookAt, loadCapture, type CapturedHook } from './claude-cancel-capture.test-fixture'
 
 const { getCohortAtEmitMock, trackMock } = vi.hoisted(() => ({

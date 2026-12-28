@@ -204,7 +204,77 @@ describe('chat sidebar folder filters', () => {
     expect(items(settings, 'closed')[0]).toMatchObject({ collapsed: false })
   })
 
-  it('does not mistake a search result or only-open subset for an entirely Done folder', () => {
+  it('collapses visible Done chats when open-only hides unchecked folder history', () => {
+    const doneRows = [
+      ...['green-1', 'green-2'].map((id) =>
+        chatRow({ id, folder: 'ExampleLocal', tabId: id, state: 'done', completed: false })
+      ),
+      ...['white-1', 'white-2', 'white-3'].map((id) =>
+        chatRow({ id, folder: 'ExampleLocal', tabId: id, state: 'idle', completed: true })
+      ),
+      chatRow({ id: 'hidden-idle-history', folder: 'ExampleLocal', tabId: null, state: 'idle' })
+    ]
+    const state = chatState()
+    state.settings!.chatSidebar = {
+      groupBy: 'folder',
+      showOnlyOpenChats: true,
+      collapseFolders: { doneOpen: true, doneClosed: true }
+    }
+
+    const result = chatSidebarListItems(doneRows, state, '')
+
+    expect(result.find((item) => item.id === 'chat:folder:ExampleLocal')).toMatchObject({
+      collapsed: true,
+      doneFolder: 'ExampleLocal',
+      label: 'ExampleLocal (5)'
+    })
+    expect(result.filter((item) => item.kind === 'chat')).toHaveLength(0)
+  })
+
+  it('does not collapse an unchecked historical member when open-only is off', () => {
+    const doneOpen = chatRow({
+      id: 'done-open',
+      folder: 'ExampleLocal',
+      tabId: 'done-open',
+      state: 'done',
+      completed: false
+    })
+    const doneClosed = chatRow({
+      id: 'done-closed',
+      folder: 'ExampleLocal',
+      tabId: 'done-closed',
+      state: 'idle',
+      completed: true
+    })
+    const hiddenIdle = chatRow({
+      id: 'hidden-idle',
+      folder: 'ExampleLocal',
+      tabId: null,
+      state: 'idle',
+      completed: false
+    })
+    const state = chatState()
+    state.settings!.chatSidebar = {
+      groupBy: 'folder',
+      collapseFolders: { doneOpen: true, doneClosed: true }
+    }
+
+    const result = chatSidebarListItems([doneOpen, doneClosed, hiddenIdle], state, '')
+
+    expect(result.find((item) => item.id === 'chat:folder:ExampleLocal')).toMatchObject({
+      collapsed: false,
+      doneFolder: undefined,
+      label: 'ExampleLocal (3)'
+    })
+    expect(
+      result
+        .filter((item) => item.kind === 'chat')
+        .map((item) => item.id)
+        .sort()
+    ).toEqual(['done-closed', 'done-open', 'hidden-idle'])
+  })
+
+  it('does not mistake a search result for an entirely Done folder', () => {
     const state = chatState()
     const mixed = rows.map((row) => ({ ...row, folder: 'Acme' }))
     const result = chatSidebarListItems(

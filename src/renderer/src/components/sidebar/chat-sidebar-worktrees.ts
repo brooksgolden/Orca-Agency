@@ -1,7 +1,7 @@
 import {
   folderWorkspaceToWorktree,
   projectGroupIdFromRepoId
-} from '../../../../shared/folder-workspace-worktree'
+} from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 import type { Worktree } from '../../../../shared/worktree/types'
 import type { ChatSidebarState } from './chat-sidebar-types'
 import { basename } from '@/lib/path'

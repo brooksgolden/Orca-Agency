@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConnectPanePtySession } from './connect-pane-pty-session'
-import { runDeferredSessionReattachChoice } from './deferred-session-reattach-choice'
+import { runDeferredSessionReattachChoice } from './reattach/deferred-session-reattach-choice'
 
 /**
  * A workspace identity migration re-keys tabs but not live PTYs, which keep the id they were
@@ -19,17 +19,21 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock('@/store', () => ({ useAppStore: { getState: () => mocks.state } }))
-vi.mock('@/runtime/sync-runtime-graph', () => ({ scheduleRuntimeGraphSync: vi.fn() }))
-vi.mock('@/runtime/runtime-terminal-stream', () => ({
+vi.mock('@/runtime/sync-runtime-graph/graph-sync-scheduler', () => ({
+  scheduleRuntimeGraphSync: vi.fn()
+}))
+vi.mock('@/runtime/hosted-terminals/identity/remote-runtime-pty-owner', () => ({
   getRemoteRuntimePtyEnvironmentId: () => null
 }))
-vi.mock('../pty-dispatcher', () => ({ getEagerPtyBufferHandle: () => undefined }))
-vi.mock('./deferred-session-reattach-connect', () => ({
+vi.mock('../pty-transport/delivery/pty-dispatcher', () => ({
+  getEagerPtyBufferHandle: () => undefined
+}))
+vi.mock('./reattach/deferred-session-reattach-connect', () => ({
   startDeferredSessionReattach: mocks.startDeferredSessionReattach
 }))
 
-const OLD_ID = 'b3336966::C:/dev/claude/General::workspace:f23cd281'
-const NEW_ID = 'f63d7fa2::C:/dev/claude/Local Apps/Orca::workspace:f23cd281'
+const OLD_ID = 'b3336966::C:/dev/projects/General::workspace:f23cd281'
+const NEW_ID = 'f63d7fa2::C:/dev/projects/Local Apps/Orca::workspace:f23cd281'
 const LIVE_PTY = `${OLD_ID}@@867d8f22`
 const LEAF = '54554ce8-4673-4d11-bcad-1dabb5babc88'
 
@@ -39,18 +43,23 @@ function seedStore(args: {
   relocatedFromWorktreeIds?: string[]
 }) {
   mocks.state = {
+    repos: [],
+    terminalPaneStartsByPaneKey: {},
     tabsByWorktree: {
       [NEW_ID]: [
         {
           id: 'tab-1',
           ptyId: args.tabPtyId,
+          shellOverride: 'powershell.exe',
           worktreeId: NEW_ID,
           relocatedFromWorktreeIds: args.relocatedFromWorktreeIds
         }
       ]
     },
     ptyIdsByTabId: {},
-    worktreesByRepo: { repo: args.worktrees }
+    worktreesByRepo: {
+      repo: args.worktrees.map((worktree) => ({ ...worktree, path: worktree.id.split('::')[1] }))
+    }
   }
 }
 
@@ -58,6 +67,7 @@ function buildSession(restoredPtyId: string) {
   const transport = { attach: vi.fn(), getPtyId: vi.fn(() => null) }
   const startFreshSpawn = vi.fn()
   const session = {
+    cacheKey: 'tab-1:' + LEAF,
     pane: { id: 1 },
     transport,
     hadExistingPaneTransportAtConnect: false,
@@ -75,6 +85,7 @@ function buildSession(restoredPtyId: string) {
       tabId: 'tab-1',
       restoredLeafId: LEAF,
       restoredPtyIdByLeafId: { [LEAF]: restoredPtyId },
+      isVisibleRef: { current: true },
       paneTransportsRef: { current: new Map() },
       clearTabPtyId: vi.fn()
     }
@@ -102,7 +113,7 @@ describe('deferred session reattach choice', () => {
   it('still refuses a foreign workspace PTY and spawns fresh', () => {
     seedStore({ tabPtyId: null, worktrees: [{ id: NEW_ID, priorWorktreeIds: [OLD_ID] }] })
     const { session, transport, startFreshSpawn } = buildSession(
-      'other::C:/dev/claude/Personal@@867d8f22'
+      'other::C:/dev/projects/Personal@@867d8f22'
     )
 
     runDeferredSessionReattachChoice(session)

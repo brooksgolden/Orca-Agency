@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { OrchestrationDb } from './db'
-import { OrchestrationMailboxPointerDelivery } from './mailbox-pointer-delivery'
-import { OrchestrationMailboxPointerState } from './mailbox-pointer-state'
+import { OrchestrationDb } from './db/orchestration-db'
+import { OrchestrationMailboxPointerDelivery } from './mailbox/terminal-pointer/mailbox-pointer-delivery'
+import { OrchestrationMailboxPointerState } from './mailbox/terminal-pointer/mailbox-pointer-state'
 import { stageOrchestrationMailboxPointerPrompt } from './mailbox-pointer-stage-prompt'
 import { MAILBOX_POINTER_WRITE_ATTEMPTED } from './db/messages/mailbox-pointer-enter-state'
 
@@ -82,7 +82,7 @@ describe('Codex mailbox pointer prompt staging', () => {
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This isolated delivery fixture supplies only the mailbox ports exercised here.
         } as never)
 
-        delivery.deliver(terminal, { mailboxHandle, skipAbsenceProbe: true })
+        delivery.deliver(terminal, { mailboxHandle, skipTerminalProbe: true })
         await vi.waitFor(() => expect(db.getMessageById(message.id)?.delivered_at).not.toBeNull())
 
         expect(promptCalls).toHaveBeenCalledOnce()
@@ -129,7 +129,7 @@ describe('Codex mailbox pointer prompt staging', () => {
       supportsPromptDelivery: () => true
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This refusal fixture supplies only the staging ports used before any terminal write.
     } as never
-    state.setWatermark('run:one', 1, 'pty-1')
+    state.setWatermark('run:one', 1, 'pty-1', flight)
 
     stageOrchestrationMailboxPointerPrompt({
       deps,
@@ -194,7 +194,7 @@ describe('Codex mailbox pointer prompt staging', () => {
       getDb: () => ({ releaseMailboxPointerEnter, markMailboxPointerEnterAttempted: vi.fn() })
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This failure fixture supplies only the ports used by an ambiguous staged write.
     } as never
-    state.setWatermark('run:one', 1, 'pty-1')
+    state.setWatermark('run:one', 1, 'pty-1', flight)
 
     stageOrchestrationMailboxPointerPrompt({
       deps,

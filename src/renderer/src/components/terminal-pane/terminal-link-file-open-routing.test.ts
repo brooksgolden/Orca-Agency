@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { activateAndRevealWorkspace } from '@/lib/worktree-activation'
-import { getConnectionId } from '@/lib/connection-context'
-import { openDetectedFilePath } from './terminal-link-handlers'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import { getConnectionId } from '@/lib/workspace/ownership/connection-context'
+import { openDetectedFilePath } from './links/files/terminal-file-open-routing'
 import { createTerminalLinkTestDoubles } from './terminal-link-handlers-test-fixtures'
 import {
   createDeferred,
@@ -30,20 +30,20 @@ vi.mock('@/store', () => ({
   }
 }))
 
-vi.mock('@/lib/language-detect', () => ({
+vi.mock('../../../../shared/editor-language/editor-language-detect', () => ({
   detectLanguage: (filePath: string) => (filePath.endsWith('.md') ? 'markdown' : 'plaintext')
 }))
 
-vi.mock('@/lib/worktree-activation', () => ({
+vi.mock('@/lib/workspace/activation/worktree-activation', () => ({
   activateAndRevealWorkspace: vi.fn(),
   activateAndRevealWorktree: vi.fn()
 }))
 
-vi.mock('@/lib/connection-context', () => ({
+vi.mock('@/lib/workspace/ownership/connection-context', () => ({
   getConnectionId: vi.fn(() => null)
 }))
 
-vi.mock('@/lib/runtime-workspace-file-route', () => ({
+vi.mock('../../lib/files/access/runtime-workspace-file-route', () => ({
   findWorkspaceFileRoute: findWorkspaceFileRouteMock
 }))
 
@@ -251,7 +251,7 @@ describe('handleOscLink', () => {
 
       openDetectedFilePath('/tmp/src/main.ts', null, null, {
         ...deps,
-        terminalTabId: 'chat-terminal'
+        sourceTabId: 'chat-terminal'
       })
       await flushAsyncWork()
 
@@ -266,7 +266,7 @@ describe('handleOscLink', () => {
 
       openDetectedFilePath('/tmp/src/main.ts', null, null, {
         ...deps,
-        terminalTabId: 'chat-terminal'
+        sourceTabId: 'chat-terminal'
       })
       await flushAsyncWork()
 
@@ -283,7 +283,6 @@ describe('handleOscLink', () => {
 
       openDetectedFilePath('/tmp/src/main.ts', null, null, {
         ...deps,
-        terminalTabId: 'chat-terminal',
         sourceTabId: 'chat-terminal'
       })
       storeState.activeGroupIdByWorktree = { 'wt-1': markdownGroupId }
@@ -301,7 +300,7 @@ describe('handleOscLink', () => {
 
       openDetectedFilePath('/external/docs/readme.md', null, null, {
         ...deps,
-        terminalTabId: 'chat-terminal'
+        sourceTabId: 'chat-terminal'
       })
       await flushAsyncWork()
 
@@ -317,7 +316,7 @@ describe('handleOscLink', () => {
       const filePath = '/sibling/docs/SKILL.md'
       storeState.openFiles = [{ filePath, worktreeId: 'folder:notes', isDirty: false }]
 
-      openDetectedFilePath(filePath, null, null, { ...deps, terminalTabId: 'chat-terminal' })
+      openDetectedFilePath(filePath, null, null, { ...deps, sourceTabId: 'chat-terminal' })
       await flushAsyncWork()
 
       expect(findWorkspaceFileRouteMock).not.toHaveBeenCalled()

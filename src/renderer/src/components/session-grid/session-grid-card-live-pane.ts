@@ -1,5 +1,5 @@
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
-import { isTerminalLeafId, makePaneKey } from '../../../../shared/stable-pane-id'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
+import { isTerminalLeafId, makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 
 export type SessionGridCardLivePane = {
   /** The tab's live pty, or null while it is parked or still spawning. Never a guess. */

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { LOCAL_EXECUTION_HOST_ID, toSshExecutionHostId } from '../execution-host'
-import { loadWorkspaceLayout } from './workspace-layout-load'
-import { localDesktopSession } from './workspace-layout-profile.test-fixture'
-import { publishWorkspaceLayout } from './workspace-layout-published'
-import { nameBasedLoadContext } from './workspace-layout-minted-ids'
-import { checkLayoutRoundTrip } from './workspace-layout-round-trip-check'
-import { GIT_KEY, leaf } from './workspace-layout-session.test-fixture'
+import { LOCAL_EXECUTION_HOST_ID, toSshExecutionHostId } from '../execution-host/execution-host'
+import { loadWorkspaceLayout } from './persistence/workspace-layout-load'
+import { localDesktopSession } from './persistence/workspace-layout-profile.test-fixture'
+import { publishWorkspaceLayout } from './published-layout/workspace-layout-published'
+import { nameBasedLoadContext } from './persistence/workspace-layout-minted-ids'
+import { checkLayoutRoundTrip } from './persistence/workspace-layout-round-trip-check'
+import { GIT_KEY, leaf } from './persistence/workspace-layout-session.test-fixture'
 
 function published() {
   const { layout } = loadWorkspaceLayout(
@@ -102,11 +102,7 @@ describe('checkLayoutRoundTrip', () => {
       findings: [],
       firstLoadChanges: {}
     })
-    const { layout } = loadWorkspaceLayout(
-      LOCAL_EXECUTION_HOST_ID,
-      session,
-      nameBasedLoadContext()
-    )
+    const { layout } = loadWorkspaceLayout(LOCAL_EXECUTION_HOST_ID, session, nameBasedLoadContext())
     expect(
       publishWorkspaceLayout(layout.workspaces[GIT_KEY]!, LOCAL_EXECUTION_HOST_ID).tabs.find(
         (tab) => tab.entityId === 'term-agent'

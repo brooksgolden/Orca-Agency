@@ -5,8 +5,11 @@ import path from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
-import { findBrokenReadmeLinks, main } from './check-readme-local-links.mjs'
-import { LINT_STEPS } from './run-lint.mjs'
+import {
+  findBrokenReadmeLinks,
+  main
+} from './static-analysis/repository-layout/check-readme-local-links.mjs'
+import { LINT_STEPS } from './preflight/changed-checks/run-lint.mjs'
 
 const projectDir = path.resolve(import.meta.dirname, '../..')
 const tempDirs = []

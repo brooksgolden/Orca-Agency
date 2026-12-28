@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { AUTOMATION_ORPHAN_ISSUES } from '../shared/automation-list-scope'
+import { AUTOMATION_ORPHAN_ISSUES } from '../shared/automations/ownership/automation-list-scope'
 import type { Automation } from '../shared/automations-types'
-import { formatAutomationList, formatAutomationShow } from './automation-format'
+import { formatAutomationList, formatAutomationShow } from './automations/automation-format'
 
 function automation(overrides: Partial<Automation> = {}): Automation {
   return {
@@ -32,6 +32,16 @@ function automation(overrides: Partial<Automation> = {}): Automation {
 }
 
 describe('formatAutomationShow reports the host the authority projects', () => {
+  it('labels script-only prechecks as the action with no agent dispatch', () => {
+    const output = formatAutomationShow({
+      automation: automation({
+        precheck: { command: 'cleanup --orca-precheck', timeoutSeconds: 60, only: true }
+      })
+    })
+
+    expect(output).toContain('script-only, no agent dispatch')
+  })
+
   it('distinguishes a live SSH host from a replaced one by its incarnation', () => {
     const live = formatAutomationShow({
       automation: automation(),

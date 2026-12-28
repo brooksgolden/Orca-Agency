@@ -1,57 +1,49 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadUpdaterModule, warmUpdaterModule } from './updater-test-module-loader'
+﻿import { EventEmitter } from 'node:events'
+import { describe, expect, it, vi } from 'vitest'
 
-const { autoUpdaterMock, powerMonitorOnMock, fetchNudgeMock, moduleFactories, resetUpdaterMocks } =
-  await vi.hoisted(async () => (await import('./updater-test-harness')).createUpdaterMocks())
-
-vi.mock('electron', () => moduleFactories.electron())
-vi.mock('electron-updater', () => moduleFactories.electronUpdater())
-vi.mock('./electron-updater-loader', () => moduleFactories.electronUpdaterLoader())
-vi.mock('./linux-update-package-type', () => moduleFactories.linuxUpdatePackageType())
-vi.mock('./updater-lifecycle-diagnostics', () => moduleFactories.updaterLifecycleDiagnostics())
-vi.mock('./updater-changelog', () => moduleFactories.updaterChangelog())
-vi.mock('./updater-nudge', () => moduleFactories.updaterNudge())
-vi.mock('./update-install-exit-watchdog', () => moduleFactories.updateInstallExitWatchdog())
-vi.mock('./updater-prerelease-feed', () => moduleFactories.updaterPrereleaseFeed())
-vi.mock('./local-builds/local-build-switch', () => moduleFactories.localBuildSwitch())
-vi.mock('./local-builds/local-build-feed-server', () => moduleFactories.localBuildFeedServer())
+const { load, fetchNudge, fetchNewerReleaseTagsWithReadiness } = vi.hoisted(() => ({
+  load: vi.fn(() => {
+    throw new Error('ARM64 must never load the upstream updater')
+  }),
+  fetchNudge: vi.fn(),
+  fetchNewerReleaseTagsWithReadiness: vi.fn()
+}))
+vi.mock('electron', () => ({
+  app: Object.assign(new EventEmitter(), { isPackaged: true, getVersion: () => '1.4.1074' }),
+  powerMonitor: new EventEmitter(),
+  autoUpdater: new EventEmitter(),
+  session: { fromPartition: vi.fn() }
+}))
+vi.mock('./updater/electron-updater-loader', () => ({ loadElectronAutoUpdater: load }))
 vi.mock('./updater/windows-arm64-update-policy', () => ({
   hasCompatibleDesktopUpdateFeed: () => false
 }))
+vi.mock('./updater/nudges/nudge-campaign', async (original) => ({
+  ...(await original<object>()),
+  fetchNudge
+}))
+vi.mock('./updater/releases/updater-prerelease-feed', async (original) => ({
+  ...(await original<object>()),
+  fetchNewerReleaseTagsWithReadiness
+}))
+vi.mock('./updater/updater-lifecycle-diagnostics', () => ({ recordUpdaterLifecycle: vi.fn() }))
 
-warmUpdaterModule()
+import { UpdaterSetup } from './updater/lifecycle/updater-setup'
 
-describe('reviewed weekly desktop updates', () => {
-  beforeEach(() => {
-    resetUpdaterMocks()
-  })
-
-  it('keeps checks, downloads and installs quiet without accessing an incompatible feed', async () => {
-    const send = vi.fn()
-    const updater = await loadUpdaterModule()
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The updater only reads webContents.send from this window double.
-    updater.setupAutoUpdater({ webContents: { send } } as never)
+describe('reviewed manual desktop updates', () => {
+  it('keeps checks, downloads and installs quiet without accessing an incompatible feed', () => {
+    const updater = new UpdaterSetup()
+    updater.setupAutoUpdater(null)
     updater.checkForUpdates()
     updater.checkForUpdatesFromMenu()
     updater.downloadUpdate()
-    updater.quitAndInstall()
-
+    expect(updater.quitAndInstall('manual')).toEqual({
+      accepted: false,
+      reason: 'unsupported-install'
+    })
     expect(updater.getUpdateStatus()).toEqual({ state: 'idle' })
-    expect(
-      send.mock.calls.every(
-        ([channel, status]) =>
-          channel === 'updater:quitAndInstallAborted' ||
-          (channel === 'updater:status' && status.state === 'idle')
-      )
-    ).toBe(true)
-    expect(
-      send.mock.calls.filter(([channel]) => channel === 'updater:quitAndInstallAborted')
-    ).toEqual([['updater:quitAndInstallAborted']])
-    expect(autoUpdaterMock.setFeedURL).not.toHaveBeenCalled()
-    expect(autoUpdaterMock.checkForUpdates).not.toHaveBeenCalled()
-    expect(autoUpdaterMock.downloadUpdate).not.toHaveBeenCalled()
-    expect(autoUpdaterMock.quitAndInstall).not.toHaveBeenCalled()
-    expect(fetchNudgeMock).not.toHaveBeenCalled()
-    expect(powerMonitorOnMock).not.toHaveBeenCalled()
+    expect(load).not.toHaveBeenCalled()
+    expect(fetchNudge).not.toHaveBeenCalled()
+    expect(fetchNewerReleaseTagsWithReadiness).not.toHaveBeenCalled()
   })
 })

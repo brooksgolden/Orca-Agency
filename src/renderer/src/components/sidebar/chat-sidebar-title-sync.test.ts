@@ -1,9 +1,10 @@
+import { AcceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { createGlobalSettingsFixture } from '../../../../shared/global-settings-test-fixture'
+import { createGlobalSettingsFixture } from '../../../../shared/settings/global-settings-test-fixture'
 import { chatRow, chatState, chatTab, chatWorktree } from './chat-sidebar-test-fixtures'
-import { createTestStore, seedStore } from '@/store/slices/store-test-helpers'
+import { createTestStore, seedStore } from '@/store/testing/app-store-test-fixture'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import {
   setChatSidebarTitle,
   syncChatSidebarTabTitles,
@@ -136,7 +137,9 @@ it('keeps sibling conversations distinct and cannot alternate their names on one
       ]
     })
   )
-  store.setState({ agentStatusByPaneKey: entries })
+  store.setState({
+    agentStatusByPaneKey: new AcceptedAgentStatuses(new Map(Object.entries(entries)))
+  })
   const rows = buildChatSidebarRows(store.getState(), [], 10_000).filter((row) => row.tabId === 'a')
   expect(rows).toHaveLength(2)
   await setChatSidebarTitle(rows[0], 'First task')

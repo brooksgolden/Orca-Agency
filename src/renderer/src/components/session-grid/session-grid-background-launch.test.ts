@@ -2,14 +2,14 @@
 import {
   makeRepo as makeGridTestRepo,
   makeWorktree as makeGridTestWorktree
-} from '@/components/worktree-jump-palette-test-fixtures'
-import { makeTerminalTab as makeGridTestTerminalTab } from '@/store/slices/worktrees-slice-test-fixtures'
+} from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
+import { makeTab as makeGridTestTerminalTab } from '@/store/terminals/testing/terminal-tab.test-fixture'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { useAppStore } from '@/store'
-import { launchAgentInNewTab } from '@/lib/launch-agent-in-new-tab'
+import { launchAgentInNewTab } from '../../lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
 import { launchSessionGridTab } from './session-grid-launch-actions'
-import { installAgentIdleWorkingHandlers } from '@/components/terminal-pane/pty-connection/agent-idle-working-handlers'
+import { initializePaneConnectionContext } from '@/components/terminal-pane/pty-connection/pane-connection-context'
 import type { ConnectPanePtySession } from '@/components/terminal-pane/pty-connection/connect-pane-pty-session'
 
 /**
@@ -139,7 +139,7 @@ describe('launching from the session grid', () => {
           requestId: 'background-host-launch',
           agent: 'claude',
           worktreeId: TARGET_WT,
-          executionHostId: host,
+          selectedExecutionHostId: host,
           activate: false
         })
       }
@@ -155,9 +155,9 @@ describe('launching from the session grid', () => {
         deps: { tabId, worktreeId: TARGET_WT },
         cacheKey: `${tabId}:pane`
       } as unknown as ConnectPanePtySession
-      installAgentIdleWorkingHandlers(session)
+      initializePaneConnectionContext(session)
       expect(session.terminalOwnerUnresolved).toBe(false)
-      expect(session.connectionId).toBe(connection)
+      expect(session.unservedSshTargetId).toBe(connection)
       expect(session.runtimeEnvironmentId).toBe(runtime)
       expect(session.worktree?.hostId).toBe(host)
     }

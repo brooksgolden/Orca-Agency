@@ -2,7 +2,7 @@
 import {
   makeRepo as makeGridTestRepo,
   makeWorktree as makeGridTestWorktree
-} from '@/components/worktree-jump-palette-test-fixtures'
+} from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
 
 /**
  * The two new axes as the user meets them: a state chip has to reflow the grid, not
@@ -14,13 +14,14 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ReactVirtual from '@tanstack/react-virtual'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { useAppStore } from '@/store'
+import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import SessionsGridPage from './SessionsGridPage'
-import { SortableTabContextMenu } from '../tab-bar/SortableTabContextMenu'
+import { SortableTabContextMenu } from '../tab-bar/terminal-tabs/SortableTabContextMenu'
 import { livePtyIdsFor } from './session-grid-test-live-ptys'
-import { resetTerminalTabActivityFlagsCacheForTest } from '@/components/tab-bar/terminal-tab-activity-status'
 import { sessionGridVisibilityActionLabel } from './session-grid-visibility-labels'
-import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
 
 vi.mock('@tanstack/react-virtual', async (importOriginal) => ({
   ...(await importOriginal<typeof ReactVirtual>()),
@@ -36,7 +37,7 @@ vi.mock('@tanstack/react-virtual', async (importOriginal) => ({
     measure: () => {}
   })
 }))
-vi.mock('../dashboard-popout/AgentTerminalPreview', () => ({
+vi.mock('../dashboard/terminal-preview/AgentTerminalPreview', () => ({
   AgentTerminalPreview: ({ ptyId }: { ptyId: string }) => (
     <div data-testid="mock-terminal-preview" data-pty-id={ptyId} />
   )
@@ -103,7 +104,7 @@ function seedCards(count: number, statuses: Record<number, 'blocked' | 'working'
         }
       ])
     ),
-    agentStatusByPaneKey: Object.fromEntries(
+    agentStatusByPaneKey: acceptedAgentStatuses(
       Object.entries(statuses).map(([index, state]) => {
         const paneKey = `tab-${index}:${LEAVES[Number(index)]}`
         return [paneKey, entry(paneKey, state)]
@@ -154,7 +155,6 @@ describe('session grid filter and hide', () => {
       return 0
     })
     vi.stubGlobal('cancelAnimationFrame', () => {})
-    resetTerminalTabActivityFlagsCacheForTest()
   })
 
   afterEach(() => {
@@ -286,7 +286,17 @@ describe('session grid filter and hide', () => {
     // it, so two claude agents working collapse to one glyph and a +1.
     expect(cluster.querySelectorAll('[aria-label="Working"]')).toHaveLength(1)
     expect(cluster.querySelectorAll('[aria-label="Blocked"]')).toHaveLength(1)
-    expect(cluster.querySelectorAll('svg')).toHaveLength(2)
+    // The blocked dot is itself a question svg, so count the provider glyphs apart from every svg
+    // that sits inside a labelled state dot.
+    expect(cluster.querySelectorAll('[aria-label="Blocked"] svg')).toHaveLength(1)
+    const insideStateDot = (svg: Element): boolean => {
+      const labelled = svg.closest('[aria-label]')
+      return labelled !== null && cluster.contains(labelled)
+    }
+    const providerGlyphs = [...cluster.querySelectorAll('svg')].filter(
+      (svg) => !insideStateDot(svg)
+    )
+    expect(providerGlyphs).toHaveLength(2)
     expect(cluster).toHaveTextContent('+1')
   })
 
@@ -315,7 +325,15 @@ describe('session grid filter and hide', () => {
       onSetTabColor: () => {},
       onTogglePin: () => {}
     }
-    const menu = render(<SortableTabContextMenu {...menuProps} />)
+    // The menu's content needs a ContextMenu root, mounted open the way SortableTab renders it.
+    const menu = render(
+      <ContextMenu open modal={false} onOpenChange={() => {}}>
+        <ContextMenuTrigger asChild>
+          <span>Session 0</span>
+        </ContextMenuTrigger>
+        <SortableTabContextMenu {...menuProps} />
+      </ContextMenu>
+    )
     const menuItem = (): HTMLElement => menu.getByTestId('tab-context-menu-grid-visibility')
 
     expect(menuItem()).toHaveTextContent(sessionGridVisibilityActionLabel(false))

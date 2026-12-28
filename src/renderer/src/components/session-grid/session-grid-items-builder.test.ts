@@ -1,15 +1,15 @@
+import { AcceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import {
   makeRepo as makeGridTestRepo,
   makeWorktree as makeGridTestWorktree
-} from '@/components/worktree-jump-palette-test-fixtures'
-import { makeTerminalTab as makeGridTestTerminalTab } from '@/store/slices/worktrees-slice-test-fixtures'
-import { beforeEach, describe, expect, it } from 'vitest'
+} from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
+import { makeTab as makeGridTestTerminalTab } from '@/store/terminals/testing/terminal-tab.test-fixture'
+import { describe, expect, it } from 'vitest'
 import { buildSessionGridListing, type SessionGridItemsState } from './session-grid-items-builder'
 import { createSessionGridItemReuseCache } from './session-grid-item-reuse-cache'
 import { buildSessionGridWorktreeCatalog } from './session-grid-worktree-catalog'
-import { resetTerminalTabActivityFlagsCacheForTest } from '@/components/tab-bar/terminal-tab-activity-status'
-import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 
 const LEAF_A = '11111111-1111-4111-8111-111111111111'
 const LEAF_B = '22222222-2222-4222-8222-222222222222'
@@ -93,11 +93,15 @@ function makeBucketState(overrides: Partial<SessionGridItemsState> = {}): Sessio
       'tab-c': ['pty-c'],
       'tab-d': ['pty-d']
     },
-    agentStatusByPaneKey: {
-      [`tab-a:${LEAF_A}`]: statusEntry(`tab-a:${LEAF_A}`, 'blocked', now),
-      [`tab-b:${LEAF_B}`]: statusEntry(`tab-b:${LEAF_B}`, 'working', now),
-      [`tab-c:${LEAF_C}`]: statusEntry(`tab-c:${LEAF_C}`, 'done', now)
-    },
+    agentStatusByPaneKey: new AcceptedAgentStatuses(
+      new Map(
+        Object.entries({
+          [`tab-a:${LEAF_A}`]: statusEntry(`tab-a:${LEAF_A}`, 'blocked', now),
+          [`tab-b:${LEAF_B}`]: statusEntry(`tab-b:${LEAF_B}`, 'working', now),
+          [`tab-c:${LEAF_C}`]: statusEntry(`tab-c:${LEAF_C}`, 'done', now)
+        })
+      )
+    ),
     agentStatusEpoch: 1,
     ...overrides
   })
@@ -122,7 +126,7 @@ function makeState(overrides: Partial<SessionGridItemsState> = {}): SessionGridI
       }
     },
     ptyIdsByTabId: { 'tab-a': ['pty-a'], 'tab-b': ['pty-b'] },
-    agentStatusByPaneKey: {},
+    agentStatusByPaneKey: new AcceptedAgentStatuses(new Map(Object.entries({}))),
     agentStatusEpoch: 0,
     runtimePaneTitlesByTabId: {},
     unreadTerminalTabs: {},
@@ -138,20 +142,19 @@ function makeState(overrides: Partial<SessionGridItemsState> = {}): SessionGridI
 }
 
 describe('buildSessionGridListing', () => {
-  beforeEach(() => {
-    resetTerminalTabActivityFlagsCacheForTest()
-  })
-
   it('keeps the object of a card an agent-status burst did not touch', () => {
     const cache = createSessionGridItemReuseCache()
     const before = buildSessionGridListing(makeState(), catalog, cache)
     const [cardA, cardB] = before.allItems
 
     // A burst that only moves tab-b: a new status map, a new epoch, same tab-a.
-    resetTerminalTabActivityFlagsCacheForTest()
     const after = buildSessionGridListing(
       makeState({
-        agentStatusByPaneKey: { [`tab-b:${LEAF_B}`]: workingEntry(`tab-b:${LEAF_B}`, Date.now()) },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(
+            Object.entries({ [`tab-b:${LEAF_B}`]: workingEntry(`tab-b:${LEAF_B}`, Date.now()) })
+          )
+        ),
         agentStatusEpoch: 1
       }),
       catalog,
@@ -222,10 +225,6 @@ describe('buildSessionGridListing', () => {
 })
 
 describe('state-filter axis', () => {
-  beforeEach(() => {
-    resetTerminalTabActivityFlagsCacheForTest()
-  })
-
   it('paints every card in the bucket it says it has, and no other', () => {
     const listing = buildSessionGridListing(makeBucketState(), catalog)
     expect(listing.allItems.map((i) => i.dotState)).toEqual([
@@ -244,7 +243,6 @@ describe('state-filter axis', () => {
       ['done', 'tab-c'],
       ['idle', 'tab-d']
     ] as const) {
-      resetTerminalTabActivityFlagsCacheForTest()
       const listing = buildSessionGridListing(
         makeBucketState({ sessionsGridStateFilter: filter }),
         catalog
@@ -276,10 +274,6 @@ describe('state-filter axis', () => {
 })
 
 describe('hidden cards', () => {
-  beforeEach(() => {
-    resetTerminalTabActivityFlagsCacheForTest()
-  })
-
   it('drops a hidden card from items while leaving the drag order intact', () => {
     const before = buildSessionGridListing(makeState(), catalog)
     expect(before.items.map((i) => i.tabId)).toEqual(['tab-a', 'tab-b'])
@@ -312,8 +306,6 @@ describe('hidden cards', () => {
     )
     expect(hidden.stateCounts.working).toBe(0)
     expect(hidden.items.map((i) => i.tabId)).not.toContain('tab-b')
-
-    resetTerminalTabActivityFlagsCacheForTest()
     const revealed = buildSessionGridListing(
       makeBucketState({ sessionsGridHiddenTabIds: ['tab-b'], revealHidden: true }),
       catalog
@@ -362,8 +354,6 @@ describe('hidden cards', () => {
       catalog
     )
     expect(revealed.items.map((i) => i.tabId)).toContain('tab-b')
-
-    resetTerminalTabActivityFlagsCacheForTest()
     // tab-c is `done` and never hidden: the state chip still owns every card the user kept.
     const notRevealed = buildSessionGridListing(
       makeBucketState({
@@ -390,8 +380,6 @@ describe('hidden cards', () => {
     expect(listing.filterOptions.find((o) => o.id === 'all')?.count).toBe(2)
     expect(listing.filterOptions.find((o) => o.id === 'wt-1')?.count).toBe(1)
     expect(listing.filterOptions.find((o) => o.id === 'wt-2')?.count).toBe(1)
-
-    resetTerminalTabActivityFlagsCacheForTest()
     const revealed = buildSessionGridListing({ ...state, revealHidden: true }, catalog)
     expect(revealed.items).toHaveLength(3)
     expect(revealed.filterOptions.find((o) => o.id === 'all')?.count).toBe(3)
@@ -416,17 +404,15 @@ describe('hidden cards', () => {
 })
 
 describe('chip identity across a burst', () => {
-  beforeEach(() => {
-    resetTerminalTabActivityFlagsCacheForTest()
-  })
-
   it('hands back the same chips and tallies when nothing moved', () => {
     const cache = createSessionGridItemReuseCache()
     const before = buildSessionGridListing(makeState(), catalog, cache)
-    resetTerminalTabActivityFlagsCacheForTest()
     // A burst that replaces the status map and bumps the epoch without moving a card.
     const after = buildSessionGridListing(
-      makeState({ agentStatusByPaneKey: {}, agentStatusEpoch: 1 }),
+      makeState({
+        agentStatusByPaneKey: new AcceptedAgentStatuses(new Map(Object.entries({}))),
+        agentStatusEpoch: 1
+      }),
       catalog,
       cache
     )
@@ -437,10 +423,13 @@ describe('chip identity across a burst', () => {
   it('lets go of them the moment a count actually changes', () => {
     const cache = createSessionGridItemReuseCache()
     const before = buildSessionGridListing(makeState(), catalog, cache)
-    resetTerminalTabActivityFlagsCacheForTest()
     const after = buildSessionGridListing(
       makeState({
-        agentStatusByPaneKey: { [`tab-b:${LEAF_B}`]: workingEntry(`tab-b:${LEAF_B}`, Date.now()) },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(
+            Object.entries({ [`tab-b:${LEAF_B}`]: workingEntry(`tab-b:${LEAF_B}`, Date.now()) })
+          )
+        ),
         agentStatusEpoch: 1
       }),
       catalog,
@@ -457,10 +446,6 @@ describe('chip identity across a burst', () => {
  * finished turn but loses to anything live, and these pin that on the grid's own path.
  */
 describe('attention badge', () => {
-  beforeEach(() => {
-    resetTerminalTabActivityFlagsCacheForTest()
-  })
-
   it('rings the bell for a tab marked unread', () => {
     const listing = buildSessionGridListing(
       makeState({ unreadTerminalTabs: { 'tab-a': true } }),
@@ -485,10 +470,14 @@ describe('attention badge', () => {
     const now = Date.now()
     const listing = buildSessionGridListing(
       makeState({
-        agentStatusByPaneKey: {
-          [`tab-a:${LEAF_A}`]: workingEntry(`tab-a:${LEAF_A}`, now),
-          [`tab-b:${LEAF_B}`]: statusEntry(`tab-b:${LEAF_B}`, 'blocked', now)
-        },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(
+            Object.entries({
+              [`tab-a:${LEAF_A}`]: workingEntry(`tab-a:${LEAF_A}`, now),
+              [`tab-b:${LEAF_B}`]: statusEntry(`tab-b:${LEAF_B}`, 'blocked', now)
+            })
+          )
+        ),
         agentStatusEpoch: 1,
         unreadTerminalTabs: { 'tab-a': true, 'tab-b': true }
       }),
@@ -503,7 +492,11 @@ describe('attention badge', () => {
     const now = Date.now()
     const listing = buildSessionGridListing(
       makeState({
-        agentStatusByPaneKey: { [`tab-a:${LEAF_A}`]: statusEntry(`tab-a:${LEAF_A}`, 'done', now) },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(
+            Object.entries({ [`tab-a:${LEAF_A}`]: statusEntry(`tab-a:${LEAF_A}`, 'done', now) })
+          )
+        ),
         agentStatusEpoch: 1,
         unreadTerminalTabs: { 'tab-a': true }
       }),
@@ -517,7 +510,6 @@ describe('attention badge', () => {
     const cache = createSessionGridItemReuseCache()
     const before = buildSessionGridListing(makeState(), catalog, cache)
     const [cardA, cardB] = before.allItems
-    resetTerminalTabActivityFlagsCacheForTest()
     const after = buildSessionGridListing(
       makeState({ unreadTerminalTabs: { 'tab-b': true } }),
       catalog,
@@ -535,15 +527,15 @@ describe('attention badge', () => {
  * fail first and say so.
  */
 describe('attention and the state buckets are different questions', () => {
-  beforeEach(() => {
-    resetTerminalTabActivityFlagsCacheForTest()
-  })
-
   it('leaves an unread card in the bucket its dot state names', () => {
     const now = Date.now()
     const listing = buildSessionGridListing(
       makeState({
-        agentStatusByPaneKey: { [`tab-a:${LEAF_A}`]: statusEntry(`tab-a:${LEAF_A}`, 'done', now) },
+        agentStatusByPaneKey: new AcceptedAgentStatuses(
+          new Map(
+            Object.entries({ [`tab-a:${LEAF_A}`]: statusEntry(`tab-a:${LEAF_A}`, 'done', now) })
+          )
+        ),
         agentStatusEpoch: 1,
         unreadTerminalTabs: { 'tab-a': true, 'tab-b': true }
       }),
@@ -558,7 +550,11 @@ describe('attention and the state buckets are different questions', () => {
   it('keeps a finished card in `done` after it has been seen', () => {
     const now = Date.now()
     const seen = makeState({
-      agentStatusByPaneKey: { [`tab-a:${LEAF_A}`]: statusEntry(`tab-a:${LEAF_A}`, 'done', now) },
+      agentStatusByPaneKey: new AcceptedAgentStatuses(
+        new Map(
+          Object.entries({ [`tab-a:${LEAF_A}`]: statusEntry(`tab-a:${LEAF_A}`, 'done', now) })
+        )
+      ),
       agentStatusEpoch: 1
     })
     const listing = buildSessionGridListing(seen, catalog)
@@ -572,10 +568,6 @@ describe('attention and the state buckets are different questions', () => {
 })
 
 describe('buildSessionGridListing execution hosts', () => {
-  beforeEach(() => {
-    resetTerminalTabActivityFlagsCacheForTest()
-  })
-
   it('resolves cold cards against their own host when workspace ids collide', () => {
     const multiHostCatalog = buildSessionGridWorktreeCatalog({
       repos: [

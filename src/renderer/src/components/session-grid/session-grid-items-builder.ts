@@ -4,17 +4,20 @@ import {
   resolveTerminalTabAttentionBadge,
   terminalTabActivityToAgentDotState,
   terminalTabHasUnreadActivity
-} from '@/components/tab-bar/terminal-tab-activity-status'
+} from '@/components/tab-bar/terminal-tabs/terminal-tab-activity-status'
 import type {
   SessionGridFilter,
   SessionGridItem,
   SessionGridStateFilter
 } from '../../../../shared/session-grid-types'
 import { resolveRemoteExecutionHostKind } from '@/lib/workspace-execution-host'
-import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
-import { getPtyExecutionHost } from '../../../../shared/terminal-execution-host'
-import { resolveTerminalTabTitle } from '../../../../shared/tab-title-resolution'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
+import { getPtyExecutionHost } from '../../../../shared/terminal/pty/lifecycle/terminal-execution-host'
+import { resolveTerminalTabTitle } from '../../../../shared/workspace-layout/tab-groups/tab-title-resolution'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 import { sessionGridBucket } from './session-grid-bucket'
 import { resolveSessionGridCardLivePane } from './session-grid-card-live-pane'
 import { extractContextPercent } from './session-grid-context-percent'

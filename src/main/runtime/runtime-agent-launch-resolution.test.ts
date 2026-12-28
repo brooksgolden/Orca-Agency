@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveBareAgentLaunchCommand } from './runtime-agent-launch-resolution'
+import { resolveBareAgentLaunchCommand } from './terminal/launch/runtime-agent-launch-resolution'
 
 describe('resolveBareAgentLaunchCommand', () => {
   it('recognizes both saved and new Codex commands on local Windows', () => {

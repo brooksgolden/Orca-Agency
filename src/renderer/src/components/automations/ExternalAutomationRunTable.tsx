@@ -4,19 +4,19 @@ import { AlertCircle, ChevronLeft, ChevronRight, FileText, Loader2 } from 'lucid
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import type {
   ExternalAutomationJob,
   ExternalAutomationManager,
   ExternalAutomationRun
-} from '../../../../shared/automations-types'
-import type { ExternalAutomationScope } from './external-automation-scope-client'
-import { externalAutomationScopeKey } from './external-automation-scope-keys'
+} from '../../../../shared/automations/external/external-automation'
+import type { ExternalAutomationScope } from './external/external-automation-scope-client'
+import { externalAutomationScopeKey } from './external/external-automation-scope-keys'
 import {
   formatExternalDate,
   getExternalRunStatusLabel,
   getExternalRunStatusVariant
-} from './external-automation-display'
+} from './external/external-automation-display'
 import {
   createExternalAutomationRunTableState,
   resolveExternalAutomationFetchedRuns,

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const { writeStartupDiagnosticLineMock } = vi.hoisted(() => ({
   writeStartupDiagnosticLineMock: vi.fn()
 }))
-vi.mock('../startup/startup-diagnostics', () => ({
+vi.mock('../startup/diagnostics/startup-diagnostics', () => ({
   writeStartupDiagnosticLine: writeStartupDiagnosticLineMock
 }))
 

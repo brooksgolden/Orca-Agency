@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
 import { chatSidebarListItems } from './chat-sidebar-groups'
 import { chatSidebarPreferencePatch, chatCompletionEdit } from './chat-sidebar-identity'
@@ -78,16 +78,21 @@ describe('resident copies of a provider session', () => {
     const paneB = makePaneKey('a', '88888888-8888-4888-8888-888888888888')
     const state = chatState({ tabsByWorktree: { [chatWorktree.id]: [tab('a')] } })
     for (const paneKey of [paneA, paneB]) {
-      state.agentStatusByPaneKey[paneKey] = {
-        paneKey,
-        state: 'done',
-        stateStartedAt: 3_000,
-        updatedAt: 3_000,
-        stateHistory: [],
-        prompt: 'Client work',
-        agentType: 'claude',
-        providerSession: { key: 'session_id', id: 'shared' }
-      }
+      state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([
+        [
+          paneKey,
+          {
+            paneKey,
+            state: 'done',
+            stateStartedAt: 3_000,
+            updatedAt: 3_000,
+            stateHistory: [],
+            prompt: 'Client work',
+            agentType: 'claude',
+            providerSession: { key: 'session_id', id: 'shared' }
+          }
+        ]
+      ])
     }
     const rows = buildChatSidebarRows(state, [session], 10_000)
     expect(rows.map((row) => row.paneKey).sort()).toEqual([paneA, paneB].sort())
@@ -107,24 +112,30 @@ describe('resident copies of a provider session', () => {
     const state = chatState({ tabsByWorktree: { [chatWorktree.id]: [tab('a'), tab('b')] } })
     for (const id of ['a', 'b']) {
       const paneKey = makePaneKey(id, '77777777-7777-4777-8777-777777777777')
-      state.agentStatusByPaneKey[paneKey] = {
-        paneKey,
-        state: 'done',
-        stateStartedAt: 3_000,
-        updatedAt: 3_000,
-        stateHistory: [],
-        prompt: 'Client work',
-        agentType: 'claude',
-        providerSession: { key: 'session_id', id: 'shared' }
-      }
+      state.agentStatusByPaneKey = state.agentStatusByPaneKey.replace([
+        [
+          paneKey,
+          {
+            paneKey,
+            state: 'done',
+            stateStartedAt: 3_000,
+            updatedAt: 3_000,
+            stateHistory: [],
+            prompt: 'Client work',
+            agentType: 'claude',
+            providerSession: { key: 'session_id', id: 'shared' }
+          }
+        ]
+      ])
     }
     const identities = () =>
       Object.fromEntries(
         buildChatSidebarRows(state, [session], 10_000).map((row) => [row.tabId, row.id])
       )
     const before = identities()
-    const second =
-      state.agentStatusByPaneKey[makePaneKey('b', '77777777-7777-4777-8777-777777777777')]
+    const second = state.agentStatusByPaneKey.get(
+      makePaneKey('b', '77777777-7777-4777-8777-777777777777')
+    )!
     second.state = 'working'
     second.stateStartedAt = 8_000
     expect(identities()).toEqual(before)

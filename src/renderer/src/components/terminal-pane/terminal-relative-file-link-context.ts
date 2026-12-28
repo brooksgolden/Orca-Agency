@@ -3,26 +3,26 @@ import {
   extractTerminalFileLinkReadings,
   resolveTerminalFileLink,
   type ParsedTerminalFileLink
-} from '../../../../shared/terminal-links'
+} from '../../../../shared/terminal/links/terminal-links'
 import {
   joinAbsolutePath,
   normalizeAbsolutePath
-} from '../../../../shared/terminal-path-normalization'
-import { isRemoteRuntimeFileOperation } from '@/runtime/runtime-file-routing'
-import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client-types'
-import { mapTerminalFilePath, terminalLinkWslDistro } from './terminal-file-open-routing'
-import { mayCheckFileLinkTargetUnprompted } from './terminal-file-link-target'
+} from '../../../../shared/file-links/file-link-path-normalization'
+import { isRemoteRuntimeFileOperation } from '@/runtime/files/runtime-file-routing'
+import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
+import { mapTerminalFilePath, terminalLinkWslDistro } from './host-files/terminal-file-path-mapping'
+import { mayCheckFileLinkTargetUnprompted } from './links/files/terminal-file-link-target'
 import {
   getTerminalPathExistsCacheKey,
   readTerminalPathExistence,
   writeTerminalPathExistence,
   type TerminalPathExistsCache
-} from './terminal-path-exists-cache'
-import { resolveKnownWorktreeRootPathLink } from './terminal-worktree-path-link'
+} from './links/files/terminal-path-exists-cache'
+import { resolveKnownWorktreeRootPathLink } from './links/files/terminal-worktree-path-link'
 import {
   buildHardWrappedPathLogicalLineCandidates,
   buildWrappedLogicalLine
-} from '../../../../shared/wrapped-terminal-link-ranges'
+} from '../../../../shared/terminal/links/wrapped-terminal-link-ranges'
 
 export type ContextualFileLinkTarget = { anchorPath: string; absolutePath: string }
 

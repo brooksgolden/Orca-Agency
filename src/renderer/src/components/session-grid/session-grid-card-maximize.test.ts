@@ -2,15 +2,15 @@
 import {
   makeRepo as makeGridTestRepo,
   makeWorktree as makeGridTestWorktree
-} from '@/components/worktree-jump-palette-test-fixtures'
-import { makeTerminalTab as makeGridTestTerminalTab } from '@/store/slices/worktrees-slice-test-fixtures'
+} from '@/components/worktree-jump/worktree-jump-palette-test-fixtures'
+import { makeTab as makeGridTestTerminalTab } from '@/store/terminals/testing/terminal-tab.test-fixture'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import { FOCUS_TERMINAL_PANE_EVENT, type FocusTerminalPaneDetail } from '@/constants/terminal'
 import { maximizeSessionGridCard } from './session-grid-card-maximize'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import type { SessionGridItem } from '../../../../shared/session-grid-types'
 
 const SSH_HOST = 'ssh:box'

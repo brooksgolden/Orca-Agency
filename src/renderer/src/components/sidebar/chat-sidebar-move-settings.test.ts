@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { createGlobalSettingsFixture } from '../../../../shared/global-settings-test-fixture'
+import { createGlobalSettingsFixture } from '../../../../shared/settings/global-settings-test-fixture'
 import { chatRow, chatWorktree } from './chat-sidebar-test-fixtures'
 import { setChatFolder, updateChatSidebar } from './chat-sidebar-preferences'
 

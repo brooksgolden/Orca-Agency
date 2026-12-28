@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
-import type { PaneForegroundAgentEntry } from '../../store/slices/pane-foreground-agent'
-import { createTerminalPanePasteExecution } from './terminal-pane-paste-execution'
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
+import type { PaneForegroundAgentEntry } from '../../store/slices/agent-status/pane-authority/pane-foreground-agent'
+import { createTerminalPanePasteExecution } from './input/paste/terminal-pane-paste-execution'
 
 const mocks = vi.hoisted(() => {
   const state: {
-    agentStatusByPaneKey: Record<string, AgentStatusEntry>
+    agentStatusByPaneKey: Map<string, AgentStatusEntry>
     paneForegroundAgentByPaneKey: Record<string, PaneForegroundAgentEntry>
-  } = { agentStatusByPaneKey: {}, paneForegroundAgentByPaneKey: {} }
+  } = { agentStatusByPaneKey: new Map(), paneForegroundAgentByPaneKey: {} }
   const markDispatched = vi.fn()
   const completeCapture = vi.fn()
   const cancelCapture = vi.fn()
@@ -26,15 +26,16 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock('@/store', () => ({ useAppStore: { getState: () => mocks.state } }))
-vi.mock('@/lib/connection-context', () => ({ getConnectionId: () => null }))
-vi.mock('@/lib/worktree-runtime-owner', () => ({
+vi.mock('../../lib/workspace/ownership/connection-context', () => ({ getConnectionId: () => null }))
+vi.mock('../../lib/workspace/ownership/worktree-runtime-owner', () => ({
+  runtimeEnvironmentIdOrLocalUnlessTwin: () => null,
   getRuntimeEnvironmentIdForWorktree: () => null
 }))
-vi.mock('./terminal-paste-target-state', () => ({
+vi.mock('./input/paste/terminal-paste-target-state', () => ({
   isTerminalPanePasteTargetCurrent: () => true,
   isTerminalPanePasteFocusCurrent: () => true
 }))
-vi.mock('./terminal-input-activity', () => ({
+vi.mock('./input/terminal-input-activity', () => ({
   recordTerminalUserInputForLeaf: mocks.recordInput
 }))
 vi.mock('./terminal-paste-latency-capture', () => ({
@@ -45,19 +46,23 @@ const tabId = 'tab-1'
 const leafId = '11111111-1111-4111-8111-111111111111'
 
 function setup(agentType: AgentStatusEntry['agentType'] | null, shellOverride = 'powershell.exe') {
-  mocks.state.agentStatusByPaneKey = agentType
-    ? {
-        [`${tabId}:${leafId}`]: {
-          state: 'waiting',
-          prompt: '',
-          updatedAt: 0,
-          stateStartedAt: 0,
-          stateHistory: [],
-          agentType,
-          paneKey: `${tabId}:${leafId}`
-        }
-      }
-    : {}
+  mocks.state.agentStatusByPaneKey = new Map(
+    Object.entries(
+      agentType
+        ? {
+            [`${tabId}:${leafId}`]: {
+              state: 'waiting',
+              prompt: '',
+              updatedAt: 0,
+              stateStartedAt: 0,
+              stateHistory: [],
+              agentType,
+              paneKey: `${tabId}:${leafId}`
+            }
+          }
+        : {}
+    )
+  )
   mocks.state.paneForegroundAgentByPaneKey = agentType
     ? {
         [`${tabId}:${leafId}`]: {
@@ -77,10 +82,7 @@ function setup(agentType: AgentStatusEntry['agentType'] | null, shellOverride = 
   const pane = { id: 1, leafId, terminal, container: {} }
   const transport = {
     getPtyId: () => 'pty-1',
-    getLocalSessionMetadata: () => ({
-      cwd: 'C:/Users/example-user/dev/claude/General',
-      shellOverride
-    }),
+    getLocalSessionMetadata: () => ({ cwd: 'C:/Users/demo/dev/projects/General', shellOverride }),
     getConnectionId: () => null,
     isConnected: () => true,
     sendInput: vi.fn((): boolean | Promise<boolean> => true)
@@ -175,7 +177,15 @@ describe('keyboard clipboard paste into a Windows terminal', () => {
     const { terminal, controller } = setup('codex')
     vi.stubGlobal('window', {
       api: {
-        ui: { readClipboardText: async () => 'one\ntwo', saveClipboardImageAsTempFile: vi.fn() }
+        ui: {
+          readClipboardPasteContent: async () => ({
+            text: 'one\ntwo',
+            filePaths: [],
+            linkHtml: '',
+            hasImage: false
+          }),
+          saveClipboardImageAsTempFile: vi.fn()
+        }
       }
     })
     vi.stubGlobal('document', { activeElement: null })
@@ -183,6 +193,7 @@ describe('keyboard clipboard paste into a Windows terminal', () => {
     pasteFromTestPane(controller)
     await flushPaste()
 
+    expect(controller.setTerminalError).not.toHaveBeenCalled()
     expect(terminal.input).toHaveBeenCalledWith('one\x1b\rtwo')
     expect(mocks.completeCapture).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'pasted' })
@@ -199,7 +210,15 @@ describe('keyboard clipboard paste into a Windows terminal', () => {
     const { terminal, controller } = setup(null)
     vi.stubGlobal('window', {
       api: {
-        ui: { readClipboardText: async () => 'one\ntwo', saveClipboardImageAsTempFile: vi.fn() }
+        ui: {
+          readClipboardPasteContent: async () => ({
+            text: 'one\ntwo',
+            filePaths: [],
+            linkHtml: '',
+            hasImage: false
+          }),
+          saveClipboardImageAsTempFile: vi.fn()
+        }
       }
     })
     vi.stubGlobal('document', { activeElement: null })
@@ -207,6 +226,7 @@ describe('keyboard clipboard paste into a Windows terminal', () => {
     pasteFromTestPane(controller)
     await flushPaste()
 
+    expect(controller.setTerminalError).not.toHaveBeenCalled()
     expect(terminal.input).toHaveBeenCalledWith('\x1b[200~one\rtwo\x1b[201~')
     expect(terminal.paste).not.toHaveBeenCalled()
   })
@@ -215,7 +235,15 @@ describe('keyboard clipboard paste into a Windows terminal', () => {
     const { terminal, controller } = setup('codex', 'wsl.exe')
     vi.stubGlobal('window', {
       api: {
-        ui: { readClipboardText: async () => 'one\ntwo', saveClipboardImageAsTempFile: vi.fn() }
+        ui: {
+          readClipboardPasteContent: async () => ({
+            text: 'one\ntwo',
+            filePaths: [],
+            linkHtml: '',
+            hasImage: false
+          }),
+          saveClipboardImageAsTempFile: vi.fn()
+        }
       }
     })
     vi.stubGlobal('document', { activeElement: null })
@@ -223,6 +251,7 @@ describe('keyboard clipboard paste into a Windows terminal', () => {
     pasteFromTestPane(controller)
     await flushPaste()
 
+    expect(controller.setTerminalError).not.toHaveBeenCalled()
     expect(terminal.input).toHaveBeenCalledWith('\x1b[200~one\rtwo\x1b[201~')
     expect(terminal.paste).not.toHaveBeenCalled()
   })

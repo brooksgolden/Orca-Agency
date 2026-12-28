@@ -34,7 +34,7 @@ vi.mock('@/store', () => ({
   }
 }))
 
-vi.mock('@/components/tab-bar/reconcile-order', () => ({
+vi.mock('@/lib/workspace/tabs/order/reconcile-tab-order', () => ({
   reconcileTabOrder: (
     _current: string[] | undefined,
     terminalIds: string[],
@@ -43,27 +43,27 @@ vi.mock('@/components/tab-bar/reconcile-order', () => ({
   ) => [...terminalIds, ...editorIds, ...browserIds]
 }))
 
-vi.mock('@/lib/telemetry', () => ({
+vi.mock('../diagnostics/telemetry/telemetry', () => ({
   tuiAgentToAgentKind: (agent: string) => agent
 }))
 
-vi.mock('@/lib/worktree-runtime-owner', () => ({
+vi.mock('./workspace/ownership/worktree-runtime-owner', () => ({
   getExecutionHostIdForWorktree: runtimeMocks.getExecutionHostIdForWorktree,
   runtimeEnvironmentIdOrLocalUnlessTwin: runtimeMocks.runtimeEnvironmentIdOrLocalUnlessTwin
 }))
 
-vi.mock('@/runtime/web-runtime-terminal-creation', () => ({
+vi.mock('@/runtime/hosted-terminals/creation/web-runtime-terminal-creation', () => ({
   createWebRuntimeSessionTerminalWithIdentity:
     runtimeMocks.createWebRuntimeSessionTerminalWithIdentity
 }))
-vi.mock('@/runtime/web-runtime-session-environment', () => ({
+vi.mock('../runtime/web-session-tabs-sync/identity/web-runtime-session-environment', () => ({
   isWebRuntimeSessionActive: runtimeMocks.isWebRuntimeSessionActive
 }))
 vi.mock('@/components/sidebar/chat-sidebar-preferences', () => ({
   updateChatSidebar: runtimeMocks.updateChatSidebar
 }))
 
-import { launchAiVaultSessionInNewTab } from './launch-ai-vault-session'
+import { launchAiVaultSessionInNewTab } from './agent-session/resume/history/launch-ai-vault-session'
 
 describe('launchAiVaultSessionInNewTab', () => {
   beforeEach(() => {

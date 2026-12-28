@@ -1,12 +1,11 @@
-import type { SpeechModelManifest } from '../../shared/speech-types'
+import type { SpeechModelManifest } from '../../shared/speech/speech-types'
+import transcribeCppPackages from '../../shared/speech/native-recognizer/transcribe-cpp-packages.json'
 
-export const LOCAL_SPEECH_UNAVAILABLE = 'Local dictation is unavailable on Windows ARM64.'
-
-export function supportsLocalSpeech(
+export function supportsLocalSpeechRecognition(
   platform: NodeJS.Platform = process.platform,
   architecture: string = process.arch
 ): boolean {
-  return platform !== 'win32' || architecture !== 'arm64'
+  return Object.hasOwn(transcribeCppPackages, `${platform}-${architecture}`)
 }
 
 export function getSupportedSpeechModels(
@@ -14,14 +13,38 @@ export function getSupportedSpeechModels(
   platform: NodeJS.Platform = process.platform,
   architecture: string = process.arch
 ): SpeechModelManifest[] {
-  // The Windows x64 addon cannot load inside native ARM64 Electron.
-  return supportsLocalSpeech(platform, architecture)
-    ? models
-    : models.filter((model) => model.provider !== 'local')
+  if (supportsLocalSpeechRecognition(platform, architecture)) {
+    return models
+  }
+  // Offer cloud models when the packaged speech engine has no native build for this host.
+  return models.filter((model) => model.provider !== 'local')
 }
 
+export function getSupportedSpeechModelSelection(
+  selectedModelId: string,
+  models: SpeechModelManifest[],
+  platform: NodeJS.Platform = process.platform,
+  architecture: string = process.arch
+): string {
+  if (!selectedModelId) {
+    return ''
+  }
+  return getSupportedSpeechModels(models, platform, architecture).some(
+    (model) => model.id === selectedModelId
+  )
+    ? selectedModelId
+    : ''
+}
+
+export const LOCAL_SPEECH_UNAVAILABLE =
+  process.platform === 'win32' && process.arch === 'arm64'
+    ? 'Local dictation is unavailable on Windows ARM64.'
+    : 'Local dictation is unavailable on this platform.'
+
+export const supportsLocalSpeech = supportsLocalSpeechRecognition
+
 export function assertLocalSpeechSupported(): void {
-  if (!supportsLocalSpeech()) {
+  if (!supportsLocalSpeechRecognition()) {
     throw new Error(LOCAL_SPEECH_UNAVAILABLE)
   }
 }

@@ -1,11 +1,9 @@
 // Compatibility entry point for older shared callers. The implementation and
 // public process contract live in @orca/process-host.
 export type {
-  ChildProcessHandle,
   ProcessResult,
   ProcessSpec,
-  ProcessTerminationBarrier,
-  SpawnedProcess
+  ProcessTerminationBarrier
 } from '@orca/process-host/process-spec'
 
 export {

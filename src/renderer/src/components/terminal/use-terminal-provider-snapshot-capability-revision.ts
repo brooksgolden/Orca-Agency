@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import {
   getTerminalProviderSnapshotCapabilityRevision,
   subscribeTerminalProviderSnapshotCapability
-} from './terminal-provider-snapshot-capability'
+} from './provider-snapshots/terminal-provider-capability-revision'
 
 export function useTerminalProviderSnapshotCapabilityRevision(): number {
   return useSyncExternalStore(

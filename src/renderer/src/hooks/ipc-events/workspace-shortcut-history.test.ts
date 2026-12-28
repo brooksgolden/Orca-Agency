@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { registerWorkspaceShortcutIpcBridge } from './workspace-shortcut-ipc-bridge'
+import { registerWorkspaceShortcutIpcBridge } from '../app-commands/workspace-shortcut-ipc-bridge'
 
 const store = vi.hoisted(() => ({
   activeView: 'terminal',

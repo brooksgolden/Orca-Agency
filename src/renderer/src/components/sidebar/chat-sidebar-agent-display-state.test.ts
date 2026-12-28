@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildChatSidebarRows } from './chat-sidebar-rows'
 import { chatSession, chatState, chatTab, chatWorktree } from './chat-sidebar-test-fixtures'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { chatCompletionEdit, refreshedChatCompletion } from './chat-sidebar-completion'
 
 const leafId = '77777777-7777-4777-8777-777777777777'
@@ -44,7 +44,7 @@ describe('chat sidebar status follows the shared agent display policy', () => {
       expect(buildChatSidebarRows(state, [chatSession('session-a')], 3000)).toMatchObject([
         { tabId: 'a', state: status, displayState: expected }
       ])
-      expect(state.agentStatusByPaneKey[paneKey].state).toBe(status)
+      expect(state.agentStatusByPaneKey.get(paneKey)!.state).toBe(status)
     }
   )
 

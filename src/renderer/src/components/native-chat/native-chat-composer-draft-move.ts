@@ -1,17 +1,17 @@
 import {
   appendToNativeChatComposerDraft,
-  deleteNativeChatComposerDraft,
   readNativeChatComposerDraft
-} from './native-chat-composer-draft-store'
+} from './drafts/native-chat-composer-draft-store'
+import { deleteNativeChatComposerDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-removal'
 import {
   deferredRemovals,
   records,
   type NativeChatDraftPosition
-} from './native-chat-composer-draft-memory'
+} from './drafts/native-chat-composer-draft-memory'
 import type {
   NativeChatComposerDraft,
   NativeChatComposerDraftOwner
-} from './native-chat-composer-draft-storage'
+} from './drafts/native-chat-composer-draft-storage'
 
 /** Transfer the live draft synchronously; storage acknowledgement only governs source cleanup. */
 export function moveNativeChatComposerDraft(

@@ -1,9 +1,7 @@
-import type { ParsedAgentStatusPayload } from '../../../shared/agent-status-types'
-import {
-  resolveClaudePaneStatus,
-  setClaudeMainAgentTurnState
-} from '../../../shared/agent-hook-listener/providers/claude-roster-state'
-import { setCodexMainAgentTurnState } from '../../../shared/agent-hook-listener/providers/codex-state'
+import type { ParsedAgentStatusPayload } from '../../../shared/agent-status/contracts/agent-status-types'
+import { resolveClaudePaneStatus } from '../../../shared/agent-hook-listener/providers/claude/lifecycle/claude-pane-hold-evidence'
+import { setClaudeMainAgentTurnState } from '../../../shared/agent-hook-listener/providers/claude/lifecycle/claude-roster-state'
+import { setCodexMainAgentTurnState } from '../../../shared/agent-hook-listener/providers/codex/codex-state'
 import { AgentHookServerIngestNormalization } from './server-ingest-normalization'
 import type { EnrichedAgentHookEventPayload } from './server-types'
 
@@ -40,7 +38,7 @@ export abstract class AgentHookServerTerminalNativeIdle extends AgentHookServerI
       previous.payload.mainAgent?.state !== 'working' ||
       previous.payload.workingMode !== undefined ||
       previous.payload.subagents?.some((child) => child.state !== 'idle') ||
-      (agent !== 'claude' && this.state.claudeRunningNonAgentTaskPaneKeys.has(paneKey)) ||
+      (agent !== 'claude' && this.state.claudeRunningNonAgentTasksByPaneKey.has(paneKey)) ||
       this.state.claudeActiveSessionCronPaneKeys.has(paneKey) ||
       previous.tabId !== event.tabId ||
       previous.worktreeId !== event.worktreeId ||
@@ -73,9 +71,7 @@ export abstract class AgentHookServerTerminalNativeIdle extends AgentHookServerI
         }
       },
       previous,
-      true,
-      'osc',
-      event.terminalHandle
+      { emitEnrichedStatus: true, origin: 'osc', confirmedTerminalHandle: event.terminalHandle }
     )
     this.notifyStatusChangeListeners()
   }

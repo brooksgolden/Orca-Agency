@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { shouldPreserveEnglishValue } from './locale-translation-policy.mjs'
+import { shouldPreserveEnglishValue } from './locale-catalog/locale-translation-policy.mjs'
 
 export function flattenTranslationCatalog(catalog, prefix = '', result = new Map()) {
   if (typeof catalog === 'string') {

@@ -1,9 +1,9 @@
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
-import { buildHermesCronSchedule } from './automation-draft-model'
-import { externalAutomationJobKey } from './external-automation-scope-keys'
-import type { AutomationSaveContext } from './automation-save-context'
+import { buildHermesCronSchedule } from './authoring/automation-draft-model'
+import { externalAutomationJobKey } from './external/external-automation-scope-keys'
+import type { AutomationSaveContext } from './authoring/automation-save-context'
 
 export async function saveHermesAutomation({
   store,

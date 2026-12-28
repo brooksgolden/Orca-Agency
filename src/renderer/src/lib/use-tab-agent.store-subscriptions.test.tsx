@@ -4,9 +4,9 @@ import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { useAppStore } from '@/store'
-import { readStoreListenerCount } from '@/store/store-listener-census'
-import { useTabAgent } from './use-tab-agent'
-import type { TerminalTab } from '../../../shared/terminal-tab-types'
+import { readStoreListenerCount } from '@/store/diagnostics/store-listener-census'
+import { useTabAgent } from './agent-session/tab-identity/use-tab-agent'
+import type { TerminalTab } from '../../../shared/workspace-layout/terminal-tab-types'
 
 /**
  * The listener budget this hook is allowed. It mounts once per tab-bar tab AND once

@@ -94,7 +94,7 @@ async function renderTitleRename(props: {
   onRename?: (displayName: string) => Promise<void> | void
 }): Promise<unknown> {
   reactHookRuntime.index = 0
-  const module = await import('./WorktreeTitleInlineRename')
+  const module = await import('./workspace-card/identity/WorktreeTitleInlineRename')
   return module.WorktreeTitleInlineRename({
     displayName: 'Feature workspace',
     onRename: vi.fn(),

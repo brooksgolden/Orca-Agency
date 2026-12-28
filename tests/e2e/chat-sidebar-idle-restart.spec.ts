@@ -1,8 +1,12 @@
 import { readFileSync } from 'node:fs'
 import type { ElectronApplication } from '@stablyai/playwright-test'
-import { expect, test } from './helpers/orca-app'
-import { attachRepoAndOpenTerminal, createRestartSession } from './helpers/orca-restart'
-import { waitForSessionReady } from './helpers/store'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import {
+  attachRepoAndOpenTerminal,
+  createRestartSession
+} from './desktop/electron-fixtures/orca-restart'
+import { waitForSessionReady } from './desktop/renderer-probes/store'
 import { TEST_REPO_PATH_FILE } from './global-setup'
 
 test('idle chat nesting and provider icons survive a real quit before title resolution', async (// oxlint-disable-next-line no-empty-pattern -- owns both launches against the same isolated profile.

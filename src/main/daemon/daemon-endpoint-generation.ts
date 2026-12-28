@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-environment'
-import { PROTOCOL_VERSION } from './daemon-protocol-version'
+import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { PROTOCOL_VERSION } from './protocol/daemon-protocol-version'
 
 export function daemonEndpointGeneration(appVersion: string, arch: string): string {
   return createHash('sha256').update(`${appVersion}:${arch}`).digest('hex').slice(0, 12)

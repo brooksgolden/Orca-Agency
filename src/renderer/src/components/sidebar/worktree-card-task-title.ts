@@ -1,10 +1,10 @@
-import { rowConversationName } from '@/components/dashboard/dashboard-card-labels'
-import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
-import { getAgentRowPrimaryText } from '../../../../shared/agent-row-primary-text'
-import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
-import type { ConversationNameTab } from '../../../../shared/agent-row-conversation-name'
-import type { TerminalLayoutSnapshot } from '../../../../shared/terminal-tab-types'
-import type { StructuredChatTabNames } from '@/runtime/structured-chat-tab-name'
+import { rowConversationName } from '@/components/dashboard/snapshot/dashboard-card-labels'
+import type { DashboardAgentRow } from '@/components/dashboard/rows/dashboard-agent-row'
+import { getAgentRowPrimaryText } from '../../../../shared/agent-status/presentation/agent-row-primary-text'
+import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
+import type { ConversationNameTab } from '../../../../shared/agent-status/presentation/agent-row-conversation-name'
+import type { TerminalLayoutSnapshot } from '../../../../shared/workspace-layout/terminal-tab-types'
+import type { StructuredChatTabNames } from '@/runtime/native-chat/naming/structured-chat-tab-name'
 import type { AppState } from '@/store/types'
 
 export type WorkspaceAgentTitleRow = Pick<

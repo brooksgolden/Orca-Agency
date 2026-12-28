@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useMemo, useRef } from 'react'
-import { useShallow } from 'zustand/react/shallow'
-import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import type {
   SessionGridFilter,
   SessionGridItem,
@@ -55,45 +54,63 @@ export function useSessionsGridItems(lenses: SessionGridLenses = {}): {
   // publication, so a burst costs `events x listeners x selector work`
   // (docs/reference/renderer-agent-status-performance.md). One shallow-compared bundle
   // per concern keeps that multiplier at four for the whole page.
-  const sessionInputs = useAppStore(
-    useShallow((state) => ({
-      tabsByWorktree: state.tabsByWorktree,
-      unifiedTabsByWorktree: state.unifiedTabsByWorktree,
-      terminalLayoutsByTabId: state.terminalLayoutsByTabId,
-      ptyIdsByTabId: state.ptyIdsByTabId,
-      agentStatusByPaneKey: state.agentStatusByPaneKey,
-      runtimePaneTitlesByTabId: state.runtimePaneTitlesByTabId,
+  // Each bundle keeps its identity while its fields are unchanged, so the memos below hold.
+  const sessionFields = useAppStoreFields(
+    [
+      'tabsByWorktree',
+      'unifiedTabsByWorktree',
+      'terminalLayoutsByTabId',
+      'ptyIdsByTabId',
+      'agentStatusByPaneKey',
+      'runtimePaneTitlesByTabId',
       // Two more fields in a bundle that already exists, not a subscription per card:
       // the attention ladder needs the bell the tab bar and the Dock read.
-      unreadTerminalTabs: state.unreadTerminalTabs,
-      unreadAgentCompletionPanes: state.unreadAgentCompletionPanes,
-      generatedTitlesEnabled: state.settings?.tabAutoGenerateTitle === true
-    }))
+      'unreadTerminalTabs',
+      'unreadAgentCompletionPanes'
+    ],
+    (fields) => fields
+  )
+  const generatedTitlesEnabled = useAppStoreKey(
+    'settings',
+    (settings) => settings?.tabAutoGenerateTitle === true
+  )
+  const sessionInputs = useMemo(
+    () => ({ ...sessionFields, generatedTitlesEnabled }),
+    [sessionFields, generatedTitlesEnabled]
   )
   // Why on its own: freshness ticks bump the epoch without replacing any map above, and
   // the dot state decays with it — same invalidation key the tab bar and sidebar use.
-  const agentStatusEpoch = useAppStore((state) => state.agentStatusEpoch)
+  const agentStatusEpoch = useAppStoreKey('agentStatusEpoch')
   // Why the three host fields belong in THIS bundle and not a fourth: they only feed the
   // worktree catalog, which is memoized on this bundle's identity — and every one of them is
-  // a store value taken as-is, so `useShallow` still compares by reference.
-  const workspaceCatalogs = useAppStore(
-    useShallow((state) => ({
-      worktreesByRepo: state.worktreesByRepo,
-      repos: state.repos,
-      folderWorkspaces: state.folderWorkspaces,
-      projectGroups: state.projectGroups,
-      sshTargetLabels: state.sshTargetLabels,
-      runtimeEnvironments: state.runtimeEnvironments,
-      hostSettingOverrides: state.settings?.hostSettingOverrides
-    }))
+  // a store value taken as-is, so reference comparison still holds.
+  const workspaceFields = useAppStoreFields(
+    [
+      'worktreesByRepo',
+      'repos',
+      'folderWorkspaces',
+      'projectGroups',
+      'sshTargetLabels',
+      'runtimeEnvironments'
+    ],
+    (fields) => fields
   )
-  const gridView = useAppStore(
-    useShallow((state) => ({
-      sessionsGridFilter: state.sessionsGridFilter,
-      sessionsGridStateFilter: state.sessionsGridStateFilter,
-      sessionsGridTabOrder: state.sessionsGridTabOrder,
-      sessionsGridHiddenTabIds: state.sessionsGridHiddenTabIds
-    }))
+  const hostSettingOverrides = useAppStoreKey(
+    'settings',
+    (settings) => settings?.hostSettingOverrides
+  )
+  const workspaceCatalogs = useMemo(
+    () => ({ ...workspaceFields, hostSettingOverrides }),
+    [workspaceFields, hostSettingOverrides]
+  )
+  const gridView = useAppStoreFields(
+    [
+      'sessionsGridFilter',
+      'sessionsGridStateFilter',
+      'sessionsGridTabOrder',
+      'sessionsGridHiddenTabIds'
+    ],
+    (fields) => fields
   )
 
   const worktreeCatalog = useMemo(

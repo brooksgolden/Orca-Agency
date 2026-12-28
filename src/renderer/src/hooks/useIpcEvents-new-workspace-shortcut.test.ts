@@ -1,8 +1,9 @@
+import { getDefaultSettings } from '../../../shared/orca-profiles/constants'
 import { describe, expect, it, vi } from 'vitest'
 import {
   buildNewWorkspaceShortcutModalData,
   openNewWorkspaceFromShortcut
-} from './ipc-events/new-workspace-command'
+} from './app-commands/new-workspace-command'
 
 describe('buildNewWorkspaceShortcutModalData', () => {
   it('uses the folder chat composer for the keyboard shortcut in Chats view', () => {
@@ -10,7 +11,10 @@ describe('buildNewWorkspaceShortcutModalData', () => {
       buildNewWorkspaceShortcutModalData({
         activeView: 'terminal',
         taskPageData: {},
-        settings: { chatSidebar: { view: 'chats' } }
+        settings: {
+          ...getDefaultSettings('/tmp'),
+          chatSidebar: { ...getDefaultSettings('/tmp').chatSidebar, view: 'chats' }
+        }
       })
     ).toEqual({ telemetrySource: 'shortcut', chatMode: true })
   })

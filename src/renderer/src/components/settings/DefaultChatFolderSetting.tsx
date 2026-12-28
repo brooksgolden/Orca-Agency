@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { useShallow } from '@/store/shallow'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { ChatFolderPicker } from '../sidebar/ChatFolderPicker'
 import { chatFolderKey, defaultChatFolder } from '../sidebar/chat-creation-folders'
 import {
@@ -10,16 +11,16 @@ import {
   registerChatFolderGroup
 } from '../sidebar/chat-folder-destinations'
 import { selectChatSidebarState } from '../sidebar/use-chat-sidebar-data'
-import type { ProjectGroup } from '../../../../shared/project-group-types'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import { updateChatSidebar } from '../sidebar/chat-sidebar-preferences'
-import { getNewWorkspaceProjectGroupHostId } from '@/lib/new-workspace-project-options'
-import { SearchableSetting } from './SearchableSetting'
-import { SettingsRow } from './SettingsFormControls'
+import { getNewWorkspaceProjectGroupHostId } from '@/lib/workspace/creation/new-workspace-project-options'
+import { SearchableSetting } from './section-layout/SearchableSetting'
+import { SettingsRow } from './form-controls/SettingsFormControls'
 
 export function DefaultChatFolderSetting() {
   const sidebarState = useAppStore(useShallow(selectChatSidebarState))
   const { projectGroups: groups, repos, worktreesByRepo, folderWorkspaces } = sidebarState
-  const preference = useAppStore((s) => s.settings?.chatSidebar?.defaultFolder)
+  const preference = useAppStoreKey('settings', (settings) => settings?.chatSidebar?.defaultFolder)
   const folders = useMemo(
     () =>
       chatFolderPickerGroups(

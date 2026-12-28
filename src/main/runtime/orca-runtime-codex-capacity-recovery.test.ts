@@ -1,22 +1,27 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { OrcaRuntimeService } from './orca-runtime-test-mocks.spec'
-import { store, TEST_WORKTREE_ID } from './orca-runtime-test-fixtures.spec'
-import { WRITE_ACCEPTED } from '../../shared/pty-write-settlement'
+import { OrcaRuntimeService } from './orca-runtime'
+import { partialRuntimeStore } from './construction/test-context/runtime-store-partial-fixture'
+import { WRITE_ACCEPTED } from '../../shared/terminal/pty/lifecycle/pty-write-settlement'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isCodexCapacityScreen } from './codex-capacity-screen'
 import { readCapacityRecoveryScreen } from './runtime-codex-capacity-recovery'
 
-afterEach(() => {
+const runtimes: OrcaRuntimeService[] = []
+
+afterEach(async () => {
   vi.useRealTimers()
+  for (const runtime of runtimes.splice(0)) {
+    await runtime.onPtyExit('pty-capacity', 0)
+  }
   vi.restoreAllMocks()
 })
 
 async function runtimeWithCapacityRecovery(enabled: boolean) {
-  const runtime = new OrcaRuntimeService({
-    ...store,
-    getSettings: () => ({ ...store.getSettings(), codexCapacityAutoContinue: enabled })
-  })
+  const runtime = new OrcaRuntimeService(
+    partialRuntimeStore({ getSettings: () => ({ codexCapacityAutoContinue: enabled }) })
+  )
+  runtimes.push(runtime)
   const writes: string[] = []
   runtime.setPtyController({
     spawn: async () => ({ id: 'pty-capacity', incarnationId: 'incarnation-1' }),
@@ -29,7 +34,7 @@ async function runtimeWithCapacityRecovery(enabled: boolean) {
     kill: () => true,
     getForegroundProcess: async () => 'codex'
   })
-  runtime.registerPty('pty-capacity', TEST_WORKTREE_ID, null, {
+  runtime.registerPty('pty-capacity', 'repo::/worktree', null, {
     tabId: '11111111-1111-4111-8111-111111111111',
     leafId: '22222222-2222-4222-8222-222222222222',
     incarnationId: 'incarnation-1',
@@ -60,6 +65,46 @@ async function runtimeWithCapacityRecovery(enabled: boolean) {
 }
 
 describe('runtime Codex capacity recovery wiring', () => {
+  it('resumes an active goal after Bad Request with a wrapped agent-shortcut footer', async () => {
+    const h = await runtimeWithCapacityRecovery(true)
+    vi.spyOn(h.runtime, 'getTerminalSize').mockReturnValue({ cols: 100, rows: 32 })
+    h.read.mockImplementation(h.realRead)
+    const paint = async (status: string, lines: string[]) => {
+      h.runtime.onPtyData(
+        'pty-capacity',
+        `\x1b]7501;state=${status}:app=codex\x1b\\\x1b[H\x1b[2J${lines.join('\r\n')}\x1b[2;3H`,
+        Date.now()
+      )
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    const composer = '\x1b[1m\u203a\x1b[22m \x1b[2mAsk Codex to do anything\x1b[22m'
+    await paint('working', [
+      '\u2022 Working (4m \u2022 esc to interrupt)',
+      composer,
+      'GPT-6.1-Sol medium \u00b7 fixture Pursuing goal (4m) \u00b7',
+      '\u2190 for agents \u00b7 ? for shortcuts'
+    ])
+    await paint('error', [
+      '\u25a0 {"detail":"Bad Request"}',
+      composer,
+      'GPT-6.1-Sol medium \u00b7 fixture Goal stalled (/goal resume) \u00b7 \u2190 for agents'
+    ])
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(h.writes).toEqual(['/goal resume'])
+    h.read.mockResolvedValue({
+      handle: 'term-capacity-screen',
+      status: 'running',
+      source: 'screen',
+      composerState: 'draft',
+      draft: '/goal resume',
+      tail: [],
+      truncated: false,
+      nextCursor: null
+    })
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(h.writes).toEqual(['/goal resume', '\r'])
+  })
+
   it('recovers the exact empty composer when a tall recap scrolls its header off a short pane', async () => {
     const visible = {
       handle: 'term-capacity-screen',

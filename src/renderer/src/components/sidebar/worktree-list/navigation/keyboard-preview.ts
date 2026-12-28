@@ -1,5 +1,5 @@
-import type { ExecutionHostId } from '../../../../../../shared/execution-host'
-import type { LastActiveCycleWorkspace } from '../../worktree-keyboard-cycle'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { LastActiveCycleWorkspace } from './worktree-keyboard-cycle'
 
 /** A held arrow previews its row as active before the workspace switch commits. */
 export function withKeyboardPreview<

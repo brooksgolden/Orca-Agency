@@ -1,9 +1,7 @@
-import type { GlobalSettings } from '../../shared/global-settings-types'
+import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import { codexHomePathsEqual } from '../ipc/pty/host-env/codex-home'
-import {
-  getSelectedCodexAccountIdForTarget,
-  type CodexAccountSelectionTarget
-} from './runtime-selection'
+import { getSelectedCodexAccountIdForTarget } from './account-management/runtime-selection'
+import type { CodexAccountSelectionTarget } from '../../shared/agent-accounts/codex/codex-selection-lane'
 
 type CodexSelectionSettings = Pick<
   GlobalSettings,

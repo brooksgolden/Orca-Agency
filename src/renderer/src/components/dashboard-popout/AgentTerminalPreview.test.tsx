@@ -5,8 +5,8 @@ import '@testing-library/jest-dom/vitest'
 import type { ITerminalOptions } from '@xterm/xterm'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { TerminalPreviewApi } from '../../../../preload/api/dashboard-api'
-import type { TerminalPreviewConnectResult } from '../../../../shared/terminal-preview'
+import type { TerminalPreviewApi } from '../../../../preload/api/window-ui/dashboard-api'
+import type { TerminalPreviewConnectResult } from '../../../../shared/terminal/replay/terminal-preview'
 
 type PreviewTestTerminal = {
   write: ReturnType<typeof vi.fn>
@@ -104,19 +104,19 @@ vi.mock(import('@/lib/pane-manager/pane-terminal-options'), async (importOrigina
   ...(await importOriginal()),
   buildDefaultTerminalOptions: () => ({})
 }))
-vi.mock('@/components/terminal-pane/terminal-user-input-signal', () => ({
+vi.mock('../terminal-pane/input/terminal-user-input-signal', () => ({
   subscribeToTerminalUserInput: (_terminal: unknown, listener: () => void) => {
     terminalHarness.userInputListener = listener
     return { dispose: terminalHarness.userInputDispose }
   }
 }))
-vi.mock('@/components/terminal-pane/use-system-prefers-dark', () => ({
+vi.mock('../../hooks/theme/use-system-prefers-dark', () => ({
   useSystemPrefersDark: () => false
 }))
-vi.mock('@/lib/shortcut-platform', () => ({
+vi.mock('../../lib/keyboard/shortcut-platform', () => ({
   getShortcutPlatform: () => platformState.value
 }))
-vi.mock('@/components/terminal-pane/terminal-ime-native-text-forwarder', () => ({
+vi.mock('../terminal-pane/input/ime/terminal-ime-native-text-forwarder', () => ({
   installTerminalImeNativeTextForwarder: (args: {
     sendInput: (data: string) => void
     getKittyKeyboardFlags?: () => number
@@ -132,7 +132,7 @@ vi.mock('@/components/terminal-pane/terminal-ime-native-text-forwarder', () => (
     return forwarder
   }
 }))
-vi.mock('@/components/terminal-pane/terminal-ime-composition-tracker', () => ({
+vi.mock('../terminal-pane/input/ime/terminal-ime-composition-tracker', () => ({
   installTerminalImeCompositionTracker: () => {
     const tracker = { isActive: () => false, dispose: vi.fn() }
     imeHarness.trackers.push(tracker)
@@ -142,6 +142,7 @@ vi.mock('@/components/terminal-pane/terminal-ime-composition-tracker', () => ({
 vi.mock('@/store', () => {
   const useAppStore = (selector: (s: typeof storeState) => unknown): unknown => selector(storeState)
   useAppStore.getState = (): typeof storeState => storeState
+  useAppStore.subscribe = () => () => undefined
   return { useAppStore }
 })
 
@@ -157,24 +158,27 @@ const multiplexerHarness = vi.hoisted(() => {
   const subscriptions: RemotePreviewSubscription[] = []
   return { environments, subscriptions, sendInput: vi.fn(() => true), close: vi.fn() }
 })
-vi.mock('@/runtime/remote-runtime-terminal-multiplexer', () => ({
-  getRemoteRuntimeTerminalMultiplexer: (environmentId: string) => {
-    multiplexerHarness.environments.push(environmentId)
-    return {
-      subscribeTerminal: async (args: RemotePreviewSubscription) => {
-        multiplexerHarness.subscriptions.push(args)
-        return {
-          sendInput: multiplexerHarness.sendInput,
-          claimViewport: vi.fn(() => true),
-          close: multiplexerHarness.close
+vi.mock(
+  '@/runtime/hosted-terminals/streams/registry/remote-runtime-terminal-multiplexer-registry',
+  () => ({
+    getRemoteRuntimeTerminalMultiplexer: (environmentId: string) => {
+      multiplexerHarness.environments.push(environmentId)
+      return {
+        subscribeTerminal: async (args: RemotePreviewSubscription) => {
+          multiplexerHarness.subscriptions.push(args)
+          return {
+            sendInput: multiplexerHarness.sendInput,
+            claimViewport: vi.fn(() => true),
+            close: multiplexerHarness.close
+          }
         }
       }
     }
-  }
-}))
+  })
+)
 
-import { AgentTerminalPreview } from './AgentTerminalPreview'
-import { resetRemoteRuntimeTerminalPreviewSessionsForTests } from './remote-runtime-terminal-preview-api'
+import { AgentTerminalPreview } from '../dashboard/terminal-preview/AgentTerminalPreview'
+import { remoteRuntimeTerminalPreviewApi } from '../dashboard/terminal-preview/transport/remote-runtime-terminal-preview-api'
 
 describe('AgentTerminalPreview', () => {
   const input = vi.fn(async (_ptyId: string, _data: string) => true)
@@ -190,7 +194,12 @@ describe('AgentTerminalPreview', () => {
   const writeTerminalClipboardText = vi.fn(async () => {})
   const dataListeners: ((payload: unknown) => void)[] = []
   // Fans out like the real IPC channel: every mounted preview hears every payload.
-  const emitData = (payload: unknown): void => dataListeners.forEach((l) => l(payload))
+  const emitData = (payload: unknown): void => {
+    const event = payload as { ptyId: string; surfaceId?: string }
+    const surfaceId =
+      event.surfaceId ?? connect.mock.calls.findLast(([id]) => id === event.ptyId)?.[1]?.surfaceId
+    dataListeners.forEach((listener) => listener({ ...event, surfaceId }))
+  }
 
   beforeEach(() => {
     terminalHarness.instances.length = 0
@@ -229,10 +238,10 @@ describe('AgentTerminalPreview', () => {
     })
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     cleanup()
     vi.useRealTimers()
-    resetRemoteRuntimeTerminalPreviewSessionsForTests()
+    await remoteRuntimeTerminalPreviewApi.detach(['remote:env-1@@term-7'])
     multiplexerHarness.environments.length = 0
     multiplexerHarness.subscriptions.length = 0
     vi.clearAllMocks()
@@ -722,7 +731,7 @@ describe('AgentTerminalPreview', () => {
     connect.mockResolvedValueOnce({ snapshot: null, replay: [] })
     const view = render(<AgentTerminalPreview ptyId="ssh:devbox@@pty-3" />)
 
-    await waitFor(() => expect(view.getByText(/remote session/)).toBeInTheDocument())
+    await waitFor(() => expect(view.getByText(/Preview unavailable. Retrying/)).toBeInTheDocument())
     expect(view.queryByText(/pane has closed/)).not.toBeInTheDocument()
   })
 
@@ -934,8 +943,17 @@ describe('AgentTerminalPreview', () => {
   it('shows the unavailable message instead of a blank dialog when the bridge is missing', async () => {
     // The web client's fallback proxy resolves every missing bridge call to undefined.
     Object.assign(window.api.terminalPreview, { connect: async () => undefined })
+    vi.useFakeTimers()
     const view = render(<AgentTerminalPreview ptyId="pty-1" />)
 
-    await waitFor(() => expect(view.getByText(/No preview available/)).toBeInTheDocument())
+    try {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000)
+      })
+      expect(view.getByText(/Preview unavailable. Retrying/)).toBeInTheDocument()
+    } finally {
+      view.unmount()
+      vi.useRealTimers()
+    }
   })
 })

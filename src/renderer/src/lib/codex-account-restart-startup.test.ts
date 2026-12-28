@@ -1,10 +1,11 @@
+import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AgentStatusEntry } from '../../../shared/agent-status-types'
+import type { AgentStatusEntry } from '../../../shared/agent-status/contracts/agent-status-types'
 import { useAppStore } from '@/store'
-import { makePaneKey } from '../../../shared/stable-pane-id'
-import type { ProjectExecutionRuntimeResolution } from '../../../shared/project-execution-runtime'
-import type * as localPreflightContext from '@/lib/local-preflight-context'
-import { buildPaneAccountRestartStartup } from './agent-account-restart-startup'
+import { makePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
+import type { ProjectExecutionRuntimeResolution } from '../../../shared/execution-host/project-execution-runtime'
+import type * as localPreflightContext from '@/runtime/hosts/preflight/local-preflight-context'
+import { buildPaneAccountRestartStartup } from './agent-session/accounts/agent-account-restart-startup'
 
 // Why: the Codex pane restart now lives in the stable agent-account module; this keeps Agency's cases on it.
 const buildCodexAccountRestartStartup = (args: {
@@ -24,7 +25,7 @@ import { chatState, chatTab, chatWorktree } from '@/components/sidebar/chat-side
 
 let projectRuntimeContext: ProjectExecutionRuntimeResolution | undefined
 
-vi.mock('@/lib/local-preflight-context', async (importOriginal) => ({
+vi.mock('../runtime/hosts/preflight/local-preflight-context', async (importOriginal) => ({
   ...(await importOriginal<typeof localPreflightContext>()),
   getLocalProjectExecutionRuntimeContext: () => projectRuntimeContext
 }))
@@ -37,20 +38,25 @@ const SESSION_ID = '01a006a6-1d07-70a1-bad5-f9110d5845c0'
 function seedAgentStatus(entry: Partial<AgentStatusEntry> | null): void {
   const paneKey = makePaneKey(TAB_ID, LEAF_ID)
   useAppStore.setState({
-    agentStatusByPaneKey: entry
-      ? {
-          [paneKey]: {
-            paneKey,
-            tabId: TAB_ID,
-            state: 'done',
-            prompt: '',
-            updatedAt: 1,
-            stateStartedAt: 1,
-            stateHistory: [],
-            ...entry
-          }
-        }
-      : {},
+    agentStatusByPaneKey: acceptedAgentStatuses(
+      Object.entries(
+        entry
+          ? {
+              [paneKey]: {
+                paneKey,
+                tabId: TAB_ID,
+                state: 'done',
+                prompt: '',
+                updatedAt: 1,
+                stateStartedAt: 1,
+                stateHistory: [],
+                agentType: 'codex',
+                ...entry
+              }
+            }
+          : {}
+      )
+    ),
     agentLaunchConfigByPaneKey: {},
     sleepingAgentSessionsByPaneKey: {}
   })

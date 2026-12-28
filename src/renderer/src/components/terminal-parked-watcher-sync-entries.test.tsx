@@ -2,9 +2,10 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useTerminalWatcherEffects } from './use-terminal-watcher-effects'
-import type { ParkedTerminalTabWatcherSyncEntry } from './terminal-pane/terminal-parked-tab-watchers'
-import type { TerminalTab } from '../../../shared/terminal-tab-types'
+import { invalidateTerminalParkingInputs } from './terminal-pane/parking/terminal-parking-input-events'
+import { useTerminalWatcherEffects } from './terminal/workbench/use-terminal-watcher-effects'
+import type { ParkedTerminalTabWatcherSyncEntry } from './terminal-pane/parking/output-watchers/terminal-parked-tab-watchers'
+import type { TerminalTab } from '../../../shared/workspace-layout/terminal-tab-types'
 
 type WatcherController = Parameters<typeof useTerminalWatcherEffects>[0]
 
@@ -15,17 +16,29 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('@/store', () => ({
   useAppStore: Object.assign(() => 'unverifiable', {
-    getState: () => ({ activeWorktreeId: null })
+    getState: () => ({
+      activeWorktreeId: null,
+      recentlyClosedTerminalTabsByTabId: {},
+      terminalTabOwnerWorktreeIdByTabId: {},
+      ptyIdsByTabId: {},
+      terminalLayoutsByTabId: {},
+      tabsByWorktree: {}
+    }),
+    subscribe: () => () => undefined
   })
 }))
-vi.mock('@/lib/workspace-terminal-host-authority', () => ({
+vi.mock('../lib/workspace/ownership/workspace-terminal-host-authority', () => ({
   createWorkspaceTerminalHostAuthoritySelector: () => () => 'unverifiable'
 }))
-vi.mock('./terminal-pane/terminal-parked-tab-watchers', () => ({
-  canWatcherCoverParkedTerminalTab: mocks.canCover,
+vi.mock('./terminal-pane/parking/output-watchers/terminal-parked-tab-watchers', () => ({
+  syncParkedTerminalTabWatchersForWorkspaces: mocks.sync
+}))
+vi.mock('./terminal-pane/parking/output-watchers/parked-terminal-tab-coverage', () => ({
+  canWatcherCoverParkedTerminalTab: mocks.canCover
+}))
+vi.mock('./terminal-pane/parking/output-watchers/terminal-parked-watcher-registry', () => ({
   disposeAllParkedTerminalWatchers: vi.fn(),
   pruneParkedTerminalWatchers: mocks.prune,
-  syncParkedTerminalTabWatchersForWorkspaces: mocks.sync,
   terminalWatcherLiveWorkspaceIds: (ids: Iterable<string>) => new Set(ids)
 }))
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -56,7 +69,7 @@ function terminalTab(id: string, worktreeId: string, ptyId: string | null = null
 }
 
 function renderWatcherEffects(overrides: Partial<WatcherController> = {}): Promise<void> {
-  const controller: WatcherController = {
+  const controller = {
     activationDeferredMountTabIdsByWorktreeRef: { current: new Map() },
     activeTabId: null,
     activeTabIdByWorktree: {},
@@ -75,6 +88,19 @@ function renderWatcherEffects(overrides: Partial<WatcherController> = {}): Promi
     getEffectiveLayoutForWorktree: () => undefined,
     groupsByWorktree: {},
     hydrationSucceeded: false,
+    terminalWorktreeHiddenSinceRef: { current: new Map() },
+    measuringTerminalWorktreeIdsRef: { current: new Set() },
+    terminalWorktreeParkCooldownUntilRef: { current: new Map() },
+    terminalWorktreeParkingTimersRef: { current: new Map() },
+    backgroundMountTabIdsByWorktreeRef: { current: new Map() },
+    mountedWorktreeMembershipRevision: 0,
+    activationDeferralPlanRevision: 0,
+    workspaceSurfaceIdSet: new Set(surfaceIds),
+    terminalRetentionBudgetEnabled: false,
+    folderWorkspaces: [],
+    workspaceSurfaces: [],
+    activeWorktreeDeferralHostId: null,
+    visibleWorkspaceSplitGroup: null,
     measurableBackgroundWorktreeIdsRef: { current: new Set() },
     mountedWorktreeIdsRef: { current: new Set([PARKED_WORKTREE_ID]) },
     pendingStartupByTabId: {},
@@ -93,9 +119,15 @@ function renderWatcherEffects(overrides: Partial<WatcherController> = {}): Promi
     workspaceSessionReady: false,
     workspaceSurfaceIds: surfaceIds,
     ...overrides
-  }
+    // Why: the merged controller also carries store tab actions this watcher path never calls.
+  } as unknown as WatcherController
   function Watcher(): null {
-    useTerminalWatcherEffects({ ...controller, ...overrides })
+    // Partial overrides widen each spread field to `| undefined`; they are full controller values here.
+    const input = { ...controller, ...overrides } as WatcherController
+    useTerminalWatcherEffects({
+      ...input,
+      workspaceSurfaceIdSet: new Set(input.workspaceSurfaceIds)
+    })
     return null
   }
   root = createRoot(document.createElement('div'))
@@ -196,6 +228,7 @@ describe('parked terminal watcher sync entries', () => {
 
     mocks.canCover.mockReturnValue(true)
     overrides.terminalProviderSnapshotCapabilityRevision = 1
+    await act(async () => invalidateTerminalParkingInputs(surfaceIds[1]))
     await rerenderWatcher()
 
     expect([...lastSyncEntries().get(surfaceIds[1])!.parkedTabIds]).toEqual(['background-agent'])
@@ -221,6 +254,7 @@ describe('parked terminal watcher sync entries', () => {
       } else {
         overrides.terminalSshParkingEnabled = true
       }
+      await act(async () => invalidateTerminalParkingInputs(surfaceIds[1]))
       await rerenderWatcher()
       expect([...lastSyncEntries().get(surfaceIds[1])!.parkedTabIds]).toEqual(['remote-agent'])
 
@@ -230,6 +264,7 @@ describe('parked terminal watcher sync entries', () => {
       } else {
         overrides.terminalSshParkingEnabled = false
       }
+      await act(async () => invalidateTerminalParkingInputs(surfaceIds[1]))
       await rerenderWatcher()
       expect(lastSyncEntries().get(surfaceIds[1])!.parkedTabIds.size).toBe(0)
     }

@@ -3,10 +3,10 @@ import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { useAppStore } from '@/store'
-import { readStoreListenerCount } from '@/store/store-listener-census'
+import { readStoreListenerCount } from '@/store/diagnostics/store-listener-census'
 import { useSessionsGridItems } from './use-sessions-grid-items'
 import { livePtyIdsFor } from './session-grid-test-live-ptys'
-import type { TerminalTab } from '../../../../shared/terminal-tab-types'
+import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-tab-types'
 
 /**
  * The listener budget this hook is allowed: session inputs, the freshness epoch,

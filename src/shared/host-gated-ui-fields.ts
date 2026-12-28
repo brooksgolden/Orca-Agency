@@ -1,4 +1,4 @@
-import type { PersistedUIState } from './persisted-ui-state-types'
+import type { PersistedUIState } from './orca-profiles/persisted-ui-state-types'
 
 // Why a capability rather than Rule 1: `ui.set` params are `.strict()`, so an old host rejects
 // the WHOLE batch on one unknown key — sidebar widths and filters riding alongside it are lost.

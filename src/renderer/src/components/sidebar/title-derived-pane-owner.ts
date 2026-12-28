@@ -1,14 +1,20 @@
-import type { AgentType } from '../../../../shared/agent-status-types'
-import { resolvePaneAgentOwner } from '../../../../shared/pane-agent-owner'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
-import type { TerminalLayoutSnapshot, TerminalTab } from '../../../../shared/terminal-tab-types'
-import type { PaneForegroundAgentEntry } from '@/store/slices/pane-foreground-agent'
+import type { AgentType } from '../../../../shared/agent-status/contracts/agent-status-types'
+import { resolvePaneAgentOwner } from '../../../../shared/agent-status/identity/pane-agent-owner'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import type {
+  TerminalLayoutSnapshot,
+  TerminalTab
+} from '../../../../shared/workspace-layout/terminal-tab-types'
+import type { PaneForegroundAgentEntry } from '@/store/slices/agent-status/pane-authority/pane-foreground-agent'
 
 export function resolveTitleDerivedPaneOwner(
   tab: TerminalTab,
   layout: TerminalLayoutSnapshot | undefined,
   leafId: string,
-  foregroundAgentsByPaneKey?: Record<string, PaneForegroundAgentEntry>
+  foregroundAgentsByPaneKey?: Record<
+    string,
+    Pick<PaneForegroundAgentEntry, 'agent' | 'agentEvidence' | 'shellForeground'>
+  >
 ): AgentType | null {
   const foreground = foregroundAgentsByPaneKey?.[makePaneKey(tab.id, leafId)]
   if (

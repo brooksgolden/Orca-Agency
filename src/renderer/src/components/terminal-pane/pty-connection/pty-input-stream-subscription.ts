@@ -1,4 +1,5 @@
-import { subscribeToTerminalInputData } from '../terminal-user-input-signal'
+import { rescalePixelMouseReport } from '../emulation/terminal-capability-replies'
+import { subscribeToTerminalInputData } from '../input/terminal-user-input-signal'
 import {
   countTerminalInputTextCodeUnits,
   createTerminalInputStreamProbe
@@ -12,7 +13,8 @@ export function installPtyInputStreamSubscription(session: ConnectPanePtySession
   const inputStreamProbe = createTerminalInputStreamProbe()
   session.onDataDisposable = subscribeToTerminalInputData(
     session.pane.terminal,
-    (data, wasUserInput) => {
+    (rawData, wasUserInput) => {
+      const data = rescalePixelMouseReport(session.pane.terminal, rawData)
       const forwardStartedAt = wasUserInput ? performance.now() : 0
       const forward = wasUserInput ? forwardUserInput : forwardUnclassifiedInput
       if (session.deps.deferPtyInput) {

@@ -4,9 +4,10 @@
 // own focus-nearest-focusable behaviour.
 
 import type { Page } from '@stablyai/playwright-test'
-import { test, expect } from './helpers/orca-app'
-import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
-import { worktreeRow, worktreeRowSurface } from './worktree-row-locators'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { waitForActiveWorktree, waitForSessionReady } from './desktop/renderer-probes/store'
+import { worktreeRow, worktreeRowSurface } from './workspaces/sidebar/worktree-row-locators'
 
 async function seedInProgressWorkspace(page: Page): Promise<string> {
   return page.evaluate(async () => {

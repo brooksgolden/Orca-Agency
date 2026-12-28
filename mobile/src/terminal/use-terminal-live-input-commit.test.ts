@@ -2,12 +2,12 @@ import { createElement, type RefObject } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import type { TextInput } from 'react-native'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TerminalLiveInputSender } from './terminal-live-input-sender'
-import { TERMINAL_LIVE_HELD_PREEDIT_COMMIT_DELAY_MS } from './terminal-live-preedit-mirror'
-import { useTerminalLiveInputCommit } from './use-terminal-live-input-commit'
+import type { TerminalLiveInputSender } from './live-input/terminal-live-input-sender'
+import { TERMINAL_LIVE_HELD_PREEDIT_COMMIT_DELAY_MS } from './live-input/terminal-live-preedit-mirror'
+import { useTerminalLiveInputCommit } from './live-input/use-terminal-live-input-commit'
 
 const composingRange = vi.hoisted(() => ({ hostReportsNone: false }))
-vi.mock('../platform/live-input-composing-range', () => ({
+vi.mock('../platform/text-input/live-input-composing-range', () => ({
   reportedLiveInputComposing: (isComposing: boolean | undefined) =>
     composingRange.hostReportsNone ? undefined : isComposing
 }))

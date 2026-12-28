@@ -1,4 +1,4 @@
-import { normalizeRuntimePathSeparators } from './cross-platform-path'
+import { normalizeRuntimePathSeparators } from './file-access/cross-platform-path'
 
 /**
  * Why: Claude derives the directory name from the raw cwd, so encoding from the

@@ -249,7 +249,7 @@ describe('chat sidebar Hide Chats and Collapse Folders states', () => {
     ).toEqual(['closed-done'])
   })
 
-  it('hides green completion even for history and presentation-derived states', () => {
+  it('keeps a green completion beside a working sibling but filters old history', () => {
     const result = chatSidebarListItems(
       [
         chatRow({ id: 'green-history', tabId: null, state: 'done' }),
@@ -260,7 +260,7 @@ describe('chat sidebar Hide Chats and Collapse Folders states', () => {
       stateWith({ groupBy: 'status', hideChats: { doneOpen: true } }),
       ''
     )
-    expect(chatIds(result).sort()).toEqual(['white-resident', 'working'])
+    expect(chatIds(result).sort()).toEqual(['green-display', 'white-resident', 'working'])
   })
 
   it.each([false, true])('maps the legacy Hide Done flag to both Done states (on=%s)', (on) => {

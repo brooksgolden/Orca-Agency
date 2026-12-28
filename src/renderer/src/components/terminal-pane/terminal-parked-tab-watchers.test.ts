@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ParkedTerminalByteWatcherOptions } from './parked-terminal-byte-watcher'
+import type { ParkedTerminalByteWatcherOptions } from './parking/output-watchers/parked-terminal-byte-watcher'
 
 const WORKTREE_ID = 'repo::/worktree'
 const TAB_ID = 'tab-1'
@@ -20,7 +20,7 @@ const startParkedTerminalByteWatcher = vi.fn((options: ParkedTerminalByteWatcher
   return dispose
 })
 
-vi.mock('./parked-terminal-byte-watcher', () => ({
+vi.mock('./parking/output-watchers/parked-terminal-byte-watcher', () => ({
   startParkedTerminalByteWatcher: (options: ParkedTerminalByteWatcherOptions) =>
     startParkedTerminalByteWatcher(options)
 }))
@@ -40,13 +40,13 @@ const subscribeToPtyExit = vi.fn(
   }
 )
 
-vi.mock('./pty-dispatcher', () => ({
+vi.mock('./pty-transport/delivery/pty-dispatcher', () => ({
   subscribeToPtyExit: (ptyId: string, callback: (code: number) => void) =>
     subscribeToPtyExit(ptyId, callback)
 }))
 
 const consumePreHandlerPtyState = vi.fn()
-vi.mock('./pty-pre-handler-buffer', () => ({
+vi.mock('./pty-transport/delivery/pty-pre-handler-buffer', () => ({
   discardPreHandlerPtyState: (ptyId: string) => consumePreHandlerPtyState(ptyId),
   hasPreHandlerPtyExit: (ptyId: string) => unownedExitPtyIds.has(ptyId)
 }))
@@ -62,7 +62,7 @@ type CloseTerminalTabOptions = {
   onCancel?: () => void
 }
 const closeTerminalTab = vi.fn()
-vi.mock('../terminal/terminal-tab-actions', () => ({
+vi.mock('../terminal/tab-lifecycle/terminal-tab-actions', () => ({
   closeTerminalTab: (tabId: string, options?: CloseTerminalTabOptions) =>
     closeTerminalTab(tabId, options)
 }))
@@ -106,17 +106,19 @@ vi.mock('@/store', () => ({
 import {
   clearTerminalProviderSnapshotCapabilities,
   synchronizeTerminalProviderSnapshotCapabilities
-} from '../terminal/terminal-provider-snapshot-capability'
+} from '../terminal/provider-snapshots/terminal-provider-snapshot-capability'
+import { canWatcherCoverParkedTerminalTab } from './parking/output-watchers/parked-terminal-tab-coverage'
 import {
-  canWatcherCoverParkedTerminalTab,
   captureParkedTerminalPaneCandidates,
   disposeParkedTerminalWatchersForPtyIds,
   collectParkedTerminalWatcherPtyIds,
   getParkedTerminalWatcherTabIds,
-  pruneParkedTerminalWatchers,
+  pruneParkedTerminalWatchers
+} from './parking/output-watchers/terminal-parked-watcher-registry'
+import {
   shouldDeferParkedPtyExitTabClose,
   syncParkedTerminalTabWatchers
-} from './terminal-parked-tab-watchers'
+} from './parking/output-watchers/terminal-parked-tab-watchers'
 
 const ptyWrite = vi.fn()
 const originalWindow = (globalThis as { window?: unknown }).window

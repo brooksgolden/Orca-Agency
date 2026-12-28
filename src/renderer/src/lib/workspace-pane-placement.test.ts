@@ -22,18 +22,18 @@ const split = (
 const fourPaneColumns = () =>
   split(
     'horizontal',
-    split('horizontal', leaf('exampleCapital'), leaf('repair')),
-    split('vertical', leaf('orca'), leaf('exampleFirm'))
+    split('horizontal', leaf('studio'), leaf('repair')),
+    split('vertical', leaf('orca'), leaf('exampleapp'))
   )
 
 describe('repositioning whole workspace panes', () => {
   it('keeps the large left pane full height when an external fourth pane joins below the right pair', () => {
-    const rightPair = split('horizontal', leaf('audit'), leaf('exampleCapital'))
-    const original = split('horizontal', leaf('exampleFirm'), rightPair)
+    const rightPair = split('horizontal', leaf('audit'), leaf('studio'))
+    const original = split('horizontal', leaf('exampleapp'), rightPair)
     const result = placeWorkspacePane(
       [{ id: 'window', layout: original }],
       'incoming',
-      'exampleCapital',
+      'studio',
       { kind: 'quadrant', quadrant: 'bottom-right' },
       'unused'
     )
@@ -42,12 +42,12 @@ describe('repositioning whole workspace panes', () => {
         id: 'window',
         layout: split(
           'horizontal',
-          leaf('exampleFirm'),
+          leaf('exampleapp'),
           split('vertical', rightPair, leaf('incoming'))
         )
       }
     ])
-    expect(original).toEqual(split('horizontal', leaf('exampleFirm'), rightPair))
+    expect(original).toEqual(split('horizontal', leaf('exampleapp'), rightPair))
   })
   it('pushes only the two left columns upward when dropping at bottom left', () => {
     const original = split(
@@ -127,19 +127,15 @@ describe('repositioning whole workspace panes', () => {
     const placed = placeWorkspacePane(
       original,
       'audit',
-      'exampleCapital',
+      'studio',
       { kind: 'quadrant', quadrant: 'bottom-left' },
       'unused'
     )
     expect(placed[0].layout).toEqual(
       split(
         'horizontal',
-        split(
-          'vertical',
-          split('horizontal', leaf('exampleCapital'), leaf('repair')),
-          leaf('audit')
-        ),
-        split('vertical', leaf('orca'), leaf('exampleFirm'))
+        split('vertical', split('horizontal', leaf('studio'), leaf('repair')), leaf('audit')),
+        split('vertical', leaf('orca'), leaf('exampleapp'))
       )
     )
   })
@@ -155,23 +151,19 @@ describe('repositioning whole workspace panes', () => {
     expect(placed[0].layout).toEqual(
       split(
         'horizontal',
-        split(
-          'vertical',
-          split('horizontal', leaf('exampleCapital'), leaf('repair')),
-          leaf('audit')
-        ),
-        split('vertical', leaf('orca'), leaf('exampleFirm'))
+        split('vertical', split('horizontal', leaf('studio'), leaf('repair')), leaf('audit')),
+        split('vertical', leaf('orca'), leaf('exampleapp'))
       )
     )
   })
   it('keeps the opposite stack and divider when the selected half is already split vertically', () => {
-    const right = split('vertical', leaf('orca'), leaf('exampleFirm'), 0.7)
+    const right = split('vertical', leaf('orca'), leaf('exampleapp'), 0.7)
     const original = [
       {
         id: 'grid',
         layout: split(
           'horizontal',
-          split('vertical', leaf('exampleCapital'), leaf('repair'), 0.3),
+          split('vertical', leaf('studio'), leaf('repair'), 0.3),
           right,
           0.6
         )
@@ -180,18 +172,14 @@ describe('repositioning whole workspace panes', () => {
     const placed = placeWorkspacePane(
       original,
       'audit',
-      'exampleCapital',
+      'studio',
       { kind: 'quadrant', quadrant: 'bottom-left' },
       'unused'
     )
     expect(placed[0].layout).toEqual(
       split(
         'horizontal',
-        split(
-          'vertical',
-          split('vertical', leaf('exampleCapital'), leaf('repair'), 0.3),
-          leaf('audit')
-        ),
+        split('vertical', split('vertical', leaf('studio'), leaf('repair'), 0.3), leaf('audit')),
         right,
         0.6
       )

@@ -1,12 +1,12 @@
 import {
   isAgentForegroundWrapperProcess,
   recognizeAgentProcessFromCommandLine
-} from '../../shared/agent-process-recognition'
-import { selectForegroundProcessCandidate } from '../../shared/foreground-process-selection'
-import type { TerminalAgent } from '../../shared/terminal-agent'
+} from '../../shared/agent-status/process/agent-process-recognition'
+import { selectForegroundProcessCandidate } from '../../shared/agent-status/process/foreground-process-selection'
+import type { TerminalAgent } from '../../shared/agent-status/identity/terminal-agent'
 import type { IPtyProvider } from '../providers/types'
-import { queryWindowsPaneProcessInventory } from '../providers/windows-foreground-process-rows'
-import type { RuntimePtyWorktreeRecord } from './runtime-terminal-state-records'
+import { queryWindowsPaneProcessInventory } from '../providers/foreground/windows/process-rows'
+import type { RuntimePtyWorktreeRecord } from './terminal/records/runtime-terminal-state-records'
 
 export type LocalPtyAgentOwnerObservation =
   | { available: false; launchPresent?: boolean; local?: true }

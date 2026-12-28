@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AppState } from '../types'
 import type { TerminalActions } from './terminal-actions'
-import { resolveTerminalCreatedShell } from './terminal-created-shell'
+import { resolveTerminalCreatedShell } from './tabs/creation/terminal-created-shell'
 
 const mocks = vi.hoisted(() => ({
   getProjectRuntimeFolder: vi.fn(() => null)
 }))
 
-vi.mock('@/lib/local-project-runtime-workspace', () => ({
+vi.mock('../../runtime/hosts/wsl/local-project-runtime-workspace', () => ({
   getProjectRuntimeFolder: mocks.getProjectRuntimeFolder,
   getLocalProjectExecutionRuntimeContext: vi.fn(() => undefined)
 }))
 
-vi.mock('./terminal-workspace-routing', () => ({
+vi.mock('./tabs/creation/terminal-workspace-routing', () => ({
   getRemoteConnectionIdForWorktree: vi.fn(() => null),
   resolveCreatedTabShellOverride: vi.fn(() => undefined),
   worktreeUsesWslPath: vi.fn(() => false)

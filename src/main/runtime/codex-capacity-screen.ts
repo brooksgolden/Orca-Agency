@@ -1,5 +1,5 @@
 import type { RuntimeTerminalRead } from '../../shared/runtime-terminal-read'
-import { capacityGoalFooterState } from './codex-capacity-goal'
+import { capacityGoalFooterState, isCodexCapacityFooterHint } from './codex-capacity-goal'
 
 // A host resize can wrap inside a word before Codex repaints for the new width.
 const CAPACITY_NOTICE = new RegExp(
@@ -23,6 +23,7 @@ export function isCodexCapacitySafeChrome(line: string): boolean {
   return (
     /^\s*\u2022 Completed `\/root\/[a-zA-Z0-9_/-]+`\s*$/.test(line) ||
     capacityGoalFooterState(line) !== 'unknown' ||
+    isCodexCapacityFooterHint(line) ||
     /^\s*\d+ background terminals? running(?:\s*\u00b7\s*\/ps to view(?:\s*\u00b7\s*\/stop to close)?)?\s*$/.test(
       line
     )

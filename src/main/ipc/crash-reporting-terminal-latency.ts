@@ -1,4 +1,4 @@
-import type { CrashReportBreadcrumbData } from '../../shared/crash-reporting'
+import type { CrashReportBreadcrumbData } from '../../shared/crash-reporting/crash-reporting'
 
 export const TERMINAL_PASTE_SLOW_BREADCRUMB = 'terminal_paste_slow'
 export const TERMINAL_RENDERER_GAP_BREADCRUMB = 'terminal_renderer_gap'
@@ -28,6 +28,7 @@ const TERMINAL_LATENCY_METRICS: Record<string, readonly string[]> = {
     'clipboardMs',
     'planningMs',
     'writeMs',
+    'noOutputMs',
     'dispatchDelayMs',
     'rawPtyAfterDispatchMs',
     'queueAfterDispatchMs',

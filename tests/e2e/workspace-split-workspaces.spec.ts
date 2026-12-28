@@ -1,4 +1,5 @@
-import { expect, test } from './helpers/orca-app'
+import { expect } from '@playwright/test'
+import { test } from './desktop/electron-fixtures/orca-app'
 
 test('sidebar pairing, member navigation, unsplit, and workspace drag keep full panes', async ({
   orcaPage

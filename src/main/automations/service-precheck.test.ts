@@ -6,17 +6,16 @@ import {
   createStore as createFreshStore,
   testState
 } from '../persistence/persistence-test-harness'
-import { resetRetirementCollisionKeyCacheForTests } from '../worktree-name-retirement'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import type { Repo } from '../../shared/repo-types'
-import { AutomationService } from './service'
-import { runHeadlessAutomationDispatch } from './headless-dispatch-runner'
-import { createAutomationRunWriter } from './automation-run-writer'
-import { installFakeAppEnvironment } from '../../../config/scripts/vitest-host-ports-setup'
-import type * as PrecheckRunner from './precheck-runner'
+import type { Repo } from '../../shared/repository/repo-types'
+import { AutomationService } from './automation-service'
+import { runAutomationLaunch } from './dispatch/automation-launch-runner'
+import { createAutomationRunWriter } from './run-history/run-writer'
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import type * as PrecheckRunner from './dispatch/precheck-runner'
 
 const runAutomationPrecheckMock = vi.hoisted(() => vi.fn())
 let hasCreatedStoreInCase = false
@@ -32,7 +31,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-vi.mock('./precheck-runner', async (importOriginal) => ({
+vi.mock('./dispatch/precheck-runner', async (importOriginal) => ({
   ...(await importOriginal<typeof PrecheckRunner>()),
   runAutomationPrecheck: runAutomationPrecheckMock
 }))
@@ -75,7 +74,6 @@ function mutateDataFile(
 describe('AutomationService prechecks', () => {
   beforeEach(() => {
     hasCreatedStoreInCase = false
-    resetRetirementCollisionKeyCacheForTests()
     testState.dir = mkdtempSync(join(tmpdir(), 'orca-automations-test-'))
     runAutomationPrecheckMock.mockReset()
     vi.useFakeTimers()
@@ -248,16 +246,20 @@ describe('AutomationService prechecks', () => {
     const service = new AutomationService(store, {
       tickMs: 60_000,
       allowRemoteHostScheduling: true,
-      headlessDispatcher
+      terminalLauncher: { launch: headlessDispatcher, available: () => true }
     })
     const run = store.createAutomationRun(automation, Date.now(), 'scheduled')
 
-    await runHeadlessAutomationDispatch({
+    await runAutomationLaunch({
       automation,
       run,
       target: { ok: true, cwd: '/repo', repo: store.getRepo('r1')! },
       dispatcher: headlessDispatcher,
-      runs: createAutomationRunWriter(store, null),
+      isDispatching: () => true,
+      transition: (result) => ({
+        applied: true,
+        run: createAutomationRunWriter(store, null).updateRun({ runId: run.id, ...result })
+      }),
       runPrecheck: () => service.runPrecheck(automation.id, run.id),
       markDispatchResult: (result) => service.markDispatchResult(result),
       watchRun: () => {}
@@ -274,6 +276,8 @@ describe('AutomationService prechecks', () => {
     vi.setSystemTime(new Date('2026-05-12T08:59:00Z'))
     const store = await createStore()
     store.addRepo(makeRepo())
+    // Why: the start offset is random per automation, so a fixed clock could land before it.
+    vi.spyOn(store, 'getAutomationScheduleSpreadMs').mockReturnValue(0)
     const automation = store.createAutomation({
       name: 'Quiet laptop check',
       prompt: 'Check the repo',
@@ -314,7 +318,7 @@ describe('AutomationService prechecks', () => {
     const service = new AutomationService(store, {
       tickMs: 60_000,
       localScheduleReady: () => ready,
-      headlessDispatcher
+      terminalLauncher: { launch: headlessDispatcher, available: () => true }
     })
     try {
       vi.setSystemTime(dueAt + 60_000)
@@ -350,6 +354,8 @@ describe('AutomationService prechecks', () => {
     vi.setSystemTime(new Date('2026-05-12T08:59:00Z'))
     const store = await createStore()
     store.addRepo(makeRepo())
+    // Why: the start offset is random per automation, so a fixed clock could land before it.
+    vi.spyOn(store, 'getAutomationScheduleSpreadMs').mockReturnValue(0)
     const automation = store.createAutomation({
       name: 'Reused session',
       prompt: 'Check the repo',
@@ -385,9 +391,12 @@ describe('AutomationService prechecks', () => {
     const service = new AutomationService(store, {
       tickMs: 60_000,
       allowRemoteHostScheduling: true,
-      headlessDispatcher: async ({ run }) => {
-        dispatched.push(run.trigger)
-        return { workspaceId: 'wt-1', terminalSessionId: null }
+      terminalLauncher: {
+        available: () => true,
+        launch: async ({ run }) => {
+          dispatched.push(run.trigger)
+          return { workspaceId: 'wt-1', terminalSessionId: null }
+        }
       }
     })
     vi.setSystemTime(automation.nextRunAt + 30_000)
@@ -401,7 +410,82 @@ describe('AutomationService prechecks', () => {
 
     passPrecheck()
     await manual
-    expect(dispatched).toEqual(['scheduled', 'manual'])
+    await vi.waitFor(() => expect(dispatched).toEqual(['scheduled', 'manual']))
     service.stop()
+  })
+
+  it('runs scheduled script-only commands through generic AI readiness blocks', async () => {
+    vi.setSystemTime(new Date('2026-05-12T08:00:00Z'))
+    const store = await createStore()
+    store.addRepo(makeRepo())
+    const automation = store.createAutomation({
+      name: 'Model-free cleanup',
+      prompt: 'Unused in script-only mode',
+      precheck: { command: 'maintenance-worker --orca-precheck', timeoutSeconds: 120, only: true },
+      agentId: 'codex',
+      projectId: 'r1',
+      workspaceMode: 'new_per_run',
+      timezone: 'UTC',
+      rrule: 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0',
+      dtstart: new Date('2026-05-12T00:00:00Z').getTime()
+    })
+    const waitingOnlyRun = store.createAutomationRun(automation, automation.nextRunAt, 'scheduled')
+    const other = store.createAutomation({
+      name: 'Active agent',
+      prompt: 'Existing work',
+      agentId: 'codex',
+      projectId: 'r1',
+      workspaceMode: 'new_per_run',
+      timezone: 'UTC',
+      rrule: 'FREQ=DAILY;BYHOUR=10;BYMINUTE=0',
+      dtstart: new Date('2026-05-12T00:00:00Z').getTime()
+    })
+    const active = store.createAutomationRun(other, Date.now(), 'manual')
+    store.updateAutomationRun({ runId: active.id, status: 'dispatched' })
+    const result = {
+      command: 'maintenance-worker --orca-precheck',
+      exitCode: 0,
+      timedOut: false,
+      durationMs: 5,
+      stdout: 'complete',
+      stderr: '',
+      stdoutTruncated: false,
+      stderrTruncated: false,
+      error: null,
+      startedAt: Date.now(),
+      completedAt: Date.now()
+    }
+    runAutomationPrecheckMock.mockResolvedValue(result)
+    const localScheduleReady = vi.fn(() => false)
+    const precheckMayContinue = vi.fn(() => false)
+    const dispatcher = vi.fn()
+    const service = new AutomationService(store, {
+      tickMs: 60_000,
+      localScheduleReady,
+      precheckMayContinue,
+      terminalLauncher: { launch: dispatcher, available: () => true }
+    })
+    try {
+      vi.setSystemTime(automation.nextRunAt + 1_000)
+      service.start()
+      await vi.waitFor(() =>
+        expect(
+          store.listAutomationRuns(automation.id).find((run) => run.id === waitingOnlyRun.id)
+        ).toMatchObject({
+          status: 'completed',
+          precheckResult: { exitCode: 0 }
+        })
+      )
+      expect(localScheduleReady).not.toHaveBeenCalled()
+      expect(precheckMayContinue).not.toHaveBeenCalled()
+      expect(runAutomationPrecheckMock).toHaveBeenCalledWith({
+        precheck: automation.precheck,
+        target: { type: 'local', cwd: '/repo' },
+        shouldContinue: undefined
+      })
+      expect(dispatcher).not.toHaveBeenCalled()
+    } finally {
+      service.stop()
+    }
   })
 })

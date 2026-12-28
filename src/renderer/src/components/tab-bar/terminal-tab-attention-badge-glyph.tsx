@@ -1,9 +1,9 @@
 import React from 'react'
-import { AgentStateDot } from '@/components/AgentStateDot'
-import { FilledBellIcon } from '@/components/sidebar/WorktreeCardHelpers'
-import { getWorktreeStatusLabel } from '@/lib/worktree-status'
+import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
+import { FilledBellIcon } from '@/components/sidebar/workspace-card/identity/worktree-card-glyphs'
+import { getWorktreeStatusLabel } from '@/lib/workspace/activity/worktree-status'
 import { translate } from '@/i18n/i18n'
-import type { TerminalTabAttentionBadge } from './terminal-tab-activity-status'
+import type { TerminalTabAttentionBadge } from './terminal-tabs/terminal-tab-activity-status'
 
 /**
  * The sentence a badge says. `unread` borrows the tab bar's key on purpose — same

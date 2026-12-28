@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AutomationCreate, AutomationUpdate } from './automation-params'
+import { AutomationCreate, AutomationUpdate } from './automations/automation-params'
 
 const CREATE = {
   name: 'Docs pass',
@@ -18,6 +18,22 @@ describe('extraAgentArgs RPC params', () => {
       AutomationUpdate.parse({ id: 'a', updates: { extraAgentArgs: '' } }).updates
     ).toMatchObject({ extraAgentArgs: '' })
     expect(AutomationUpdate.parse({ id: 'a', updates: {} }).updates.extraAgentArgs).toBeUndefined()
+  })
+
+  it('preserves the script-only precheck flag through RPC validation', () => {
+    expect(
+      AutomationCreate.parse({
+        ...CREATE,
+        precheck: { command: 'cleanup --precheck', timeoutSeconds: 120, only: true }
+      }).precheck
+    ).toEqual({ command: 'cleanup --precheck', timeoutSeconds: 120, only: true })
+    const update = AutomationUpdate.parse({
+      id: 'a',
+      updates: { precheckOnly: false, precheck: { command: 'cleanup --precheck' } }
+    }).updates
+    expect(update.precheckOnly).toBe(false)
+    expect(update.precheck).toMatchObject({ command: 'cleanup --precheck' })
+    expect(update.precheck).not.toHaveProperty('only')
   })
 
   it.each([null, 42, ['--model', 'opus']])(

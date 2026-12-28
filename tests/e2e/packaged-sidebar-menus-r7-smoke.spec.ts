@@ -1,12 +1,16 @@
+import { packagedSmokeProfile } from '../layout-owner-e2e/helpers/packaged-smoke-profile'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { _electron as electron, test, expect } from '@stablyai/playwright-test'
-import { getE2ECompletedOnboardingProfile } from './helpers/e2e-completed-onboarding-profile'
-import { createElectronHomeIsolation } from './helpers/electron-home-isolation'
-import { cleanupE2EDaemons, closeElectronAppForE2E } from './helpers/electron-process-shutdown'
-import { retryTransientMainEvaluate } from './helpers/electron-main-evaluate-retry'
-import { assertPackagedExecutableIdentity } from './helpers/packaged-executable-identity'
-import { captureHiddenRendererScreenshot } from './helpers/hidden-renderer-screenshot'
+import { getE2ECompletedOnboardingProfile } from './desktop/electron-fixtures/e2e-completed-onboarding-profile'
+import { createElectronHomeIsolation } from './desktop/electron-fixtures/electron-home-isolation'
+import {
+  cleanupE2EDaemons,
+  closeElectronAppForE2E
+} from './desktop/electron-fixtures/electron-process-shutdown'
+import { retryTransientMainEvaluate } from './desktop/electron-fixtures/electron-main-evaluate-retry'
+import { assertPackagedExecutableIdentity } from '../layout-owner-e2e/helpers/packaged-executable-identity'
+import { captureHiddenRendererScreenshot } from '../layout-owner-e2e/helpers/hidden-renderer-screenshot'
 
 // Why: the Hide Chats and Collapse Folders menus replace the single Done toggles. A profile saved
 // before the menus existed (legacy showOnlyInProgress and collapseDoneFolders flags) must open with
@@ -21,7 +25,7 @@ test('Hide Chats and Collapse Folders menus show legacy Done flags as both Done 
   const executablePath = process.env.ORCA_SMOKE_EXECUTABLE
   test.skip(!executablePath, 'Set ORCA_SMOKE_EXECUTABLE to the packaged Orca executable')
   test.setTimeout(180_000)
-  const userDataDir = testInfo.outputPath('profile')
+  const userDataDir = packagedSmokeProfile(testInfo)
   mkdirSync(userDataDir, { recursive: true })
   const profile = getE2ECompletedOnboardingProfile()
   writeFileSync(

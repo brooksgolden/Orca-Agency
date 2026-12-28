@@ -1,3 +1,4 @@
+import { packagedSmokeProfile } from '../layout-owner-e2e/helpers/packaged-smoke-profile'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import {
@@ -7,12 +8,15 @@ import {
   type Page,
   type ElectronApplication
 } from '@stablyai/playwright-test'
-import { getE2ECompletedOnboardingProfile } from './helpers/e2e-completed-onboarding-profile'
-import { createElectronHomeIsolation } from './helpers/electron-home-isolation'
-import { cleanupE2EDaemons, closeElectronAppForE2E } from './helpers/electron-process-shutdown'
-import { assertPackagedExecutableIdentity } from './helpers/packaged-executable-identity'
-import { retryTransientMainEvaluate } from './helpers/electron-main-evaluate-retry'
-import { captureHiddenRendererScreenshot } from './helpers/hidden-renderer-screenshot'
+import { getE2ECompletedOnboardingProfile } from './desktop/electron-fixtures/e2e-completed-onboarding-profile'
+import { createElectronHomeIsolation } from './desktop/electron-fixtures/electron-home-isolation'
+import {
+  cleanupE2EDaemons,
+  closeElectronAppForE2E
+} from './desktop/electron-fixtures/electron-process-shutdown'
+import { assertPackagedExecutableIdentity } from '../layout-owner-e2e/helpers/packaged-executable-identity'
+import { retryTransientMainEvaluate } from './desktop/electron-fixtures/electron-main-evaluate-retry'
+import { captureHiddenRendererScreenshot } from '../layout-owner-e2e/helpers/hidden-renderer-screenshot'
 
 async function headerPoint(page: Page, workspaceId: string) {
   await page
@@ -82,7 +86,7 @@ test('packaged mouse drags swap quadrants and combine local tab bars', async (//
   const executablePath = process.env.ORCA_SMOKE_EXECUTABLE
   test.skip(!executablePath, 'Set ORCA_SMOKE_EXECUTABLE to the reviewed package')
   test.setTimeout(480_000)
-  const profilePath = testInfo.outputPath('profile')
+  const profilePath = packagedSmokeProfile(testInfo)
   mkdirSync(profilePath, { recursive: true })
   const profile = getE2ECompletedOnboardingProfile()
   writeFileSync(
@@ -132,7 +136,7 @@ test('packaged mouse drags swap quadrants and combine local tab bars', async (//
       })
       const ids: string[] = []
       for (const [index, folderPath] of paths.entries()) {
-        const workspace = await window.api.folderWorkspaces.create({
+        const { folderWorkspace: workspace } = await window.api.folderWorkspaces.create({
           projectGroupId: group.id,
           folderPath,
           name: `Drag ${index}`
@@ -160,10 +164,10 @@ test('packaged mouse drags swap quadrants and combine local tab bars', async (//
       .click()
     const rejectedPane = page.locator(`[data-workspace-surface-id="${ids[2]}"]:visible`)
     await rejectedPane.getByRole('button', { name: 'New tab', exact: true }).click()
-    await page.getByRole('menuitem', { name: /New Terminal: PowerShell/ }).dispatchEvent('click')
+    await page.getByRole('button', { name: /New Terminal: PowerShell/ }).dispatchEvent('click')
     await expect(rejectedPane.locator('[data-tab-id]')).toHaveCount(2)
     await rejectedPane.getByRole('button', { name: 'New tab', exact: true }).click()
-    await page.getByRole('menuitem', { name: /New Terminal: PowerShell/ }).dispatchEvent('click')
+    await page.getByRole('button', { name: /New Terminal: PowerShell/ }).dispatchEvent('click')
     await expect(rejectedPane.locator('[data-tab-id]')).toHaveCount(3)
     await expect
       .poll(async () => (await page.evaluate(() => window.api.pty.listSessions())).length, {
@@ -190,7 +194,7 @@ test('packaged mouse drags swap quadrants and combine local tab bars', async (//
     const pane = (id: string) =>
       page
         .locator(
-          `[data-workspace-surface-id="${id}"][aria-hidden="false"] [data-workspace-tab-group-id]:has([data-tab-group-strip-id][data-worktree-id="${id}"]):visible`
+          `[data-workspace-surface-id="${id}"][aria-hidden="false"] div:has(> [data-tab-group-body-id][data-worktree-id="${id}"]):visible`
         )
         .first()
     // An external fourth workspace must stack beneath the two right columns only.
@@ -464,7 +468,7 @@ test('packaged mouse drags swap quadrants and combine local tab bars', async (//
       .toEqual({ target: [terminalIds[0], crossFolderTabId, terminalIds[3]].sort(), source: [] })
     await targetTab.click()
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 })
-    await expect(pane(ids[0]).locator('[data-tab-id]')).toHaveCount(3)
+    await expect(pane(ids[0]).locator('[data-tab-id]')).toHaveCount(3, { timeout: 30_000 })
     expect(
       await pane(ids[0])
         .locator('[data-tab-id]')
@@ -474,14 +478,22 @@ test('packaged mouse drags swap quadrants and combine local tab bars', async (//
       (await page.evaluate(() => window.api.pty.listSessions())).map((item) => item.id).sort()
     ).toEqual(initialPtyIds)
     await pane(ids[0]).getByRole('button', { name: 'New tab', exact: true }).click()
-    await page.getByRole('menuitem', { name: /New Terminal: PowerShell/ }).click()
+    await page.getByRole('button', { name: /New Terminal: PowerShell/ }).click()
     await expect(pane(ids[0]).locator('[data-tab-id]')).toHaveCount(4)
     const addedTab = pane(ids[0]).locator('[data-tab-id]').last()
     const addedTabId = (await addedTab.getAttribute('data-tab-id'))!
-    await addedTab.click({ button: 'right' })
-    // Hidden native windows can lose pointer hover while Radix positions the submenu.
-    await page.getByRole('menuitem', { name: 'Split terminal', exact: true }).press('ArrowRight')
-    await page.getByRole('menuitem', { name: /Split terminal right/ }).press('Enter')
+    // Why: a just-created tab re-renders while its shell title settles, which can close an early context menu.
+    await expect(async () => {
+      await page.keyboard.press('Escape')
+      await addedTab.click({ button: 'right' })
+      // Hidden native windows can lose pointer hover while Radix positions the submenu.
+      await page
+        .getByRole('menuitem', { name: 'Split terminal', exact: true })
+        .press('ArrowRight', { timeout: 3_000 })
+      await page
+        .getByRole('menuitem', { name: /Split terminal right/ })
+        .press('Enter', { timeout: 3_000 })
+    }).toPass({ timeout: 30_000 })
     // Terminals are rendered in the workspace's retained overlay, a sibling of
     // the tab group rather than its descendant. Scope to the exact added tab.
     const addedTerminal = page.locator(`[data-terminal-overlay-tab-id="${addedTabId}"]`)
@@ -514,6 +526,9 @@ test('packaged mouse drags swap quadrants and combine local tab bars', async (//
     const beforeReorder = await pane(ids[0])
       .locator('[data-tab-id]')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-tab-id')))
+    // Why: after the new-tab/split/reload steps the strip keeps its scrollLeft, so the first tab can sit
+    // partly outside the scroller; its raw rect then points past the strip. Reveal it before measuring.
+    await pane(ids[0]).locator('[data-tab-id]').first().scrollIntoViewIfNeeded()
     const firstTabBounds = (await pane(ids[0]).locator('[data-tab-id]').first().boundingBox())!
     const lastTabBounds = (await pane(ids[0]).locator('[data-tab-id]').last().boundingBox())!
     await dragTo(

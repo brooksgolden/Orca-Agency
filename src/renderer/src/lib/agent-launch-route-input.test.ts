@@ -1,12 +1,12 @@
 import { EVERY_AGENT_CHAT } from '../../../shared/native-chat/every-agent-chat.test-fixture'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/constants'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
 import {
   STRUCTURED_AGENT_SESSION_CLIENT_LAUNCH_MODE_CAPABILITY,
   STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY
-} from '../../../shared/agent-session/agent-session-runtime-capabilities'
-import type { ProjectExecutionRuntimeResolution } from '../../../shared/project-execution-runtime'
-import type * as ConnectionOwnerResolutionModule from './connection-owner-resolution'
+} from '../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
+import type { ProjectExecutionRuntimeResolution } from '../../../shared/execution-host/project-execution-runtime'
+import type * as ConnectionOwnerResolutionModule from './workspace/ownership/connection-owner-resolution'
 
 const mocks = vi.hoisted(() => ({
   getExecutionHostIdForWorktree: vi.fn(),
@@ -17,39 +17,39 @@ const mocks = vi.hoisted(() => ({
   isWebClientLocation: vi.fn(() => false)
 }))
 
-vi.mock('@/lib/worktree-runtime-owner', () => ({
+vi.mock('./workspace/ownership/worktree-runtime-owner', () => ({
   getExecutionHostIdForWorktree: mocks.getExecutionHostIdForWorktree
 }))
 // Stage only workspace ownership; repo fallback must use the real resolver.
-vi.mock('@/lib/connection-owner-resolution', async (importOriginal) => ({
+vi.mock('./workspace/ownership/connection-owner-resolution', async (importOriginal) => ({
   ...(await importOriginal<typeof ConnectionOwnerResolutionModule>()),
   getConnectionIdFromState: mocks.getConnectionIdFromState
 }))
-vi.mock('@/lib/local-preflight-context', () => ({
+vi.mock('../runtime/hosts/preflight/local-preflight-context', () => ({
   getLocalProjectExecutionRuntimeContext: mocks.getLocalProjectExecutionRuntimeContext,
   getLocalRepoProjectExecutionRuntimeContext: mocks.getLocalRepoProjectExecutionRuntimeContext
 }))
-vi.mock('@/lib/web-client-location', () => ({
+vi.mock('../app-shell/platform/web-client-location', () => ({
   isWebClientLocation: mocks.isWebClientLocation
 }))
-vi.mock('@/runtime/local-runtime-capabilities', () => ({
+vi.mock('../runtime/hosts/capabilities/local-runtime-capabilities', () => ({
   readLocalRuntimeCapabilitiesOrUnknown: mocks.readLocalRuntimeCapabilitiesOrUnknown
 }))
-vi.mock('@/lib/structured-agent-launch-settlement', () => ({
+vi.mock('./agent-session/launch/continuation/structured-agent-launch-settlement', () => ({
   settleStructuredAgentLaunch: vi.fn()
 }))
 
-import { folderWorkspaceKey } from '../../../shared/workspace-scope'
+import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import {
   buildAgentLaunchRouteInput,
-  workspaceKindForWorktreeId,
   type AgentLaunchRouteArgs,
   type AgentLaunchRouteStore
-} from './agent-launch-route-input'
+} from './agent-session/launch/routing/agent-launch-route-input'
+import { workspaceKindForWorktreeId } from '../../../shared/agent-launch/contracts/workspace-launch-kind'
 import {
   planAgentSessionLaunch,
   structuredAgentSessionLaunchFeasible
-} from './agent-session-launch-plan'
+} from './agent-session/launch/routing/agent-session-launch-plan'
 
 const routeFor = (appStore: AgentLaunchRouteStore, args: AgentLaunchRouteArgs) =>
   planAgentSessionLaunch(appStore, { ...args, requestId: 'route-check' }).route

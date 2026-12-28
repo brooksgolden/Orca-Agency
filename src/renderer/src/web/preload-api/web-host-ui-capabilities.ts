@@ -1,5 +1,5 @@
-import { getRemoteRuntimeStatus } from './web-runtime-calls'
-import { requireActiveEnvironmentOrNull } from './web-runtime-session'
+import { getRemoteRuntimeStatus } from '../runtime/client/web-runtime-calls'
+import { requireActiveEnvironmentOrNull } from '../runtime/client/web-runtime-session'
 
 // Why a TTL and not a permanent answer: the host can update under a paired browser.
 const HOST_UI_CAPABILITIES_TTL_MS = 5 * 60_000

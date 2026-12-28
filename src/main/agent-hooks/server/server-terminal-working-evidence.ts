@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
-import type { ParsedAgentStatusPayload } from '../../../shared/agent-status-types'
+import type { ParsedAgentStatusPayload } from '../../../shared/agent-status/contracts/agent-status-types'
 import { AGENT_WORKING_TITLE_REFRESH_AFTER_MS } from '../../../shared/agent-working-title-freshness'
 import { isCancelledCodexStatus } from '../../../shared/codex-cancelled-status-recovery'
-import { setCodexMainAgentTurnState } from '../../../shared/agent-hook-listener/providers/codex-state'
-import { setClaudeMainAgentTurnState } from '../../../shared/agent-hook-listener/providers/claude-roster-state'
+import { setCodexMainAgentTurnState } from '../../../shared/agent-hook-listener/providers/codex/codex-state'
+import { setClaudeMainAgentTurnState } from '../../../shared/agent-hook-listener/providers/claude/lifecycle/claude-roster-state'
 import { INTERRUPTED_DONE_LATE_WORKING_SUPPRESSION_MS } from './server-constants'
 import type { EnrichedAgentHookEventPayload } from './server-types'
 import { AgentHookServerTerminalNativeIdle } from './server-terminal-native-idle'
@@ -143,21 +143,17 @@ export abstract class AgentHookServerTerminalWorkingEvidence extends AgentHookSe
             }
           },
           previous,
-          true,
-          'osc',
-          event.terminalHandle
+          { emitEnrichedStatus: true, origin: 'osc', confirmedTerminalHandle: event.terminalHandle }
         )
         this.notifyStatusChangeListeners()
         return
       }
-      this.refreshTerminalStatusEvidence(
-        previous,
-        undefined,
-        true,
-        confirmsRestored ? 'osc' : previous.observation?.origin,
-        confirmsRestored ? event.terminalHandle : undefined,
-        confirmsRestored && !(savedLaunchTokenHash && matchesSavedLaunch)
-      )
+      this.refreshTerminalStatusEvidence(previous, undefined, {
+        emitEnrichedStatus: true,
+        origin: confirmsRestored ? 'osc' : previous.observation?.origin,
+        confirmedTerminalHandle: confirmsRestored ? event.terminalHandle : undefined,
+        nativeWorkingOnly: confirmsRestored && !(savedLaunchTokenHash && matchesSavedLaunch)
+      })
     }
   }
 }

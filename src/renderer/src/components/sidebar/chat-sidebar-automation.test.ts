@@ -3,8 +3,8 @@ import { buildChatSidebarRows } from './chat-sidebar-rows'
 import { chatSidebarPreferencePatch } from './chat-sidebar-identity'
 import { chatFallbackId, chatSessionKey } from './chat-sidebar-types'
 import { chatState, chatTab, chatSession, chatWorktree } from './chat-sidebar-test-fixtures'
-import { makeFolderWorkspace } from '@/store/slices/worktrees-slice-test-fixtures'
-import { folderWorkspaceToWorktree } from '../../../../shared/folder-workspace-worktree'
+import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
+import { folderWorkspaceToWorktree } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 
 describe('automation runs in Chats', () => {
   it('never lists a workspace created by an automation before the provider hook arrives', () => {

@@ -1,8 +1,11 @@
 import { useEffect, type RefObject, type Dispatch, type SetStateAction } from 'react'
 import { useAppStore } from '@/store'
 import { isLocalTabDrop } from './workspace-local-tab-drop'
-import { readWorkspaceDragData, WORKSPACE_STATUS_DRAG_TYPE } from '../sidebar/workspace-status'
-import { activateAndRevealWorkspace } from '@/lib/worktree-activation'
+import {
+  readWorkspaceDragData,
+  WORKSPACE_STATUS_DRAG_TYPE
+} from '@/components/sidebar/workspace-status/presentation/workspace-status-drag-data'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { toast } from 'sonner'
 import {
   WORKSPACE_PANE_POINTER_CLEAR,
@@ -20,15 +23,10 @@ import {
 import { canDropTabAtWorkspaceEdge, dropTabAtWorkspaceEdge } from './workspace-tab-edge-drop'
 import { captureNativeWorkspaceDragSource } from './workspace-native-drag-source'
 import { translate } from '@/i18n/i18n'
+import { layoutChangedOrFull } from './workspace-drop-messages'
 
 import type { WorkspaceDropHover } from './workspace-drop-hover'
 export type { WorkspaceDropHover } from './workspace-drop-hover'
-
-const layoutChangedOrFull = (): string =>
-  translate(
-    'auto.components.workspaceSplit.useWorkspaceDropTargets.layoutChangedOrFull',
-    'This pane layout changed or is full. Its contents have been kept intact.'
-  )
 
 export function useWorkspaceDropTargets(
   rootRef: RefObject<HTMLDivElement | null>,

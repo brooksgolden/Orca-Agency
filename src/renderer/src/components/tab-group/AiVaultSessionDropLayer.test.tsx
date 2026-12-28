@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
-import AiVaultSessionDropLayer from './AiVaultSessionDropLayer'
-import { isWebviewDragPassthroughActive } from '../browser-pane/host-guest/webview-drag-passthrough'
+import AiVaultSessionDropLayer from './drag/AiVaultSessionDropLayer'
+import { isWebviewDragPassthroughActive } from '../browser-pane/host-guest/drag/webview-drag-passthrough'
 import {
   writeAiVaultSessionDragData,
   clearAiVaultSessionDragData
-} from '@/lib/ai-vault-session-drag'
+} from '@/lib/agent-session/resume/history/ai-vault-session-drag'
 
 vi.mock('@/store', () => ({ useAppStore: { getState: () => ({}) } }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))

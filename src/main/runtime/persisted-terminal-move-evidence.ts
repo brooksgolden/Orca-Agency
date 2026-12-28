@@ -1,5 +1,5 @@
-import type { indexPersistedPtySurfaceBindings } from './runtime-worktree-binding-index'
-import { runtimeWorktreeIdsEqual } from './runtime-worktree-path-identity'
+import type { indexPersistedPtySurfaceBindings } from './terminal/identity/runtime-worktree-binding-index'
+import { runtimeWorktreeIdsEqual } from './workspaces/catalog/runtime-worktree-path-identity'
 
 export function resolveControllerWorkspaceOwner(
   providerId: string | undefined,

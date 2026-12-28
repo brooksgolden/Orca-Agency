@@ -1,4 +1,4 @@
-import { ownRetainedString } from '../../shared/own-retained-string'
+import { ownRetainedString } from '../../shared/text/own-retained-string'
 import { CodexCapacityGoal, capacityGoalState } from './codex-capacity-goal'
 import { isCodexCapacityDraftScreen, isCodexCapacityScreen } from './codex-capacity-screen'
 import type { CodexCapacityRecoveryPort, CodexCapacityState } from './codex-capacity-recovery-types'
@@ -277,9 +277,9 @@ export class CodexCapacityRecovery {
             this.port.report(ptyId, 'exhausted', attempt, 'capacity_recovery_preflight_exhausted')
           }
           if (!screenProven) {
-            // Nothing confirmed the error, so a later real failure in this turn may still schedule.
+            // No command was sent; a later failure repaint may provide the missing screen proof.
             entry.lastFailureTurn = entry.priorFailureTurn
-            entry.awaitingFreshOutput = true
+            entry.awaitingFreshOutput = false
           }
           entry.pending = false
           entry.baseline = undefined

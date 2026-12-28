@@ -27,6 +27,7 @@ vi.mock('./TabGroupPanel', async () => {
     }
   }
 })
+
 afterEach(() => {
   cleanup()
   mounts.clear()

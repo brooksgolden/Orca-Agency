@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ExternalAutomationTarget } from '../../../../shared/automations-types'
-import { toSshExecutionHostId } from '../../../../shared/execution-host'
-import type { Repo } from '../../../../shared/repo-types'
+import { toSshExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { Repo } from '../../../../shared/repository/repo-types'
 import { repoMatchesExternalAutomationTarget } from './automation-external-target-match'
 
 function repo(

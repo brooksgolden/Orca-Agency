@@ -3,12 +3,15 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { terminalHarness } from './__mocks__/preview-terminal-input'
-import { AgentTerminalPreview } from './AgentTerminalPreview'
-import { captureTerminalDropTarget } from '../terminal-pane/terminal-drop-target'
-import { writeTerminalDropPathsToCapturedTarget } from '../terminal-pane/terminal-drop-path-writer'
-import { WORKSPACE_FILE_PATH_MIME, writeWorkspaceFileDragSource } from '@/lib/workspace-file-drag'
-import type { TerminalPreviewDataPayload } from '../../../../shared/terminal-preview'
-import type { ExecutionHostId } from '../../../../shared/execution-host'
+import { AgentTerminalPreview } from '../dashboard/terminal-preview/AgentTerminalPreview'
+import { captureTerminalDropTarget } from '../terminal-pane/input/file-drop/terminal-drop-target'
+import { writeTerminalDropPathsToCapturedTarget } from '../terminal-pane/input/file-drop/terminal-drop-path-writer'
+import {
+  WORKSPACE_FILE_PATH_MIME,
+  writeWorkspaceFileDragSource
+} from '@/lib/files/drop/workspace-file-drag'
+import type { TerminalPreviewDataPayload } from '../../../../shared/terminal/replay/terminal-preview'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 
 const dropHarness = vi.hoisted(() => ({
   capture: vi.fn(),
@@ -18,19 +21,23 @@ const dropHarness = vi.hoisted(() => ({
   prepare: vi.fn(async ({ paths }: { paths: string[] }) => ({ paths, failures: [] }))
 }))
 const dropHost = vi.hoisted((): { value: ExecutionHostId } => ({ value: 'local' }))
-vi.mock('@/lib/worktree-runtime-owner', () => ({
+vi.mock('../../lib/workspace/ownership/worktree-runtime-owner', () => ({
   getExecutionHostIdForWorktree: () => dropHost.value
 }))
-vi.mock('../terminal-pane/terminal-native-file-drop-destination', () => ({
-  captureNativeTerminalFileDrop: dropHarness.capture
+vi.mock('../terminal-pane/input/file-drop/terminal-native-file-drop-destination', () => ({
+  captureNativeTerminalFileDrop: dropHarness.capture,
+  handleNativeTerminalFileDrop: dropHarness.internalNative
 }))
-vi.mock('../terminal-pane/terminal-drop-handler', () => ({
-  handleTerminalFileDrop: dropHarness.internalNative,
+vi.mock('../terminal-pane/input/file-drop/terminal-drop-handler', () => ({
   handleInternalTerminalFileDrop: dropHarness.internal
 }))
 
 const dataListeners = new Set<(data: TerminalPreviewDataPayload) => void>()
 const input = vi.fn(async (_ptyId: string, _data: string) => true)
+const connect = vi.fn(async (_ptyId: string, _options: { surfaceId?: string }) => ({
+  snapshot: { data: '', cols: 80, rows: 24, seq: 1 },
+  replay: []
+}))
 const workspace = {
   worktreeId: 'folder-a',
   tabId: 'tab-a',
@@ -67,10 +74,7 @@ beforeEach(() => {
         prepareDroppedPaths: dropHarness.prepare
       },
       terminalPreview: {
-        connect: vi.fn(async () => ({
-          snapshot: { data: '', cols: 80, rows: 24, seq: 1 },
-          replay: []
-        })),
+        connect,
         input,
         fit: vi.fn(async (_ptyId: string, cols: number, rows: number) => ({ cols, rows })),
         ack: vi.fn(),
@@ -113,7 +117,12 @@ it.each(['unmount', 'replace', 'host-change', 'reconnect'] as const)(
     } else {
       await act(async () => {
         for (const listener of dataListeners) {
-          listener({ type: 'resync', ptyId: 'pty-a' })
+          // The product drops data for a different surface, so echo the surface connect was given.
+          listener({
+            type: 'resync',
+            ptyId: 'pty-a',
+            surfaceId: connect.mock.calls[0]?.[1].surfaceId
+          })
         }
       })
     }
@@ -142,7 +151,7 @@ it('captures one preview and its original PTY when two show the same tab', async
     paths: ['/tmp/a b.txt', '/tmp/$HOME.txt'],
     targetShell: 'posix'
   })
-  expect(result.pathsWritten).toBe(2)
+  expect(result.writtenIndices.length).toBe(2)
   expect(input.mock.calls).toEqual([
     ['pty-a', "'/tmp/a b.txt' "],
     ['pty-a', "'/tmp/$HOME.txt' "]

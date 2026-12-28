@@ -8,7 +8,7 @@ import {
   readAiVaultSessionDropHandler,
   writeAiVaultSessionDragData,
   type AiVaultSessionDragPayload
-} from './ai-vault-session-drag'
+} from './agent-session/resume/history/ai-vault-session-drag'
 
 class FakeDataTransfer {
   effectAllowed = 'all'
